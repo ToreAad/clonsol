@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Funksjoner i clonsol</title>
+<style>
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
+</style>
+<style type="text/css">
+:root {
+--bakgrunn: #fbfaf7;
+--tekst: #1f1d1a;
+--dempet: #6b665e;
+--linje: #e3dfd6;
+--kode-bg: #f2efe8;
+--lenke: #2457a6;
+--figur-bg: transparent;
+--figur-pad: 0;
+--s-kw: #204a87;
+--s-tall: #0000cf;
+--s-op: #ce5c00;
+--s-str: #4e9a06;
+--s-kom: #8f5902;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+}
+:root[data-theme="dark"] {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+margin: 0;
+background: var(--bakgrunn);
+color: var(--tekst);
+font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, serif;
+font-size: 1.1rem;
+line-height: 1.6;
+overflow-wrap: break-word;
+}
+main { max-width: 42rem; margin: 0 auto; padding-block: 0 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--lenke); }
+nav.topp {
+position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+background: var(--bakgrunn);
+border-bottom: 1px solid var(--linje);
+padding-block: .6rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .9rem;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bakgrunn); }
+nav.topp a { color: var(--dempet); text-decoration: none; }
+header { margin: 2rem 0 1.5rem; }
+.etikett {
+margin: 0; color: var(--dempet);
+font-family: system-ui, sans-serif; font-size: .85rem;
+letter-spacing: .08em; text-transform: uppercase;
+}
+h1, h2, h3, h4, h5 {
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+line-height: 1.25;
+margin: 2.2rem 0 .8rem;
+}
+h1.tittel { font-size: 1.9rem; margin: .3rem 0; }
+.undertittel { font-size: 1.15rem; color: var(--dempet); margin: .3rem 0; }
+.forfatter { color: var(--dempet); margin: .3rem 0; }
+main h2 { font-size: 1.35rem; padding-top: .6rem; border-top: 1px solid var(--linje); }
+main h3 { font-size: 1.15rem; }
+main h4, main h5 { font-size: 1rem; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin: .25rem 0; }
+blockquote {
+margin: 1rem 0; padding: .2rem 1rem;
+border-left: 3px solid var(--linje); color: var(--dempet);
+}
+
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+code { font-size: .9em; }
+pre {
+background: var(--kode-bg);
+border-radius: 6px;
+padding: .75rem .9rem;
+font-size: .85rem;
+line-height: 1.45;
+overflow-x: auto;
+-webkit-overflow-scrolling: touch;
+margin: 0 0 1rem;
+}
+div.sourceCode { margin: 0 0 1rem; background: transparent; }
+div.sourceCode pre { margin: 0; }
+pre > code.sourceCode > span { display: inline; }
+
+main pre code span.kw, main pre code span.fu, main pre code span.dt,
+main pre code span.cf, main pre code span.at, main pre code span.bu { color: var(--s-kw); }
+main pre code span.dv, main pre code span.fl, main pre code span.bn { color: var(--s-tall); }
+main pre code span.op, main pre code span.sc { color: var(--s-op); }
+main pre code span.st, main pre code span.ch, main pre code span.ss, main pre code span.vs { color: var(--s-str); }
+main pre code span.co, main pre code span.cn, main pre code span.ot { color: var(--s-kom); }
+main pre code span.va { color: var(--tekst); }
+
+img { max-width: 100%; height: auto; }
+main img {
+display: block; margin: 1rem auto;
+background: var(--figur-bg); border-radius: 4px;
+padding: var(--figur-pad);
+}
+
+table {
+display: block; max-width: 100%; overflow-x: auto;
+border-collapse: collapse; margin: 0 0 1rem;
+font-size: .95rem;
+}
+th, td { border: 1px solid var(--linje); padding: .3rem .6rem; vertical-align: top; text-align: left; }
+.center { text-align: center; }
+.small { font-size: .9rem; color: var(--dempet); }
+
+details.innhold {
+border: 1px solid var(--linje); border-radius: 6px;
+padding: .5rem .9rem; margin: 0 0 1.5rem;
+font-family: system-ui, sans-serif; font-size: .95rem;
+}
+details.innhold summary { cursor: pointer; color: var(--dempet); }
+details.innhold ul { list-style: none; padding-left: .8rem; }
+details.innhold > nav > ul { padding-left: 0; }
+details.innhold a { text-decoration: none; }
+
+section.footnotes { font-size: .92rem; color: var(--dempet); border-top: 1px solid var(--linje); margin-top: 2rem; }
+section.footnotes hr { display: none; }
+a.footnote-ref { text-decoration: none; }
+
+nav.blad {
+max-width: 42rem; margin: 0 auto; padding-block: 1rem 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+display: flex; gap: .8rem; justify-content: space-between;
+font-family: system-ui, sans-serif;
+}
+nav.blad a {
+flex: 1 1 0; display: block; text-decoration: none;
+border: 1px solid var(--linje); border-radius: 8px; padding: .7rem .9rem;
+color: var(--tekst); font-size: .95rem;
+}
+nav.blad a span { display: block; color: var(--dempet); font-size: .8rem; }
+nav.blad a.neste { text-align: right; }
+
+ol.kapitler { list-style: none; padding: 0; font-family: system-ui, sans-serif; }
+ol.kapitler li { margin: 0; border-bottom: 1px solid var(--linje); }
+ol.kapitler a { display: block; padding: .8rem .2rem; text-decoration: none; color: var(--tekst); }
+ol.kapitler a small { display: block; color: var(--dempet); font-size: .8rem; }
+
+section.kapittel { margin-top: 3rem; }
+section.kapittel > h1 { font-size: 1.7rem; }
+@media (max-width: 30rem) {
+body { font-size: 1.05rem; }
+h1.tittel { font-size: 1.6rem; }
+pre { font-size: .8rem; margin-left: -.5rem; margin-right: -.5rem; border-radius: 0; }
+}
+
+nav.topp a { margin-right: 1.1rem; }
+nav.topp a[aria-current="page"] { color: var(--tekst); font-weight: 600; }
+kbd {
+display: inline-block;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .82em; font-weight: 600; line-height: 1.2;
+padding: .1em .45em; margin: 0 .05em;
+border: 1px solid var(--linje); border-bottom-width: 2px;
+border-radius: 4px; background: var(--kode-bg);
+white-space: nowrap;
+}
+
+span.farge {
+display: inline-block; width: .95em; height: .95em;
+margin-right: .45em; vertical-align: -.12em;
+border-radius: 3px; border: 1px solid var(--linje);
+}
+
+div.funksjon {
+border: 1px solid var(--linje); border-left: 3px solid var(--lenke);
+border-radius: 6px; padding: .5rem .9rem; margin: 0 0 .8rem;
+}
+div.funksjon div.signatur { margin: 0 0 .25rem; }
+div.funksjon > p:last-child { margin-bottom: 0; }
+div.funksjon div.signatur code { font-size: .95em; font-weight: 600; }
+div.funksjon div.signatur span.ord { white-space: nowrap; }
+div.funksjon + div.sourceCode, div.funksjon + pre { margin-top: -.4rem; }
+th { background: var(--kode-bg); }
+td:first-child code, th code { white-space: nowrap; }
+@media print {
+nav.topp { display: none; }
+details.innhold { display: none; }
+pre, div.funksjon, table { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<nav class="topp">
+<a href="brukerveiledning.html">Brukerveiledning</a>
+<a href="funksjoner.html" aria-current="page">Funksjoner</a>
+<a href="musikk.html">Musikk</a>
+<a href="kom-i-gang-med-clonsol.html">Kom i gang</a>
+</nav>
+<main id="top">
+<header>
+<p class="etikett">clonsol</p>
+<h1 class="tittel">Funksjoner i clonsol</h1>
+</header>
+<details class="innhold" open>
+<summary>Innhold</summary>
+<nav>
+<ul>
+<li><a href="#spillet-ditt-init-update-og-draw" id="toc-spillet-ditt-init-update-og-draw">Spillet ditt: init, update og
+draw</a></li>
+<li><a href="#skjermen-og-fargene" id="toc-skjermen-og-fargene">Skjermen
+og fargene</a></li>
+<li><a href="#tegne" id="toc-tegne">Tegne</a></li>
+<li><a href="#skrive-tekst" id="toc-skrive-tekst">Skrive tekst</a></li>
+<li><a href="#figurer-og-kart" id="toc-figurer-og-kart">Figurer og
+kart</a></li>
+<li><a href="#taster-og-mus" id="toc-taster-og-mus">Taster og
+mus</a></li>
+<li><a href="#lyd-og-musikk" id="toc-lyd-og-musikk">Lyd og musikk</a>
+<ul>
+<li><a href="#lyder-og-sanger-som-lisp" id="toc-lyder-og-sanger-som-lisp">Lyder og sanger som Lisp</a></li>
+</ul></li>
+<li><a href="#tid" id="toc-tid">Tid</a></li>
+<li><a href="#spillene-dine" id="toc-spillene-dine">Spillene
+dine</a></li>
+<li><a href="#bokas-verktøy" id="toc-bokas-verktøy">Bokas
+verktøy</a></li>
+</ul>
+</nav>
+</details>
+<p>Dette er alle funksjonene clonsol har for å lage spill: tegne,
+skrive, lese tastene, spille lyd og musikk, og styre spillene dine.
+Resten (regning, lister, <code>if</code>, <code>defun</code> og så
+videre) er vanlig Lisp, og det lærer du i boka.</p>
+<p>Hvert navn står med argumentene sine, slik du skriver dem. Ord i
+<em>kursiv</em> er argumenter du bytter ut med et tall eller noe annet.
+Står det <code>&amp;optional</code> foran et argument, kan du la det
+være; står det <code>&amp;key</code>, skriver du navnet med kolon foran,
+som <code>:flip-x t</code>.</p>
+<p>Står markøren på et navn i kodeeditoren (F2), viser <kbd>Ctrl-H</kbd>
+hva det gjør.</p>
+<h2 id="spillet-ditt-init-update-og-draw">Spillet ditt: init, update og
+draw</h2>
+<p>Et spill er tre funksjoner du skriver selv. clonsol kaller dem for
+deg:</p>
+<table>
+<thead>
+<tr>
+<th>Funksjon</th>
+<th>Når clonsol kaller den</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(init)</code></td>
+<td>én gang, når spillet starter</td>
+</tr>
+<tr>
+<td><code>(update)</code></td>
+<td>30 ganger i sekundet: flytt ting, les tastene, regn ut</td>
+</tr>
+<tr>
+<td><code>(draw)</code></td>
+<td>rett etter <code>update</code>: tegn skjermen</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb1"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>(<span class="kw">defvar</span><span class="fu"> *x* </span><span class="dv">60</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>(<span class="kw">defun</span><span class="fu"> update </span>()</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">when</span> (btn :right) (<span class="kw">incf</span> *x*)))</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>(<span class="kw">defun</span><span class="fu"> draw </span>()</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  (cls <span class="dv">1</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  (circfill *x* <span class="dv">64</span> <span class="dv">4</span> <span class="dv">10</span>))</span></code></pre></div>
+<p>Du trenger ikke alle tre. Definerer du en av dem på nytt mens spillet
+går, bruker spillet den nye med en gang.</p>
+<h2 id="skjermen-og-fargene">Skjermen og fargene</h2>
+<p>Skjermen er 128 ganger 128 punkter. <em>x</em> går fra 0 til venstre
+til 127 til høyre, og <em>y</em> fra 0 øverst til 127 nederst. Det du
+tegner utenfor skjermen, blir bare borte.</p>
+<p>Fargene har nummer fra 0 til 15:</p>
+<table>
+<thead>
+<tr>
+<th>Nr</th>
+<th>Farge</th>
+<th>Nr</th>
+<th>Farge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><span class="farge" style="background:#000000"></span>svart</td>
+<td>8</td>
+<td><span class="farge" style="background:#e23c3c"></span>rød</td>
+</tr>
+<tr>
+<td>1</td>
+<td><span class="farge" style="background:#1d2240"></span>natt</td>
+<td>9</td>
+<td><span class="farge" style="background:#f28a2e"></span>oransje</td>
+</tr>
+<tr>
+<td>2</td>
+<td><span class="farge" style="background:#6b2d5c"></span>plomme</td>
+<td>10</td>
+<td><span class="farge" style="background:#f5d63d"></span>gul</td>
+</tr>
+<tr>
+<td>3</td>
+<td><span class="farge" style="background:#1f6b3a"></span>skog</td>
+<td>11</td>
+<td><span class="farge" style="background:#5fcf4f"></span>grønn</td>
+</tr>
+<tr>
+<td>4</td>
+<td><span class="farge" style="background:#8a4b2a"></span>bark</td>
+<td>12</td>
+<td><span class="farge" style="background:#3fa7e8"></span>himmel</td>
+</tr>
+<tr>
+<td>5</td>
+<td><span class="farge" style="background:#5a5f6e"></span>skifer</td>
+<td>13</td>
+<td><span class="farge" style="background:#8f7ee0"></span>lavendel</td>
+</tr>
+<tr>
+<td>6</td>
+<td><span class="farge" style="background:#b8bcc8"></span>sølv</td>
+<td>14</td>
+<td><span class="farge" style="background:#f08cb8"></span>rosa</td>
+</tr>
+<tr>
+<td>7</td>
+<td><span class="farge" style="background:#f4f1e8"></span>hvit</td>
+<td>15</td>
+<td><span class="farge" style="background:#f5c9a0"></span>fersken</td>
+</tr>
+</tbody>
+</table>
+<p>Lar du fargen være, bruker clonsol tegnefargen, som er 7 (hvit) til
+du bytter den med <code>color</code>.</p>
+<h2 id="tegne">Tegne</h2>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(cls</span> <span class="ord">&amp;optional</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>Visker ut hele skjermen med <em>farge</em> (0, svart, hvis du lar den
+være). Nesten hver <code>draw</code> begynner med <code>cls</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(pset</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">&amp;optional</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>Tegner ett punkt.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(pget</span> <span class="ord">x</span> <span class="ord">y)</span></code></strong>
+</div>
+<p>Fargen punktet <em>x</em>, <em>y</em> har nå. Utenfor skjermen er
+svaret 0.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(line</span> <span class="ord">x0</span> <span class="ord">y0</span> <span class="ord">x1</span> <span class="ord">y1</span> <span class="ord">&amp;optional</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>En strek fra <em>x0</em>, <em>y0</em> til <em>x1</em>,
+<em>y1</em>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(rect</span> <span class="ord">x0</span> <span class="ord">y0</span> <span class="ord">x1</span> <span class="ord">y1</span> <span class="ord">&amp;optional</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>Kanten av et rektangel med hjørner i <em>x0</em>, <em>y0</em> og
+<em>x1</em>, <em>y1</em>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(rectfill</span> <span class="ord">x0</span> <span class="ord">y0</span> <span class="ord">x1</span> <span class="ord">y1</span> <span class="ord">&amp;optional</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>Et fylt rektangel. <code>(rectfill 0 120 127 127 3)</code> er en
+stripe gress nederst.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(circ</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">r</span> <span class="ord">&amp;optional</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>Kanten av en sirkel med midten i <em>x</em>, <em>y</em> og radius
+<em>r</em>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(circfill</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">r</span> <span class="ord">&amp;optional</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>En fylt sirkel. <code>(circfill 64 64 10 10)</code> er en gul sol
+midt på skjermen.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(color</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>Bytter tegnefargen, den som brukes når du ikke gir en farge.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(camera</span> <span class="ord">&amp;optional</span> <span class="ord">x</span> <span class="ord">y)</span></code></strong>
+</div>
+<p>Flytter alt du tegner etterpå <em>x</em> punkter til venstre og
+<em>y</em> punkter opp, som om et kamera følger med. Brukes når banen er
+større enn skjermen. <code>(camera)</code> setter kameraet tilbake, for
+eksempel før du skriver poengene.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(clip</span> <span class="ord">&amp;optional</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">bredde</span> <span class="ord">høyde)</span></code></strong>
+</div>
+<p>Tegn bare inne i rektangelet som begynner i <em>x</em>, <em>y</em>.
+<code>(clip)</code> lar deg tegne overalt igjen.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(pal</span> <span class="ord">&amp;optional</span> <span class="ord">fra</span> <span class="ord">til)</span></code></strong>
+</div>
+<p>Tegn fargen <em>fra</em> som fargen <em>til</em>. Slik kan samme
+figur ha flere farger. <code>(pal)</code> setter alle fargene
+tilbake.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(palt</span> <span class="ord">&amp;optional</span> <span class="ord">farge</span> <span class="ord">gjennomsiktig)</span></code></strong>
+</div>
+<p>Bestemmer hvilken farge som er gjennomsiktig i figurene. Først er det
+farge 0. <code>(palt 0 nil)</code> gjør svart synlig,
+<code>(palt 12 t)</code> gjør farge 12 gjennomsiktig.
+<code>(palt)</code> setter alt tilbake.</p>
+</div>
+<h2 id="skrive-tekst">Skrive tekst</h2>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(text</span> <span class="ord">ting</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">&amp;optional</span> <span class="ord">farge</span> <span class="ord">bredde)</span></code></strong>
+</div>
+<p>Skriver <em>ting</em> med øverste venstre hjørne i <em>x</em>,
+<em>y</em>. <em>ting</em> kan være en tekst i anførselstegn, et tall
+eller et symbol. Med <em>bredde</em> blir lange linjer delt mellom
+ordene. Svaret er <em>x</em> rett etter teksten.</p>
+</div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>(text <span class="st">&quot;Poeng:&quot;</span> <span class="dv">2</span> <span class="dv">2</span> <span class="dv">7</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>(text *poeng* <span class="dv">30</span> <span class="dv">2</span> <span class="dv">10</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>(text (<span class="kw">format</span> <span class="kw">nil</span> <span class="st">&quot;Liv: ~D&quot;</span> *liv*) <span class="dv">2</span> <span class="dv">10</span>)</span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(text-width</span> <span class="ord">ting)</span></code></strong>
+</div>
+<p>Hvor mange punkter bred teksten blir. Fint for å sette noe midt på
+skjermen:
+<code>(text &quot;Slutt!&quot; (- 64 (floor (text-width &quot;Slutt!&quot;) 2)) 60)</code>.</p>
+</div>
+<h2 id="figurer-og-kart">Figurer og kart</h2>
+<p>Figurene tegner du i figureditoren (<kbd>F3</kbd>). Det er 256
+figurer, nummer 0 til 255, og hver er 8 ganger 8 punkter. Kartet lager
+du i karteditoren (<kbd>F4</kbd>): et rutenett på 128 ganger 64 ruter,
+der hver rute er nummeret til en figur. Rute 0 er tom.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(spr</span> <span class="ord">n</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">&amp;key</span> <span class="ord">w</span> <span class="ord">h</span> <span class="ord">flip-x</span> <span class="ord">flip-y)</span></code></strong>
+</div>
+<p>Tegner figur <em>n</em> med øverste venstre hjørne i <em>x</em>,
+<em>y</em>. Med <code>:w 2 :h 2</code> tegnes fire figurer som én stor
+(<em>n</em>, figuren til høyre og de to under). <code>:flip-x t</code>
+speilvender den, så den ser til venstre; <code>:flip-y t</code> snur den
+opp ned.</p>
+</div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>(spr <span class="dv">1</span> *x* *y* :flip-x *mot-venstre*)</span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sspr</span> <span class="ord">sx</span> <span class="ord">sy</span> <span class="ord">sb</span> <span class="ord">sh</span> <span class="ord">dx</span> <span class="ord">dy</span> <span class="ord">&amp;key</span> <span class="ord">dw</span> <span class="ord">dh</span> <span class="ord">flip-x</span> <span class="ord">flip-y)</span></code></strong>
+</div>
+<p>Tegner en bit av figurarket: rektangelet som begynner i punkt
+<em>sx</em>, <em>sy</em> og er <em>sb</em> bredt og <em>sh</em> høyt,
+med øverste venstre hjørne i <em>dx</em>, <em>dy</em> på skjermen. Med
+<code>:dw</code> og <code>:dh</code> blir det strukket til en annen
+størrelse.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sget</span> <span class="ord">x</span> <span class="ord">y)</span></code></strong>
+og
+<strong><code><span class="ord">(sset</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">farge)</span></code></strong>
+</div>
+<p>Leser og endrer ett punkt i figurarket (128 ganger 128 punkter).</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(fget</span> <span class="ord">n</span> <span class="ord">&amp;optional</span> <span class="ord">flagg)</span></code></strong>
+</div>
+<p>Hver figur har 8 flagg, nummer 0 til 7, som du setter i
+figureditoren. Du bestemmer selv hva de betyr, for eksempel «fast grunn»
+eller «mynt». <code>(fget 16 0)</code> er sant hvis figur 16 har flagg
+0.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(fset</span> <span class="ord">n</span> <span class="ord">flagg</span> <span class="ord">&amp;optional</span> <span class="ord">verdi)</span></code></strong>
+</div>
+<p>Setter flagget: <code>(fset 16 0 t)</code> slår på flagg 0,
+<code>(fset 16 0 nil)</code> slår det av.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mget</span> <span class="ord">x</span> <span class="ord">y)</span></code></strong>
+</div>
+<p>Figuren i rute <em>x</em>, <em>y</em> i kartet. Ruter teller i ruter,
+ikke punkter: fra et punkt på skjermen til en rute deler du på 8,
+<code>(mget (floor x 8) (floor y 8))</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mset</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">n)</span></code></strong>
+</div>
+<p>Legger figur <em>n</em> i rute <em>x</em>, <em>y</em>.
+<code>(mset 5 3 0)</code> tømmer ruten, for eksempel når en mynt er
+tatt.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(tilemap</span> <span class="ord">&amp;key</span> <span class="ord">cx</span> <span class="ord">cy</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">w</span> <span class="ord">h</span> <span class="ord">layer)</span></code></strong>
+</div>
+<p>Tegner en bit av kartet: <em>w</em> ganger <em>h</em> ruter (16
+ganger 16 hvis du lar dem være, akkurat en skjerm) som begynner i rute
+<em>cx</em>, <em>cy</em>, med øverste venstre hjørne i punkt <em>x</em>,
+<em>y</em> på skjermen. Med <code>:layer</code> tegnes bare rutene som
+har de flaggene.</p>
+</div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>(camera (<span class="op">-</span> *x* <span class="dv">60</span>) <span class="dv">0</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>(tilemap :w <span class="dv">32</span> :h <span class="dv">16</span>)</span></code></pre></div>
+<h2 id="taster-og-mus">Taster og mus</h2>
+<p>Knappene heter <code>:left</code>, <code>:right</code>,
+<code>:up</code>, <code>:down</code>, <code>:a</code> og
+<code>:b</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Knapp</th>
+<th>Spiller 0</th>
+<th>Spiller 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:left</code> <code>:right</code></td>
+<td>piltastene</td>
+<td>S og F</td>
+</tr>
+<tr>
+<td><code>:up</code> <code>:down</code></td>
+<td>piltastene</td>
+<td>E og D</td>
+</tr>
+<tr>
+<td><code>:a</code></td>
+<td>Z</td>
+<td>Q</td>
+</tr>
+<tr>
+<td><code>:b</code></td>
+<td>X</td>
+<td>W</td>
+</tr>
+</tbody>
+</table>
+<p>En spillkontroll virker også: de to første er spiller 0 og 1.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(btn</span> <span class="ord">knapp</span> <span class="ord">&amp;optional</span> <span class="ord">spiller)</span></code></strong>
+</div>
+<p>Sant så lenge knappen holdes nede. Bruk den til å gå og løpe.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(btnp</span> <span class="ord">knapp</span> <span class="ord">&amp;optional</span> <span class="ord">spiller)</span></code></strong>
+</div>
+<p>Sant i det bildet knappen trykkes ned. Holder du den nede, blir den
+sann igjen etter et halvt sekund og så litt etter litt. Bruk den til å
+hoppe, skyte og velge i menyer.</p>
+</div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>(<span class="kw">when</span> (btn :left) (<span class="kw">decf</span> *x*))</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>(<span class="kw">when</span> (btnp :a) (hopp))</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>(<span class="kw">when</span> (btn :right <span class="dv">1</span>) (<span class="kw">incf</span> *x2*))   <span class="co">; spiller 1</span></span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mouse-x)</span></code></strong> og
+<strong><code><span class="ord">(mouse-y)</span></code></strong>
+</div>
+<p>Hvor musa er på skjermen, i punkter.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mouse-button</span> <span class="ord">&amp;optional</span> <span class="ord">knapp)</span></code></strong>
+</div>
+<p>Sant mens musknappen holdes nede: 1 er venstre (det er den hvis du
+lar den være), 2 er midten og 3 er høyre.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mouse-buttonp</span> <span class="ord">&amp;optional</span> <span class="ord">knapp)</span></code></strong>
+</div>
+<p>Sant i det bildet musknappen trykkes ned, også når du bare tapper
+raskt på styreflaten. Bruk den til å klikke.</p>
+</div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>(<span class="kw">when</span> (mouse-buttonp) (pset (mouse-x) (mouse-y) <span class="dv">8</span>))</span></code></pre></div>
+<h2 id="lyd-og-musikk">Lyd og musikk</h2>
+<p>Lyder lager du i lydeditoren (<kbd>F5</kbd>) og sanger i
+musikkeditoren (<kbd>F6</kbd>). Musikk skrevet med noter (<kbd>F7</kbd>)
+spilles med navnet sitt, for eksempel <code>(music &#39;stykke-1)</code>. Du
+kan også skrive lyder og sanger som Lisp, se nedenfor.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sfx</span> <span class="ord">lyd</span> <span class="ord">&amp;key</span> <span class="ord">channel</span> <span class="ord">loop)</span></code></strong>
+</div>
+<p>Spiller lyden <em>lyd</em>: et nummer fra 0 til 63, eller navnet fra
+<code>defsfx</code>. <code>:loop t</code> spiller den om og om igjen.
+<code>:channel</code> velger en av de fire kanalene (0 til 3); ellers
+finner clonsol en ledig. Spiller musikken på alle fire, låner lyden en
+av musikkens kanaler så lenge den varer: helst en som er stille akkurat
+da, ellers den siste. Musikken tar kanalen tilbake når lyden er
+ferdig.</p>
+</div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>(sfx <span class="dv">0</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>(sfx <span class="dt">&#39;hopp</span>)</span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sfx-stop</span> <span class="ord">&amp;optional</span> <span class="ord">kanal)</span></code></strong>
+</div>
+<p>Stopper lyden på <em>kanal</em>, eller alle lydene.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(music</span> <span class="ord">sang</span> <span class="ord">&amp;key</span> <span class="ord">fade</span> <span class="ord">channels)</span></code></strong>
+</div>
+<p>Spiller en sang: navnet fra <code>defsong</code>, eller nummeret på
+mønsteret den begynner med i musikkeditoren. <code>:fade 1000</code> lar
+den komme gradvis over ett sekund (1000 millisekunder).
+<code>:channels &#39;(0 1 2)</code> lar musikken bruke bare de kanalene, så
+den siste alltid er ledig for lydeffekter. Uten <code>:channels</code>
+har musikken alle fire.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(music-stop</span> <span class="ord">&amp;key</span> <span class="ord">fade)</span></code></strong>
+</div>
+<p>Stopper musikken, eller lar den dø ut over <code>:fade</code>
+millisekunder.</p>
+</div>
+<h3 id="lyder-og-sanger-som-lisp">Lyder og sanger som Lisp</h3>
+<p>En melodi er en liste av toner. En tone er en bokstav og et tall:
+<code>c4</code>, <code>d4</code>, <code>e4</code>, <code>f4</code>,
+<code>g4</code>, <code>a4</code>, <code>b4</code>, så <code>c5</code> en
+oktav høyere. <code>cs4</code> eller <code>c#4</code> er en halv tone
+opp (ciss), og <code>eb4</code> en halv tone ned. <code>-</code> er en
+pause.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(defsfx</span> <span class="ord">navn</span> <span class="ord">(valg</span> <span class="ord">...)</span> <span class="ord">tone</span> <span class="ord">...)</span></code></strong>
+</div>
+<p>Lager lyden <em>navn</em> av tonene som står skrevet. Valgene er:</p>
+</div>
+<table>
+<thead>
+<tr>
+<th>Valg</th>
+<th>Hva det er</th>
+<th>Først</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:speed</code></td>
+<td>hvor lenge hver tone varer, 1 er fortest</td>
+<td>8</td>
+</tr>
+<tr>
+<td><code>:wave</code></td>
+<td><code>:triangle</code>, <code>:sawtooth</code>,
+<code>:square</code>, <code>:pulse</code>, <code>:narrow-pulse</code>,
+<code>:sine</code> eller <code>:noise</code></td>
+<td><code>:square</code></td>
+</tr>
+<tr>
+<td><code>:volume</code></td>
+<td>fra 0 (stille) til 7 (sterkest)</td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>:effect</code></td>
+<td><code>:none</code>, <code>:slide</code>, <code>:vibrato</code>,
+<code>:drop</code>, <code>:fade-in</code>, <code>:fade-out</code>,
+<code>:fast-arpeggio</code> eller <code>:slow-arpeggio</code></td>
+<td><code>:none</code></td>
+</tr>
+<tr>
+<td><code>:loop</code></td>
+<td><code>t</code> for å spille lyden om og om igjen</td>
+<td><code>nil</code></td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb8"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>(defsfx hopp (:speed <span class="dv">2</span> :wave :square :effect :slide) c4 g4)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>(defsfx mynt (:speed <span class="dv">4</span> :wave :pulse) e5 a5)</span></code></pre></div>
+<p>En tone kan ha sine egne valg:
+<code>(c4 :wave :sine :volume 7)</code>.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(defsong</span> <span class="ord">navn</span> <span class="ord">(valg</span> <span class="ord">...)</span> <span class="ord">mønster</span> <span class="ord">...)</span></code></strong>
+</div>
+<p>Lager sangen <em>navn</em>. Hvert mønster er en liste med én lyd for
+hver kanal som skal spille samtidig, og mønstrene spilles etter
+hverandre. Sangen begynner forfra når den er ferdig, med mindre valget
+er <code>:loop nil</code>.</p>
+</div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>(defsong sang () (melodi bass) (melodi2 bass))</span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sound</span> <span class="ord">navn</span> <span class="ord">toner</span> <span class="ord">&amp;key</span> <span class="ord">speed</span> <span class="ord">wave</span> <span class="ord">volume</span> <span class="ord">effect</span> <span class="ord">loop)</span></code></strong>
+</div>
+<p>Som <code>defsfx</code>, men <em>toner</em> er en liste som regnes
+ut, så du kan lage melodier med <code>append</code>,
+<code>reverse</code>, <code>mapcar</code> og egne funksjoner. Husk
+<code>&#39;</code> foran navnet:
+<code>(sound &#39;trapp (append opp ned) :speed 6)</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(song</span> <span class="ord">navn</span> <span class="ord">mønstre</span> <span class="ord">&amp;key</span> <span class="ord">loop)</span></code></strong>
+</div>
+<p>Som <code>defsong</code>, men <em>mønstre</em> er en liste som regnes
+ut: <code>(song &#39;kanon &#39;((jakob jakob-høyt bass)))</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(transpose</span> <span class="ord">toner</span> <span class="ord">halvtoner)</span></code></strong>
+</div>
+<p>Den samme melodien flyttet opp (eller ned, med et negativt tall) så
+mange halvtoner. 12 er en oktav: <code>(transpose &#39;(c4 e4 g4) 12)</code>
+er <code>(c5 e5 g5)</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(repeat-notes</span> <span class="ord">toner</span> <span class="ord">ganger)</span></code></strong>
+</div>
+<p>Melodien spilt så mange ganger etter hverandre.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sfx-code</span> <span class="ord">lyd)</span></code></strong>
+</div>
+<p><code>defsfx</code>-formen som lager en lyd du har laget i
+lydeditoren, så du kan kopiere den inn i koden.</p>
+</div>
+<h2 id="tid">Tid</h2>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(frame-count)</span></code></strong>
+</div>
+<p>Hvor mange bilder som er tegnet siden spillet startet. Det er 30
+bilder i sekundet, så <code>(mod (frame-count) 30)</code> går fra 0 til
+29 hvert sekund.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(seconds)</span></code></strong>
+</div>
+<p>Hvor mange sekunder spillet har gått, som et desimaltall.</p>
+</div>
+<p>Regning, <code>random</code>, <code>floor</code>, <code>mod</code> og
+resten kommer fra Common Lisp og står i boka. <code>(random 128)</code>
+er et tilfeldig tall fra 0 til 127.</p>
+<h2 id="spillene-dine">Spillene dine</h2>
+<p>Disse skriver du i konsollen (<kbd>F1</kbd>).</p>
+<table>
+<thead>
+<tr>
+<th>Funksjon</th>
+<th>Hva den gjør</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(list-carts)</code></td>
+<td>viser alle spillene dine</td>
+</tr>
+<tr>
+<td><code>(new-cart &quot;navn&quot;)</code></td>
+<td>lager et nytt spill og åpner det</td>
+</tr>
+<tr>
+<td><code>(load-cart &quot;navn&quot;)</code></td>
+<td>åpner et spill</td>
+</tr>
+<tr>
+<td><code>(save-cart)</code></td>
+<td>lagrer (det samme som Ctrl-S)</td>
+</tr>
+<tr>
+<td><code>(run-cart)</code></td>
+<td>kjører spillet fra begynnelsen (det samme som Ctrl-R)</td>
+</tr>
+<tr>
+<td><code>(stop-cart)</code></td>
+<td>stopper spillet (det samme som Esc)</td>
+</tr>
+<tr>
+<td><code>(reload-cart)</code></td>
+<td>leser koden på nytt, men variablene beholder verdiene sine</td>
+</tr>
+<tr>
+<td><code>(reset-cart)</code></td>
+<td>glemmer alt spillet husker, og starter det helt på nytt</td>
+</tr>
+<tr>
+<td><code>(export-cart)</code></td>
+<td>pakker spillet i én fil i hjemmemappen din</td>
+</tr>
+<tr>
+<td><code>(import-cart &quot;~/navn.cart&quot;)</code></td>
+<td>pakker ut et spill fra en slik fil</td>
+</tr>
+<tr>
+<td><code>(export-web :single-file t)</code></td>
+<td>lager én .html-fil som spiller spillet i en nettleser</td>
+</tr>
+<tr>
+<td><code>(export-web)</code></td>
+<td>lager en mappe med spillet som nettside, til en nettside</td>
+</tr>
+<tr>
+<td><code>(rename-cart &quot;navn&quot; &quot;nytt&quot;)</code></td>
+<td>gir et spill et nytt navn</td>
+</tr>
+<tr>
+<td><code>(delete-cart &quot;navn&quot;)</code></td>
+<td>sletter et spill (det havner blant sikkerhetskopiene)</td>
+</tr>
+<tr>
+<td><code>(restore-autosave)</code></td>
+<td>henter fram autolagringen av spillet som er åpent</td>
+</tr>
+<tr>
+<td><code>(list-backups &quot;navn&quot;)</code></td>
+<td>viser sikkerhetskopiene av et spill, den nyeste først</td>
+</tr>
+<tr>
+<td><code>(restore-cart &quot;navn&quot;)</code></td>
+<td>henter tilbake et spill fra den nyeste sikkerhetskopien</td>
+</tr>
+<tr>
+<td><code>(help)</code></td>
+<td>en kort oversikt over taster og kommandoer</td>
+</tr>
+<tr>
+<td><code>(help &#39;spr)</code></td>
+<td>hva <code>spr</code> (eller en annen funksjon) gjør</td>
+</tr>
+<tr>
+<td><code>(watch &#39;*poeng*)</code></td>
+<td>viser verdien under spillet mens det går</td>
+</tr>
+<tr>
+<td><code>(unwatch &#39;*poeng*)</code></td>
+<td>slutter å vise den (<code>(unwatch)</code> fjerner alle)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="bokas-verktøy">Bokas verktøy</h2>
+<p>Verktøyene fra boka virker i konsollen: <code>sdraw</code> tegner en
+liste som bokser og piler, <code>dtrace</code> viser hvert kall til en
+funksjon, <code>step</code> går gjennom koden et steg om gangen, og
+<code>ppmx</code> viser hva en makro blir til. <code>describe</code>,
+<code>inspect</code>, <code>documentation</code>, <code>apropos</code>,
+<code>time</code> og <code>room</code> virker også.</p>
+</main>
+</body>
+</html>

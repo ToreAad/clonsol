@@ -1,0 +1,76 @@
+#+TITLE: Eksempelspillene i clonsol
+
+Hvert eksempelspill er en vanlig spillmappe. Åpne et med for eksempel
+=(load-cart "pong")= i konsollen; første gang blir det kopiert til dine egne
+spill, så du kan endre det så mye du vil. Kjør det med Ctrl-R.
+
+Tabellen viser hvilke kapitler i boka hvert spill bruker, så du kan velge et
+spill som bare bruker det du har lest. Alle spillene bruker i tillegg
+clonsols egne funksjoner for tegning, taster og lyd (de står i «Funksjoner
+i clonsol», =funksjoner.md=, ved siden av brukerveiledningen),
+og noen bruker =floor= og =mod=, som er forklart i kommentarene øverst i
+spillet.
+
+| Spill        | Hva det viser                                         | Kapitler i boka                               |
+|--------------+-------------------------------------------------------+-----------------------------------------------|
+| =hei=        | En figur som spretter rundt                            | 1-5, =incf= og =when= fra 10                  |
+| =figur=      | Flytte en figur med piltastene                        | 1-5                                           |
+| =pong=       | To racketer og en ball, poeng og lyd                  | 1-5, =incf= fra 10                            |
+| =plattform=  | Løpe og hoppe på en bane fra karteditoren, mynter     | 1-6, =format= fra 9, 10, =dolist= fra 11      |
+| =romskyting= | Lister med skudd og romvesener, =mapcar= og =remove-if= | 1-7, =format= fra 9, 10                       |
+| =musikkboks= | Melodier som lister: =mapcar=, =reverse=, rekursjon   | 1-8, 10, =dolist= fra 11                      |
+| =arkade=     | Spillmusikk og lydeffekter laget i lydeditoren og musikkeditoren (F5, F6) | 1-5, =incf= og =when= fra 10 |
+| =notestykker= | Tre stykker skrevet med noter i noteeditoren (F7)    | 1-6, =incf= fra 10, =dolist= fra 11           |
+| =reveild=    | Et helt eventyrspill med fortelling, fire områder og egen musikk | 1-7, 9-13                          |
+
+* Musikk på to måter
+
+=arkade= og =notestykker= viser de to måtene å lage musikk på i clonsol.
+I =arkade= er lyden bygd tone for tone i lydeditoren og satt sammen til
+mønstre i musikkeditoren, som i gamle spillmaskiner: det passer for lyd
+som glir, faller, er støy eller spilles som raske akkorder. I
+=notestykker= er musikken skrevet med noter, med tonart, taktart og flere
+instrumenter under hverandre: det passer for melodier du kunne spilt fra
+et notehefte. Øverst i =main.lisp= i hvert av dem står det hvordan alt er
+satt sammen, og «Musikk i clonsol» (=musikk.md=, ved siden av
+brukerveiledningen) forklarer begge grundig.
+
+* Et helt spill: Reveild
+
+=reveild= er større enn de andre eksemplene: et eventyr om revungen Gnist,
+som skal finne de tre flammene og tenne nordlyset igjen. Start det med
+=(load-cart "reveild")= og Ctrl-R. Piltastene løper, Z hopper, og
+underveis lærer du ildsprang (X) og luftsprang (Z i lufta).
+
+Spillet viser hva som går an når alt i clonsol brukes sammen:
+
+- Banen er tegnet i karteditoren (F4): fire områder i ett kart. Gnister,
+  varder, istapper og alle du møter er merker i kartet, så du kan flytte
+  dem uten å endre koden. Flaggene i figureditoren (F3) sier hva en rute
+  gjør: fast grunn, bru, pigger, is, is som kan knuses og snø som raser.
+- Koden er delt i ni filer med hver sin oppgave. Øverst i =main.lisp= står
+  det hva hver av dem gjør, og nederst der står «Prøv selv».
+- Musikken står i =musikk.lisp= som lister av toner. Fem sanger og alle
+  lydeffektene lages av vanlige listefunksjoner, og like biter deler lyd,
+  så alt får plass i de 64 lydene.
+- Mørket i hula, nordlyset og toningen mellom områdene er laget med =pal=,
+  =clip= og =line=; se =tegning.lisp=.
+- Spillet regner bare med hele tall og har sin egen terning og sinus
+  (=hjelp.lisp=), så det går akkurat likt hver gang, også som nettside
+  laget med =(export-web)=.
+
+* Kurset: Fang!
+
+Fem spill som bygger det samme spillet steg for steg: en kurv som fanger
+epler som faller, og passer seg for bomber. Hvert steg bruker bare
+kapitlene foran i boka, er fullt av kommentarer, og slutter med «Prøv selv»:
+ting du kan endre for å se hva som skjer. Det siste steget er et ferdig
+lite spill du kan bygge videre på.
+
+| Steg     | Hva du lærer                                                  | Kapitler i boka                       |
+|----------+---------------------------------------------------------------+---------------------------------------|
+| =fang-1= | Tegne: =defun=, tall, =draw= og =frame-count=                 | 1-3                                   |
+| =fang-2= | Flytte: globale variabler, =update=, =cond= og piltastene     | 1-5                                   |
+| =fang-3= | Fange: poeng, bom, tilfeldige epler og slutten på spillet     | 1-5                                   |
+| =fang-4= | Mange ting: lister av lister, =mapcar=, =remove-if=, bomber   | 1-7                                   |
+| =fang-5= | Et ferdig spill: startskjerm, lyder, nivåer og rekord        | 1-7, =format= fra 9, 10               |

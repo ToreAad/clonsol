@@ -1,0 +1,205 @@
+<!doctype html>
+<!-- A clonsol game for the browser (design.md, "Games in a browser"; backlog
+     items 100 and 101). (export-web) fills in the title, the author and the
+     cart; the player itself is clonsol.js and clonsol.wasm beside this page,
+     or inlined below in the single-file export. -->
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>{{TITLE}}</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #f4f1e8;
+               font: 15px/1.4 system-ui, sans-serif; overflow: hidden; touch-action: none; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  #notice { position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
+            background: rgba(0, 0, 0, .72); cursor: pointer; padding: 16px; }
+  #notice[hidden] { display: none; }
+  #notice b { display: block; font-size: 22px; margin-bottom: 6px; }
+  #error { white-space: pre-wrap; max-width: 40em; text-align: left; color: #f5c9a0; }
+  #byline { position: fixed; bottom: 6px; left: 0; right: 0; text-align: center; color: #5a5f6e;
+            font-size: 12px; pointer-events: none; }
+  #pad { position: fixed; inset: auto 0 24px 0; display: none; justify-content: space-between;
+         padding: 0 16px; pointer-events: none; }
+  body.touch #pad { display: flex; }
+  .cluster { display: grid; gap: 6px; pointer-events: auto; }
+  #dpad { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); }
+  #ab { grid-template-columns: repeat(2, 64px); align-items: end; }
+  #pad button { border: 0; border-radius: 12px; background: rgba(244, 241, 232, .16);
+                color: #f4f1e8; font: 600 18px system-ui, sans-serif; touch-action: none; }
+  #pad button.held { background: rgba(244, 241, 232, .4); }
+  #ab button { height: 64px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="screen" width="128" height="128"></canvas></div>
+<div id="byline">{{BYLINE}}</div>
+<div id="pad">
+  <div class="cluster" id="dpad">
+    <span></span><button data-key="up">▲</button><span></span>
+    <button data-key="left">◀</button><span></span><button data-key="right">▶</button>
+    <span></span><button data-key="down">▼</button><span></span>
+  </div>
+  <div class="cluster" id="ab"><button data-key="x">B</button><button data-key="z">A</button></div>
+</div>
+<div id="notice"><div><b>{{TITLE}}</b><span id="hint">{{LOADING}}</span><div id="error"></div></div></div>
+<script type="text/plain" id="clonsol-cart">{{CART}}</script>
+{{MODULE}}
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const notice = $('notice'), hint = $('hint'), errorBox = $('error');
+const decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.trim()), (c) => c.charCodeAt(0)));
+
+// The player: clonsol.js beside the page, or inlined in a single-file export.
+async function loadPlayer() {
+  const inlined = document.getElementById('clonsol-module');
+  const url = inlined
+    ? URL.createObjectURL(new Blob([decode(inlined.textContent)], { type: 'text/javascript' }))
+    : new URL('./clonsol.js', import.meta.url).href;
+  return (await import(url)).default({ print: () => {}, printErr: (t) => console.warn(t) });
+}
+
+const m = await loadPlayer();
+const api = {
+  load: m.cwrap('player_load', 'number', ['string']),
+  frame: m.cwrap('player_frame', 'number', ['number']),
+  pixels: m.cwrap('player_pixels', 'number', []),
+  samples: m.cwrap('player_samples', 'number', []),
+  key: m.cwrap('player_key', null, ['string', 'number']),
+  pad: m.cwrap('player_pad', null, ['number', 'string', 'number']),
+  error: m.cwrap('player_error', 'string', []),
+};
+const cart = decode($('clonsol-cart').textContent);
+api.load(cart);
+const fps = /:fps\s+60\b/.test(cart.split(';;; ---- ')[1] || '') ? 60 : 30;
+
+// The screen: 128x128 scaled by whole numbers to fit the window.
+const canvas = $('screen'), ctx = canvas.getContext('2d');
+const image = ctx.createImageData(128, 128);
+function fit() {
+  const scale = Math.max(1, Math.floor(Math.min(innerWidth, innerHeight) / 128));
+  canvas.style.width = canvas.style.height = `${128 * scale}px`;
+}
+addEventListener('resize', fit); fit();
+function present() {
+  const p = api.pixels();
+  image.data.set(m.HEAPU8.subarray(p, p + 128 * 128 * 4));
+  ctx.putImageData(image, 0, 0);
+}
+
+// Sound: an AudioContext at the synth's own rate, so nothing is resampled
+// here. Each frame's samples are scheduled right after the last, a little
+// ahead of the clock. When a slow frame uses the head start up, there is a
+// hole in the sound; the schedule then starts again with a longer head
+// start, so a slow machine soon has one that covers its slowest frames and
+// a fast one keeps the sound close to the picture (items 094 and 125).
+let audio = null, nextTime = 0, lead = 0.06;
+function startAudio() {
+  if (audio) return;
+  const Context = window.AudioContext || window.webkitAudioContext;
+  try { audio = new Context({ sampleRate: 22050 }); } catch { audio = new Context(); }
+  audio.resume();
+}
+function play(count) {
+  if (!audio || count === 0) return;
+  const at = api.samples() >> 1;
+  const buffer = audio.createBuffer(1, count, 22050);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < count; i++) data[i] = m.HEAP16[at + i] / 32768;
+  const now = audio.currentTime;
+  if (nextTime < now) { lead = Math.min(0.3, lead + 0.03); nextTime = now + lead; }
+  else if (nextTime > now + lead + 0.25) nextTime = now + lead;
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audio.destination);
+  source.start(nextTime);
+  nextTime += buffer.duration;
+}
+
+// Keys, named as SDL names them in the console: arrows, letters (as typed,
+// so æ, ø and å too), space, return, escape.
+const named = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+                ' ': 'space', Enter: 'return', Escape: 'escape', Backspace: 'backspace', Tab: 'tab' };
+const keyName = (e) => named[e.key] || (e.key.length === 1 ? e.key.toLowerCase() : null);
+const held = new Map();
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const name = keyName(e);
+  if (!name) return;
+  e.preventDefault();
+  begin();
+  if (!e.repeat) { held.set(e.code, name); api.key(name, 1); }
+});
+addEventListener('keyup', (e) => {
+  const name = held.get(e.code);
+  if (name) { held.delete(e.code); api.key(name, 0); }
+});
+addEventListener('blur', () => { for (const name of held.values()) api.key(name, 0); held.clear(); });
+
+// Touch buttons on a phone.
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+for (const button of document.querySelectorAll('#pad button')) {
+  const name = button.dataset.key;
+  const up = () => { if (button.classList.contains('held')) { button.classList.remove('held'); api.key(name, 0); } };
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); begin(); button.setPointerCapture(e.pointerId);
+    button.classList.add('held'); api.key(name, 1);
+  });
+  button.addEventListener('pointerup', up);
+  button.addEventListener('pointercancel', up);
+}
+
+// Game controllers, standard mapping: A B X Y, the d-pad and the left stick.
+const padButtons = [[0, 'a'], [1, 'b'], [2, 'x'], [3, 'y'],
+                    [12, 'dpad-up'], [13, 'dpad-down'], [14, 'dpad-left'], [15, 'dpad-right']];
+const padState = new Map();
+function pollPads() {
+  for (const pad of navigator.getGamepads ? navigator.getGamepads() : []) {
+    if (!pad || pad.index > 1) continue;
+    const [x = 0, y = 0] = pad.axes;
+    for (const [index, name] of padButtons) {
+      const stick = { 'dpad-left': x < -0.5, 'dpad-right': x > 0.5, 'dpad-up': y < -0.5, 'dpad-down': y > 0.5 }[name];
+      const down = !!(pad.buttons[index]?.pressed || stick);
+      const id = `${pad.index}:${name}`;
+      if (down !== !!padState.get(id)) { padState.set(id, down); api.pad(pad.index, name, down ? 1 : 0); if (down) begin(); }
+    }
+  }
+}
+
+// The frame loop: at the cart's frame rate. Drawing is what takes time, so
+// when the page has fallen behind it catches up by up to four frames that
+// are not drawn (the game moves on and sounds) and draws only the last:
+// the picture gets jerkier, but the game keeps its speed and the sound
+// stays whole. Further behind than that, the game slows down (item 125).
+let started = false, last = 0, owed = 0, frames = 0;
+// For checks: the player's calls, and how many frames have run.
+window.clonsol = { api, module: m, frames: () => frames, present };
+function begin() {
+  startAudio();
+  if (!started) { started = true; notice.hidden = !api.error(); last = performance.now(); }
+}
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (!started) return;
+  owed = Math.min(owed + (now - last) / (1000 / fps), 5);
+  last = now;
+  while (owed >= 1) {
+    owed -= 1;
+    pollPads();
+    play(api.frame(owed >= 1 ? 1 : 0));
+    frames++;
+  }
+  present();
+  const problem = api.error();
+  if (problem) { notice.hidden = false; hint.textContent = ''; errorBox.textContent = problem; }
+}
+present();
+const problem = api.error();
+if (problem) errorBox.textContent = problem;
+hint.textContent = '{{START}}';
+notice.addEventListener('pointerdown', (e) => { e.preventDefault(); begin(); });
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

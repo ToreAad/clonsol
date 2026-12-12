@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=clonsol
+GenericName=Fantasy console
+GenericName[nb]=Spillkonsoll
+Comment=Make games in Common Lisp
+Comment[nb]=Lag spill i Lisp
+Exec=clonsol
+Icon=clonsol
+Terminal=false
+Categories=Development;Education;Game;
+Keywords=lisp;game;fantasy console;
+Keywords[nb]=lisp;spill;programmering;

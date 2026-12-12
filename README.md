@@ -1,0 +1,81 @@
+# clonsol
+
+A fantasy console written in and programmed in Common Lisp: a 128×128
+screen, 16 colours, chiptune sound, and built-in editors for code, sprites,
+maps, sound effects and music, with a REPL and a restart debugger in the
+same window. It is made for learning Lisp with the Norwegian translation of
+*Common Lisp: A Gentle Introduction to Symbolic Computation*, and then
+making arcade games.
+
+The console, the editors, sound and music, the restart debugger, the
+book's tools, example carts and a Norwegian tutorial course are in place;
+see `design.md` for the design.
+
+## Using it
+
+clonsol is built with Nix:
+
+```shell
+nix run                      # open clonsol, with Slynk on localhost:4005
+nix run . -- --selftest      # check the window, renderer and sound
+nix run . -- --help          # options
+nix build                    # ./result/bin/clonsol
+```
+
+With [just](https://just.systems), `just run` opens clonsol the same way
+(`just run --selftest` passes arguments on), and `just` lists the other
+recipes: `dev`, `test`, `lint`, `build` and `check`.
+
+## Developing
+
+```shell
+nix develop                  # SBCL with all dependencies, spectacl, clint, go-task
+task dev                     # clonsol from source, with Slynk on port 4005
+task test                    # unit tests
+task lint                    # clint on src/
+nix flake check -L           # build, tests, executable check, lint
+```
+
+Attach to the running image from Emacs with `M-x sly-connect`
+(localhost, 4005), or from the shell with `spectacl ping`.
+`CLONSOL_SLYNK_PORT` selects another port. Requests run on clonsol's main
+thread between frames, so a redefined `draw` shows on the next frame.
+`docs/helping.md` tells how to help with a cart from Emacs or spectacl,
+also from another machine through an SSH tunnel;
+`docs/kom-i-gang-med-clonsol.html` is a Norwegian getting-started manual
+that builds a whole game alongside the book, `docs/brukerveiledning.md` is
+the Norwegian user guide and
+`docs/funksjoner.md` the Norwegian reference of the functions carts use;
+both are installed in `share/doc/clonsol`. `carts/LESMEG.org` lists the
+example carts and the tutorial course.
+
+## Windows
+
+Without Nix, in PowerShell, with SBCL on `PATH` and MSYS2 (`C:\msys64`, or
+`MSYS2_ROOT`) with `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-libffi`:
+
+```powershell
+windows/clonsol.ps1 setup    # SDL2, SDL2_ttf, the font and Quicklisp into .windows/
+windows/clonsol.ps1 run      # open clonsol from source, with Slynk on 4005
+windows/clonsol.ps1 dev      # the development image (dev.lisp)
+windows/clonsol.ps1 test     # unit tests
+windows/clonsol.ps1 package  # dist/clonsol-<version>-windows-x64.zip
+```
+
+The zip holds `clonsol.exe` with its DLLs, font, example carts and guides,
+and runs on its own once unpacked. The `windows` GitHub workflow builds and
+tests it when started by hand from the Actions tab, and for a tag `v*`,
+whose release it is attached to.
+
+The flake takes [spectacl](https://github.com/ToreAad/spectacl), a
+command-line client for a running image, and
+[clint](https://github.com/ToreAad/clint), the Lisp linter behind the code
+editor's hints, from GitHub.
+
+See `AGENTS.md` for the project layout and conventions.
+
+## Licence
+
+clonsol is under the MIT licence; see `LICENSE`. A game exported for the
+browser also carries ECL and GMP (LGPL), and its `LISENSER.txt` gives their
+notices.

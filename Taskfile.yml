@@ -1,0 +1,37 @@
+version: "3"
+
+# Run these inside `nix develop`, which provides SBCL with every dependency.
+
+tasks:
+  dev:
+    desc: Start the development image with Slynk (CLONSOL_SLYNK_PORT, default 4005)
+    cmds:
+      - sbcl --load dev.lisp
+
+  test:
+    desc: Run the FiveAM unit tests
+    cmds:
+      - sbcl --noinform --non-interactive --no-userinit --load test.lisp
+
+  build:
+    desc: Build the executable ./clonsol (needs LD_LIBRARY_PATH from nix develop; prefer nix build)
+    cmds:
+      - sbcl --noinform --non-interactive --no-userinit --load build.lisp
+
+  run:
+    desc: Run clonsol from source, e.g. task run -- --version
+    cmds:
+      - >-
+        sbcl --noinform --non-interactive --no-userinit
+        --eval '(require :asdf)' --eval '(asdf:load-system "clonsol")'
+        --eval '(sb-ext:exit :code (clonsol:main (list {{range splitArgs .CLI_ARGS}}"{{.}}" {{end}})))'
+
+  lint:
+    desc: Run clint on src/
+    cmds:
+      - clint --fail-on error src
+
+  check:
+    desc: Run every Nix check (build, tests, executable, lint)
+    cmds:
+      - nix flake check -L

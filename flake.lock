@@ -1,0 +1,69 @@
+{
+  "nodes": {
+    "clint": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797108656,
+        "narHash": "sha256-F7TqFTwkMqlC82r3ulnc56piGNFLsNj0F7runb4zlaU=",
+        "owner": "ToreAad",
+        "repo": "clint",
+        "rev": "a0460a816eecedfd4680abdd543fb8eb46ec31ba",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ToreAad",
+        "repo": "clint",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1795234589,
+        "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "clint": "clint",
+        "nixpkgs": "nixpkgs",
+        "spectacl": "spectacl"
+      }
+    },
+    "spectacl": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797108656,
+        "narHash": "sha256-yr0TLqDG36vcjchlLXz1pShev2jHjcyYgzsIPt7nRz4=",
+        "owner": "ToreAad",
+        "repo": "spectacl",
+        "rev": "6a96006d5f628fe03ac478c6fc46a16904de53be",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ToreAad",
+        "repo": "spectacl",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Musikk i clonsol</title>
+<style type="text/css">
+:root {
+--bakgrunn: #fbfaf7;
+--tekst: #1f1d1a;
+--dempet: #6b665e;
+--linje: #e3dfd6;
+--kode-bg: #f2efe8;
+--lenke: #2457a6;
+--figur-bg: transparent;
+--figur-pad: 0;
+--s-kw: #204a87;
+--s-tall: #0000cf;
+--s-op: #ce5c00;
+--s-str: #4e9a06;
+--s-kom: #8f5902;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+}
+:root[data-theme="dark"] {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+margin: 0;
+background: var(--bakgrunn);
+color: var(--tekst);
+font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, serif;
+font-size: 1.1rem;
+line-height: 1.6;
+overflow-wrap: break-word;
+}
+main { max-width: 42rem; margin: 0 auto; padding-block: 0 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--lenke); }
+nav.topp {
+position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+background: var(--bakgrunn);
+border-bottom: 1px solid var(--linje);
+padding-block: .6rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .9rem;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bakgrunn); }
+nav.topp a { color: var(--dempet); text-decoration: none; }
+header { margin: 2rem 0 1.5rem; }
+.etikett {
+margin: 0; color: var(--dempet);
+font-family: system-ui, sans-serif; font-size: .85rem;
+letter-spacing: .08em; text-transform: uppercase;
+}
+h1, h2, h3, h4, h5 {
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+line-height: 1.25;
+margin: 2.2rem 0 .8rem;
+}
+h1.tittel { font-size: 1.9rem; margin: .3rem 0; }
+.undertittel { font-size: 1.15rem; color: var(--dempet); margin: .3rem 0; }
+.forfatter { color: var(--dempet); margin: .3rem 0; }
+main h2 { font-size: 1.35rem; padding-top: .6rem; border-top: 1px solid var(--linje); }
+main h3 { font-size: 1.15rem; }
+main h4, main h5 { font-size: 1rem; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin: .25rem 0; }
+blockquote {
+margin: 1rem 0; padding: .2rem 1rem;
+border-left: 3px solid var(--linje); color: var(--dempet);
+}
+
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+code { font-size: .9em; }
+pre {
+background: var(--kode-bg);
+border-radius: 6px;
+padding: .75rem .9rem;
+font-size: .85rem;
+line-height: 1.45;
+overflow-x: auto;
+-webkit-overflow-scrolling: touch;
+margin: 0 0 1rem;
+}
+div.sourceCode { margin: 0 0 1rem; background: transparent; }
+div.sourceCode pre { margin: 0; }
+pre > code.sourceCode > span { display: inline; }
+
+main pre code span.kw, main pre code span.fu, main pre code span.dt,
+main pre code span.cf, main pre code span.at, main pre code span.bu { color: var(--s-kw); }
+main pre code span.dv, main pre code span.fl, main pre code span.bn { color: var(--s-tall); }
+main pre code span.op, main pre code span.sc { color: var(--s-op); }
+main pre code span.st, main pre code span.ch, main pre code span.ss, main pre code span.vs { color: var(--s-str); }
+main pre code span.co, main pre code span.cn, main pre code span.ot { color: var(--s-kom); }
+main pre code span.va { color: var(--tekst); }
+
+img { max-width: 100%; height: auto; }
+main img {
+display: block; margin: 1rem auto;
+background: var(--figur-bg); border-radius: 4px;
+padding: var(--figur-pad);
+}
+
+table {
+display: block; max-width: 100%; overflow-x: auto;
+border-collapse: collapse; margin: 0 0 1rem;
+font-size: .95rem;
+}
+th, td { border: 1px solid var(--linje); padding: .3rem .6rem; vertical-align: top; text-align: left; }
+.center { text-align: center; }
+.small { font-size: .9rem; color: var(--dempet); }
+
+details.innhold {
+border: 1px solid var(--linje); border-radius: 6px;
+padding: .5rem .9rem; margin: 0 0 1.5rem;
+font-family: system-ui, sans-serif; font-size: .95rem;
+}
+details.innhold summary { cursor: pointer; color: var(--dempet); }
+details.innhold ul { list-style: none; padding-left: .8rem; }
+details.innhold > nav > ul { padding-left: 0; }
+details.innhold a { text-decoration: none; }
+
+section.footnotes { font-size: .92rem; color: var(--dempet); border-top: 1px solid var(--linje); margin-top: 2rem; }
+section.footnotes hr { display: none; }
+a.footnote-ref { text-decoration: none; }
+
+nav.blad {
+max-width: 42rem; margin: 0 auto; padding-block: 1rem 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+display: flex; gap: .8rem; justify-content: space-between;
+font-family: system-ui, sans-serif;
+}
+nav.blad a {
+flex: 1 1 0; display: block; text-decoration: none;
+border: 1px solid var(--linje); border-radius: 8px; padding: .7rem .9rem;
+color: var(--tekst); font-size: .95rem;
+}
+nav.blad a span { display: block; color: var(--dempet); font-size: .8rem; }
+nav.blad a.neste { text-align: right; }
+
+ol.kapitler { list-style: none; padding: 0; font-family: system-ui, sans-serif; }
+ol.kapitler li { margin: 0; border-bottom: 1px solid var(--linje); }
+ol.kapitler a { display: block; padding: .8rem .2rem; text-decoration: none; color: var(--tekst); }
+ol.kapitler a small { display: block; color: var(--dempet); font-size: .8rem; }
+
+section.kapittel { margin-top: 3rem; }
+section.kapittel > h1 { font-size: 1.7rem; }
+@media (max-width: 30rem) {
+body { font-size: 1.05rem; }
+h1.tittel { font-size: 1.6rem; }
+pre { font-size: .8rem; margin-left: -.5rem; margin-right: -.5rem; border-radius: 0; }
+}
+
+nav.topp a { margin-right: 1.1rem; }
+nav.topp a[aria-current="page"] { color: var(--tekst); font-weight: 600; }
+kbd {
+display: inline-block;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .82em; font-weight: 600; line-height: 1.2;
+padding: .1em .45em; margin: 0 .05em;
+border: 1px solid var(--linje); border-bottom-width: 2px;
+border-radius: 4px; background: var(--kode-bg);
+white-space: nowrap;
+}
+
+span.farge {
+display: inline-block; width: .95em; height: .95em;
+margin-right: .45em; vertical-align: -.12em;
+border-radius: 3px; border: 1px solid var(--linje);
+}
+
+div.funksjon {
+border: 1px solid var(--linje); border-left: 3px solid var(--lenke);
+border-radius: 6px; padding: .5rem .9rem; margin: 0 0 .8rem;
+}
+div.funksjon div.signatur { margin: 0 0 .25rem; }
+div.funksjon > p:last-child { margin-bottom: 0; }
+div.funksjon div.signatur code { font-size: .95em; font-weight: 600; }
+div.funksjon div.signatur span.ord { white-space: nowrap; }
+div.funksjon + div.sourceCode, div.funksjon + pre { margin-top: -.4rem; }
+th { background: var(--kode-bg); }
+td:first-child code, th code { white-space: nowrap; }
+@media print {
+nav.topp { display: none; }
+details.innhold { display: none; }
+pre, div.funksjon, table { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<nav class="topp">
+<a href="brukerveiledning.html">Brukerveiledning</a>
+<a href="funksjoner.html">Funksjoner</a>
+<a href="musikk.html" aria-current="page">Musikk</a>
+<a href="kom-i-gang-med-clonsol.html">Kom i gang</a>
+</nav>
+<main id="top">
+<header>
+<p class="etikett">clonsol</p>
+<h1 class="tittel">Musikk i clonsol</h1>
+</header>
+<details class="innhold" open>
+<summary>Innhold</summary>
+<nav>
+<ul>
+<li><a href="#litt-om-lyd-i-clonsol" id="toc-litt-om-lyd-i-clonsol">Litt
+om lyd i clonsol</a></li>
+<li><a href="#finn-fram-i-lydeditoren" id="toc-finn-fram-i-lydeditoren">Finn fram i lydeditoren</a></li>
+<li><a href="#arkade-lyd-bygd-tone-for-tone" id="toc-arkade-lyd-bygd-tone-for-tone">arkade: lyd bygd tone for
+tone</a></li>
+<li><a href="#notestykker-musikk-skrevet-med-noter" id="toc-notestykker-musikk-skrevet-med-noter">notestykker: musikk
+skrevet med noter</a>
+<ul>
+<li><a href="#hvordan-notene-blir-til-lyd" id="toc-hvordan-notene-blir-til-lyd">Hvordan notene blir til
+lyd</a></li>
+</ul></li>
+<li><a href="#prøv-selv" id="toc-prøv-selv">Prøv selv</a></li>
+</ul>
+</nav>
+</details>
+<p>clonsol har to måter å lage musikk på. Begge ender i de samme lydene
+og mønstrene, og spillet spiller dem med <code>music</code>. Forskjellen
+er hvordan du skriver dem:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Lyder og mønstre (F5 og F6)</th>
+<th>Noter (F7)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Du skriver</td>
+<td>én tone om gangen, med bølgeform, styrke og effekt</td>
+<td>noter med lengde, i takter, med tonart og taktart</td>
+</tr>
+<tr>
+<td>Flere instrumenter</td>
+<td>fire kanaler, hver med sin lyd i hvert mønster</td>
+<td>notelinjer under hverandre, som et partitur</td>
+</tr>
+<tr>
+<td>Passer best for</td>
+<td>lydeffekter, trommer, toner som glir eller faller, raske
+akkorder</td>
+<td>melodier, flerstemt musikk, alt du kunne spilt fra noter</td>
+</tr>
+<tr>
+<td>Eksempelspill</td>
+<td><code>arkade</code></td>
+<td><code>notestykker</code></td>
+</tr>
+</tbody>
+</table>
+<p>Åpne eksempelspillene med <code>(load-cart &quot;arkade&quot;)</code> eller
+<code>(load-cart &quot;notestykker&quot;)</code> i konsollen, og kjør dem med
+Ctrl-R. Øverst i koden (F2) står det hvordan hvert av dem er satt
+sammen.</p>
+<h2 id="litt-om-lyd-i-clonsol">Litt om lyd i clonsol</h2>
+<ul>
+<li>En <strong>lyd</strong> (F5) er opptil 32 toner. Hver tone har en
+tonehøyde, en <strong>bølgeform</strong> (trekant, sagtann, firkant,
+puls, smal puls, sinus eller støy), en <strong>styrke</strong> fra 0 til
+7 og en <strong>effekt</strong>. Lyden har en <strong>fart</strong>:
+hvor mange tikk hver tone varer, og det er 120 tikk i sekundet.</li>
+<li>Et <strong>mønster</strong> (F6) har fire <strong>kanaler</strong>,
+og hver kanal spiller én lyd (eller ingenting). Mønstrene spilles etter
+hverandre. Et mønster med «|: start» og et med «:| slutt» lager en
+løkke; etter «stopp» slutter musikken.</li>
+<li>Det er 64 lyder og 64 mønstre i hvert spill.</li>
+<li>En tone som er lik tonen før, høres som én lang tone. Fire like
+toner etter hverandre er derfor en lang tone, ikke fire korte.</li>
+</ul>
+<h2 id="finn-fram-i-lydeditoren">Finn fram i lydeditoren</h2>
+<ul>
+<li>Til venstre for søylene står det hva hvert felt er:
+<strong>Tone</strong> (hvor høy tonen er), <strong>Styrke</strong>,
+<strong>Bølge</strong> og <strong>Effekt</strong>. De svake linjene over
+tonefeltet er hver C, med navnet ved siden av: C3, C4, C5 og så
+videre.</li>
+<li>Fargen på en søyle er bølgeformen. Knappene for bølgeformene har den
+samme fargen nederst, så du ser hvilken farge som er hvilken.</li>
+<li>Hold musa over en tone, så står nummeret, navnet (som «e4»),
+bølgeformen, styrken og effekten nederst i vinduet.</li>
+<li><strong>Alle ▾</strong> ved siden av «Lyd» viser alle de 64 lydene,
+med nummer, navn og et lite bilde av tonene. De tomme er grå. Trykk på
+en for å åpne den.</li>
+<li>Når du bytter lyd, står markøren på den første tonen.
+<strong>Home</strong> flytter den dit, og <strong>End</strong> til rett
+etter den siste tonen, der lyden fortsetter.</li>
+<li>Lydeditoren og musikkeditoren åpner på den første lyden og det
+første mønsteret spillet har, ikke nødvendigvis nummer 0.</li>
+<li>I musikkeditoren (F6) har hver kanal sin egen <strong>Alle
+▾</strong>. Trykk på en lyd der, så kommer den i kanalen, og du hører
+den én gang.</li>
+<li>Lyder som er laget i koden med <code>defsfx</code>, får de høyeste
+ledige numrene, fra 63 og nedover. Er lyd 0 tom, ligger lydene kanskje i
+den andre enden: se etter under <strong>Alle ▾</strong>.</li>
+</ul>
+<h2 id="arkade-lyd-bygd-tone-for-tone">arkade: lyd bygd tone for
+tone</h2>
+<p>Arkade har lydeffekter (hopp, mynt, laser, eksplosjon, power-up) og
+en liten sang som går i ring. Ingenting av det står godt i noter, men
+alt er lett å lage i lydeditoren:</p>
+<table>
+<thead>
+<tr>
+<th>Lyd</th>
+<th>Navn</th>
+<th>Slik er den laget</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>hopp</td>
+<td>firkant; c4 e4 g4 c5 e5 med effekten <strong>gli</strong>, så hver
+tone glir opp fra den før</td>
+</tr>
+<tr>
+<td>1</td>
+<td>mynt</td>
+<td>puls; h5 og så e6, som dør ut med <strong>ut</strong> til slutt</td>
+</tr>
+<tr>
+<td>2</td>
+<td>eksplosjon</td>
+<td><strong>støy</strong> med <strong>fall</strong>, lavere og svakere
+for hver tone</td>
+</tr>
+<tr>
+<td>3</td>
+<td>laser</td>
+<td>sagtann med <strong>fall</strong>: tonen faller til ingenting</td>
+</tr>
+<tr>
+<td>4</td>
+<td>power-up</td>
+<td>trekant; en brutt akkord som går fort oppover</td>
+</tr>
+<tr>
+<td>8</td>
+<td>trommer</td>
+<td>støy: lav tone med fall er stortromme, høy tone med ut er
+skarptromme, veldig høy og svak tone er hi-hat</td>
+</tr>
+<tr>
+<td>9</td>
+<td>trommevirvel</td>
+<td>de samme trommene, med en virvel på slutten</td>
+</tr>
+<tr>
+<td>10</td>
+<td>bass</td>
+<td>trekant; grunntonen, oktaven over, og et <strong>gli</strong> ned
+til kvinten</td>
+</tr>
+<tr>
+<td>11</td>
+<td>akkorder</td>
+<td>puls; fire og fire toner med <strong>rask arp</strong></td>
+</tr>
+<tr>
+<td>12</td>
+<td>melodi-a</td>
+<td>firkant; melodien første gang, med <strong>vibrato</strong> på de
+lange tonene</td>
+</tr>
+<tr>
+<td>13</td>
+<td>melodi-b</td>
+<td>firkant; melodien andre gang</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Akkorder av én kanal.</strong> En kanal kan bare spille én
+tone om gangen. Lyd 11 lurer øret: effekten «rask arp» hopper mellom de
+fire tonene i gruppen (a c e a) så fort at de høres som akkorden a-moll.
+Slik lagde de gamle spillmaskinene akkorder.</p>
+<p><strong>Trommer av støy.</strong> Støy har ingen tone, men tonehøyden
+bestemmer hvor lys den er. En lav støy som faller, høres som en
+stortromme; en lys, kort støy som en skarptromme.</p>
+<p><strong>Mønstrene:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Mønster</th>
+<th>Kanal 0</th>
+<th>Kanal 1</th>
+<th>Kanal 2</th>
+<th>Kanal 3</th>
+<th>Flagg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>trommer</td>
+<td>bass</td>
+<td>akkorder</td>
+<td>–</td>
+<td>|: start</td>
+</tr>
+<tr>
+<td>1</td>
+<td>trommer</td>
+<td>bass</td>
+<td>melodi-a</td>
+<td>–</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>trommer</td>
+<td>bass</td>
+<td>melodi-b</td>
+<td>–</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>trommevirvel</td>
+<td>bass</td>
+<td>akkorder</td>
+<td>–</td>
+<td>:| slutt</td>
+</tr>
+</tbody>
+</table>
+<p>Bassen og trommene er de samme lydene i alle mønstrene: én lyd kan
+brukes så mange ganger du vil. Kanal 3 er tom med vilje. Spillet starter
+musikken med <code>(music 0 :channels &#39;(0 1 2))</code>, så musikken bare
+bruker tre kanaler, og spiller lydeffektene med
+<code>(sfx &#39;hopp :channel 3)</code>. Da stjeler ikke et hopp
+melodien.</p>
+<p>Du må ikke gjøre det slik. Med bare <code>(music 0)</code> og
+<code>(sfx &#39;hopp)</code> finner lydeffekten selv en kanal musikken ikke
+spiller på akkurat da, og bruker musikken alle fire, låner den den siste
+til lyden er ferdig. Å si kanalene selv er for når du vil bestemme
+hvilken stemme som må vike.</p>
+<h2 id="notestykker-musikk-skrevet-med-noter">notestykker: musikk
+skrevet med noter</h2>
+<p>Notestykker har tre stykker. I noteeditoren (F7) velger du stykke med
+«Stykke» øverst til venstre.</p>
+<p><strong>fader-jakob</strong> er «Fader Jakob» som kanon for fløyte,
+klarinett, fiolin og bass, i F-dur (én ♭) og 4/4. Hver stemme begynner
+to takter etter den over: fiolinen en oktav høyere, bassen en oktav
+lavere i F-nøkkel. I partituret ser du de samme taktene komme igjen
+nedover, to takter lenger til høyre for hver linje.</p>
+<p><strong>ode-til-gleden</strong> er Beethovens «Ode til gleden» i
+D-dur (to ♯) og 4/4, for trompet, bass og tromme. Melodien har en
+punktert fjerdedel og en åttendel på slutten av linjene, og i tredje
+linje går den ned til en a under notelinjene, med hjelpelinjer. Stykket
+gjentas, og det ser du på gjentakelsestegnet til slutt.</p>
+<p><strong>liten-vals</strong> er en liten vals i 3/4 og Ess-dur (tre
+♭), for fiolin og bass. Bassen spiller grunntone, ters og kvint i hver
+takt. I takt 4 står en a med ♮: den går utenom tonarten, og tegnet
+gjelder til taktstreken.</p>
+<p>Spillet spiller dem med navnet: <code>(music &#39;fader-jakob)</code>,
+<code>(music &#39;ode-til-gleden)</code> og
+<code>(music &#39;liten-vals)</code>.</p>
+<h3 id="hvordan-notene-blir-til-lyd">Hvordan notene blir til lyd</h3>
+<p>Hver gang du endrer notene, gjør clonsol dem om til lyder og
+mønstre:</p>
+<ul>
+<li>Et <strong>mønster</strong> er så mange hele takter som får plass i
+32 sekstendeler: to takter i 4/4 og 3/4, fire i 2/4.</li>
+<li>Hver <strong>notelinje</strong> blir én lyd i hvert mønster, på sin
+egen kanal: første linje på kanal 0, andre på kanal 1, og så
+videre.</li>
+<li>En <strong>sekstendel</strong> er én tone i lyden. En fjerdedel er
+fire like toner, en halvnote åtte. Kommer den samme noten to ganger
+etter hverandre, dør den første ut på slutten, så du hører to
+toner.</li>
+<li><strong>Tempoet</strong> blir farten til lyden. Ved tempo 100 varer
+en sekstendel 18 tikk, ved 120 er det 15.</li>
+<li><strong>Instrumentet</strong> velger bølgeformen: fløyte er sinus,
+klarinett firkant, obo puls, trompet smal puls, fiolin sagtann med
+vibrato, bass trekant og tromme et kort slag av støy.</li>
+<li>Takter som er helt like, deler lyd. Kanonen bruker derfor 16 lyder,
+ikke 28.</li>
+<li>Lydene og mønstrene får de høyeste ledige numrene (i notestykker lyd
+28 til 63 og mønster 45 til 63), så de lave numrene er ledige for det du
+lager selv i F5 og F6. Lydene heter for eksempel «fader-jakob-1».</li>
+</ul>
+<p>Se gjerne på dem i lydeditoren og musikkeditoren: der ser du hvordan
+notene ble til toner. Men endrer du dem der, blir det skrevet over neste
+gang du endrer notene. Det er notene du skal endre.</p>
+<h2 id="prøv-selv">Prøv selv</h2>
+<ul>
+<li>Åpne lyd 0 i <code>arkade</code> og gi tonene en annen effekt. Trykk
+Z i spillet.</li>
+<li>Lag en ny lyd i lydeditoren, og spill den med <code>(sfx 5)</code> i
+konsollen.</li>
+<li>Trykk på <strong>Alle ▾</strong> i lydeditoren i
+<code>notestykker</code>, og se hvilke lyder notene ble til.</li>
+<li>Bytt instrument på en notelinje i <code>notestykker</code> og spill
+stykket igjen.</li>
+<li>Skriv en melodi du kan fra før i et nytt stykke, og spill den med
+<code>(music &#39;stykke-4)</code>.</li>
+<li>Skriv bassen til «Fader Jakob» i musikkeditoren i stedet: hva er
+lettest?</li>
+</ul>
+</main>
+</body>
+</html>

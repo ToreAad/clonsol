@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="no"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>clonsol</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1d2b53;touch-action:none;
+ -webkit-user-select:none;user-select:none}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+#t{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0}
+#b{position:fixed;right:4px;top:calc(50% - 22px);display:flex;flex-direction:row-reverse;gap:4px}
+#b button{width:44px;height:44px;padding:0;font:22px sans-serif;border-radius:8px;
+ border:1px solid #29adff;background:#000;color:#fff1e8;opacity:.6;touch-action:manipulation}
+#b:not(.open) button:not(#h){display:none} #b.open button{opacity:.9}
+#m{position:fixed;left:0;right:0;top:40%;text-align:center;color:#fff1e8;font:20px sans-serif}
+</style></head><body>
+<canvas id="c"></canvas><input id="t" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div id="b"><button id="h">&#8943;</button><button id="k">&#9000;</button><button id="s"></button
+><button id="p">A+</button><button id="n">A&minus;</button></div><div id="m">~A</div>
+<script>
+const LOST=~S, SOUND=~S, NAMES=~S.split('/'), K=new URLSearchParams(location.search).get('k');
+const el=id=>document.getElementById(id);
+const c=el('c'), g=c.getContext('2d'), t=el('t'), m=el('m'), kb=el('k'), sb=el('s'), box=el('b');
+let ws=null, dpr=1, chain=Promise.resolve(), primary=null, touches=new Map(), wheelX=null, wheelY=null;
+function send(s){ if(ws&&ws.readyState===1) ws.send(s); }
+// One button at the screen's edge opens the others, so they cover little of
+// the editors: the keyboard, where sound plays, and the size of the text.
+['h','k','p','n'].forEach((id,i)=>{ el(id).title=el(id).ariaLabel=NAMES[i]; });
+el('h').addEventListener('click',()=>box.classList.toggle('open'));
+// The text size, in percent: what was chosen here, kept by the browser, and
+// what the screen had room for, which clonsol answers. A step goes from the
+// size the phone got, so each press changes what is seen while it can.
+const SIZES=[60,70,80,90,100,115,130,150,175,200,250];
+let want=100, got=100;
+try{ want=got=parseInt(localStorage.getItem('clonsol-text'))||100; }catch(e){}
+function step(d){
+  let next=null;
+  for(const s of SIZES){ if(d>0&&s>got+2){ next=s; break; } if(d<0&&s<got-2) next=s; }
+  if(next===null) return;
+  want=next; try{localStorage.setItem('clonsol-text',want);}catch(e){}
+  size();
+}
+el('p').addEventListener('click',()=>step(1)); el('n').addEventListener('click',()=>step(-1));
+// The canvas's pixels are its box on screen times the pixel ratio, and a
+// pointer is placed by that box, so the two cannot disagree (100vh is
+// taller than the window while a phone shows its address bar).
+function size(){
+  dpr=window.devicePixelRatio||1;
+  const r=c.getBoundingClientRect(), w=Math.round(r.width*dpr), h=Math.round(r.height*dpr);
+  if(c.width!==w||c.height!==h){ c.width=w; c.height=h; }
+  send('size '+w+' '+h+' '+Math.round(dpr*100)+' '+want);
+}
+async function band(data){
+  const v=new DataView(data), x=v.getUint16(1), y=v.getUint16(3), last=v.getUint8(9);
+  const bmp=await createImageBitmap(new Blob([new Uint8Array(data,10)],{type:'image/png'}));
+  g.drawImage(bmp,x,y); if(bmp.close) bmp.close();
+  if(last) send('ack');
+}
+// Sound: blocks of 16-bit samples at 22050 Hz, each scheduled right after
+// the last; more than 0.4 s behind, blocks are dropped until it catches up.
+const WHERE=['both','phone','computer'];
+let actx=null, next=0, where=WHERE.indexOf(localStorage.getItem('clonsol-sound')); if(where<0) where=0;
+function showSound(){ sb.textContent=['🔊','📱','💻'][where];
+  sb.title=sb.ariaLabel=SOUND.split('/')[where]; }
+function unlock(){
+  if(!actx){ const A=window.AudioContext||window.webkitAudioContext; if(A) actx=new A(); }
+  if(actx&&actx.state!=='running') actx.resume();
+}
+function sound(data){
+  if(!actx||actx.state!=='running') return;
+  const n=(data.byteLength-1)>>1, v=new DataView(data,1), buf=actx.createBuffer(1,n,22050), ch=buf.getChannelData(0);
+  for(let i=0;i<n;i++) ch[i]=v.getInt16(2*i,true)/32768;
+  const now=actx.currentTime;
+  if(next<now+0.03) next=now+0.1;
+  if(next>now+0.4) return;
+  const src=actx.createBufferSource(); src.buffer=buf; src.connect(actx.destination); src.start(next);
+  next+=n/22050;
+}
+sb.addEventListener('click',()=>{ unlock(); where=(where+1)%3; try{localStorage.setItem('clonsol-sound',WHERE[where]);}catch(e){}
+  showSound(); send('sound '+WHERE[where]); });
+showSound();
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws'+(K?'?k='+encodeURIComponent(K):''));
+  ws.binaryType='arraybuffer';
+  ws.onopen=()=>{ m.style.display='none'; size(); send('sound '+WHERE[where]); };
+  ws.onclose=()=>{ m.textContent=LOST; m.style.display='block'; setTimeout(connect,2000); };
+  ws.onmessage=e=>{
+    if(typeof e.data==='string') return;
+    const d=e.data;
+    const kind=new Uint8Array(d,0,1)[0];
+    if(kind===1) sound(d);
+    else if(kind===2) got=new DataView(d).getUint16(1);
+    else chain=chain.then(()=>band(d)).catch(()=>{});
+  };
+}
+function at(e){ const r=c.getBoundingClientRect();
+  return Math.round((e.clientX-r.left)*c.width/r.width)+' '+Math.round((e.clientY-r.top)*c.height/r.height); }
+function middle(i){ let s=0; for(const p of touches.values()) s+=p[i]; return s/touches.size; }
+// The button pressed: 1 the main one, 2 the middle, 3 the right or a pen's barrel button.
+function button(e){ return (e.buttons&2)||e.button===2 ? 3 : e.button===1 ? 2 : 1; }
+c.addEventListener('pointerdown',e=>{
+  e.preventDefault(); unlock();
+  if(e.pointerType==='touch'){
+    touches.set(e.pointerId,[e.clientX,e.clientY]);
+    if(touches.size===2){ if(primary!==null){ send('cancel'); primary=null; } wheelX=middle(0); wheelY=middle(1); return; }
+    if(touches.size>2) return;
+  }
+  primary=e.pointerId; c.setPointerCapture(e.pointerId);
+  send('down '+at(e)+' '+e.pointerType+' '+button(e));
+});
+c.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch'&&touches.has(e.pointerId)){
+    touches.set(e.pointerId,[e.clientX,e.clientY]);
+    if(touches.size>=2&&wheelY!==null){
+      // Two fingers move what is under them: up and down, and sideways (item 139).
+      const steps=Math.trunc((middle(1)-wheelY)/40), side=Math.trunc((middle(0)-wheelX)/40);
+      if(steps||side){ send('wheel '+steps+' '+(-side)); wheelY+=steps*40; wheelX+=side*40; }
+      return;
+    }
+  }
+  if(primary===null||e.pointerId===primary) send('move '+at(e)+' '+e.pointerType);
+});
+function lift(e){
+  touches.delete(e.pointerId); if(touches.size<2) wheelY=null;
+  if(e.pointerId===primary){ send('up '+at(e)+' '+e.pointerType); primary=null; }
+}
+c.addEventListener('pointerup',lift); c.addEventListener('pointercancel',lift);
+c.addEventListener('wheel',e=>{ e.preventDefault();
+  send('wheel '+Math.sign(-e.deltaY)+' '+Math.sign(e.deltaX)); },{passive:false});
+c.addEventListener('contextmenu',e=>e.preventDefault());
+const NAMED=['Enter','Backspace','Delete','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown',
+             'Home','End','PageUp','PageDown','Insert'];
+window.addEventListener('keydown',e=>{
+  if(e.isComposing||e.key==='Unidentified') return;
+  const mods=(e.ctrlKey?'c':'')+(e.shiftKey?'s':'')+(e.altKey?'a':'');
+  if(NAMED.includes(e.key)){ e.preventDefault(); send('key '+e.key+' '+mods); }
+  else if(e.key.length===1&&(e.ctrlKey||e.altKey)){ e.preventDefault(); send('key '+e.key.toLowerCase()+' '+mods); }
+  else if(e.key.length===1){ e.preventDefault(); send('char '+e.key); }
+});
+t.addEventListener('input',e=>{ for(const ch of (e.data||'')) send('char '+ch); t.value=''; });
+kb.addEventListener('click',()=>{ if(document.activeElement===t) t.blur(); else t.focus(); });
+addEventListener('resize',size);
+if(window.ResizeObserver) new ResizeObserver(()=>size()).observe(c);
+setInterval(()=>send('ack'),5000);
+connect();
+</script></body></html>

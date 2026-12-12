@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Brukerveiledning for clonsol</title>
+<style>
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
+</style>
+<style type="text/css">
+:root {
+--bakgrunn: #fbfaf7;
+--tekst: #1f1d1a;
+--dempet: #6b665e;
+--linje: #e3dfd6;
+--kode-bg: #f2efe8;
+--lenke: #2457a6;
+--figur-bg: transparent;
+--figur-pad: 0;
+--s-kw: #204a87;
+--s-tall: #0000cf;
+--s-op: #ce5c00;
+--s-str: #4e9a06;
+--s-kom: #8f5902;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+}
+:root[data-theme="dark"] {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+margin: 0;
+background: var(--bakgrunn);
+color: var(--tekst);
+font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, serif;
+font-size: 1.1rem;
+line-height: 1.6;
+overflow-wrap: break-word;
+}
+main { max-width: 42rem; margin: 0 auto; padding-block: 0 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--lenke); }
+nav.topp {
+position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+background: var(--bakgrunn);
+border-bottom: 1px solid var(--linje);
+padding-block: .6rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .9rem;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bakgrunn); }
+nav.topp a { color: var(--dempet); text-decoration: none; }
+header { margin: 2rem 0 1.5rem; }
+.etikett {
+margin: 0; color: var(--dempet);
+font-family: system-ui, sans-serif; font-size: .85rem;
+letter-spacing: .08em; text-transform: uppercase;
+}
+h1, h2, h3, h4, h5 {
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+line-height: 1.25;
+margin: 2.2rem 0 .8rem;
+}
+h1.tittel { font-size: 1.9rem; margin: .3rem 0; }
+.undertittel { font-size: 1.15rem; color: var(--dempet); margin: .3rem 0; }
+.forfatter { color: var(--dempet); margin: .3rem 0; }
+main h2 { font-size: 1.35rem; padding-top: .6rem; border-top: 1px solid var(--linje); }
+main h3 { font-size: 1.15rem; }
+main h4, main h5 { font-size: 1rem; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin: .25rem 0; }
+blockquote {
+margin: 1rem 0; padding: .2rem 1rem;
+border-left: 3px solid var(--linje); color: var(--dempet);
+}
+
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+code { font-size: .9em; }
+pre {
+background: var(--kode-bg);
+border-radius: 6px;
+padding: .75rem .9rem;
+font-size: .85rem;
+line-height: 1.45;
+overflow-x: auto;
+-webkit-overflow-scrolling: touch;
+margin: 0 0 1rem;
+}
+div.sourceCode { margin: 0 0 1rem; background: transparent; }
+div.sourceCode pre { margin: 0; }
+pre > code.sourceCode > span { display: inline; }
+
+main pre code span.kw, main pre code span.fu, main pre code span.dt,
+main pre code span.cf, main pre code span.at, main pre code span.bu { color: var(--s-kw); }
+main pre code span.dv, main pre code span.fl, main pre code span.bn { color: var(--s-tall); }
+main pre code span.op, main pre code span.sc { color: var(--s-op); }
+main pre code span.st, main pre code span.ch, main pre code span.ss, main pre code span.vs { color: var(--s-str); }
+main pre code span.co, main pre code span.cn, main pre code span.ot { color: var(--s-kom); }
+main pre code span.va { color: var(--tekst); }
+
+img { max-width: 100%; height: auto; }
+main img {
+display: block; margin: 1rem auto;
+background: var(--figur-bg); border-radius: 4px;
+padding: var(--figur-pad);
+}
+
+table {
+display: block; max-width: 100%; overflow-x: auto;
+border-collapse: collapse; margin: 0 0 1rem;
+font-size: .95rem;
+}
+th, td { border: 1px solid var(--linje); padding: .3rem .6rem; vertical-align: top; text-align: left; }
+.center { text-align: center; }
+.small { font-size: .9rem; color: var(--dempet); }
+
+details.innhold {
+border: 1px solid var(--linje); border-radius: 6px;
+padding: .5rem .9rem; margin: 0 0 1.5rem;
+font-family: system-ui, sans-serif; font-size: .95rem;
+}
+details.innhold summary { cursor: pointer; color: var(--dempet); }
+details.innhold ul { list-style: none; padding-left: .8rem; }
+details.innhold > nav > ul { padding-left: 0; }
+details.innhold a { text-decoration: none; }
+
+section.footnotes { font-size: .92rem; color: var(--dempet); border-top: 1px solid var(--linje); margin-top: 2rem; }
+section.footnotes hr { display: none; }
+a.footnote-ref { text-decoration: none; }
+
+nav.blad {
+max-width: 42rem; margin: 0 auto; padding-block: 1rem 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+display: flex; gap: .8rem; justify-content: space-between;
+font-family: system-ui, sans-serif;
+}
+nav.blad a {
+flex: 1 1 0; display: block; text-decoration: none;
+border: 1px solid var(--linje); border-radius: 8px; padding: .7rem .9rem;
+color: var(--tekst); font-size: .95rem;
+}
+nav.blad a span { display: block; color: var(--dempet); font-size: .8rem; }
+nav.blad a.neste { text-align: right; }
+
+ol.kapitler { list-style: none; padding: 0; font-family: system-ui, sans-serif; }
+ol.kapitler li { margin: 0; border-bottom: 1px solid var(--linje); }
+ol.kapitler a { display: block; padding: .8rem .2rem; text-decoration: none; color: var(--tekst); }
+ol.kapitler a small { display: block; color: var(--dempet); font-size: .8rem; }
+
+section.kapittel { margin-top: 3rem; }
+section.kapittel > h1 { font-size: 1.7rem; }
+@media (max-width: 30rem) {
+body { font-size: 1.05rem; }
+h1.tittel { font-size: 1.6rem; }
+pre { font-size: .8rem; margin-left: -.5rem; margin-right: -.5rem; border-radius: 0; }
+}
+
+nav.topp a { margin-right: 1.1rem; }
+nav.topp a[aria-current="page"] { color: var(--tekst); font-weight: 600; }
+kbd {
+display: inline-block;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .82em; font-weight: 600; line-height: 1.2;
+padding: .1em .45em; margin: 0 .05em;
+border: 1px solid var(--linje); border-bottom-width: 2px;
+border-radius: 4px; background: var(--kode-bg);
+white-space: nowrap;
+}
+
+span.farge {
+display: inline-block; width: .95em; height: .95em;
+margin-right: .45em; vertical-align: -.12em;
+border-radius: 3px; border: 1px solid var(--linje);
+}
+
+div.funksjon {
+border: 1px solid var(--linje); border-left: 3px solid var(--lenke);
+border-radius: 6px; padding: .5rem .9rem; margin: 0 0 .8rem;
+}
+div.funksjon div.signatur { margin: 0 0 .25rem; }
+div.funksjon > p:last-child { margin-bottom: 0; }
+div.funksjon div.signatur code { font-size: .95em; font-weight: 600; }
+div.funksjon div.signatur span.ord { white-space: nowrap; }
+div.funksjon + div.sourceCode, div.funksjon + pre { margin-top: -.4rem; }
+th { background: var(--kode-bg); }
+td:first-child code, th code { white-space: nowrap; }
+@media print {
+nav.topp { display: none; }
+details.innhold { display: none; }
+pre, div.funksjon, table { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<nav class="topp">
+<a href="brukerveiledning.html" aria-current="page">Brukerveiledning</a>
+<a href="funksjoner.html">Funksjoner</a>
+<a href="musikk.html">Musikk</a>
+<a href="kom-i-gang-med-clonsol.html">Kom i gang</a>
+</nav>
+<main id="top">
+<header>
+<p class="etikett">clonsol</p>
+<h1 class="tittel">Brukerveiledning for clonsol</h1>
+</header>
+<details class="innhold" open>
+<summary>Innhold</summary>
+<nav>
+<ul>
+<li><a href="#å-starte" id="toc-å-starte">Å starte</a></li>
+<li><a href="#konsollen-f1" id="toc-konsollen-f1">Konsollen
+(F1)</a></li>
+<li><a href="#spillene-dine" id="toc-spillene-dine">Spillene
+dine</a></li>
+<li><a href="#editorene" id="toc-editorene">Editorene</a></li>
+<li><a href="#figurer-f3" id="toc-figurer-f3">Figurer (F3)</a></li>
+<li><a href="#kart-f4" id="toc-kart-f4">Kart (F4)</a></li>
+<li><a href="#noter-f7" id="toc-noter-f7">Noter (F7)</a></li>
+<li><a href="#fra-sofaen-editorene-på-telefonen" id="toc-fra-sofaen-editorene-på-telefonen">Fra sofaen: editorene på
+telefonen</a></li>
+<li><a href="#å-lese-boka-med-clonsol" id="toc-å-lese-boka-med-clonsol">Å lese boka med clonsol</a></li>
+<li><a href="#når-noe-går-galt" id="toc-når-noe-går-galt">Når noe går
+galt</a></li>
+<li><a href="#lagring-og-sikkerhetskopier" id="toc-lagring-og-sikkerhetskopier">Lagring og
+sikkerhetskopier</a></li>
+<li><a href="#spillet-på-en-nettside" id="toc-spillet-på-en-nettside">Spillet på en nettside</a></li>
+<li><a href="#oppdatering" id="toc-oppdatering">Oppdatering</a></li>
+<li><a href="#å-få-hjelp" id="toc-å-få-hjelp">Å få hjelp</a></li>
+</ul>
+</nav>
+</details>
+<p>clonsol er en spillmaskin inne i datamaskinen. Du lager spill i Lisp,
+det samme språket som boka <em>Common Lisp: En forsiktig introduksjon
+til symbolsk koding</em> lærer deg. Skjermen er 128 ganger 128 punkter
+med 16 farger, og du tegner figurer, lager kart, lyder og musikk i
+clonsol selv.</p>
+<h2 id="å-starte">Å starte</h2>
+<p>Start clonsol fra programmenyen (se etter <strong>clonsol</strong>),
+eller skriv <code>clonsol</code> i et terminalvindu.</p>
+<p>Denne veiledningen og «Funksjoner i clonsol» (<a href="funksjoner.html"><code>funksjoner.md</code></a>) ligger også i
+mappen <code>~/.nix-profile/share/doc/clonsol/</code> på
+datamaskinen.</p>
+<p>Første gang clonsol starter, legger det eksempelspillene blant dine
+egne spill. Konsollen ønsker deg velkommen og sier hvordan du åpner et
+av dem.</p>
+<h2 id="konsollen-f1">Konsollen (F1)</h2>
+<p>Konsollen er der du snakker med Lisp, akkurat som i boka. Skriv et
+uttrykk og trykk Enter:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>(<span class="op">+</span> <span class="dv">2</span> <span class="dv">3</span>)</span></code></pre></div>
+<ul>
+<li><kbd>Opp</kbd> og <kbd>ned</kbd> henter det du skrev før.</li>
+<li>Har du ikke lukket alle parentesene, gir Enter en ny linje i stedet
+for å regne ut. Konsollen viser hvilken parentes som hører sammen med
+hvilken.</li>
+<li>Under det du skriver står det hvilke argumenter funksjonen du
+skriver, vil ha.</li>
+<li><kbd>Tab</kbd> fullfører navnet du holder på å skrive. Passer flere
+navn, står de under det du skriver.</li>
+<li><code>(help)</code> forteller kort hvordan alt virker, og
+<code>(help &#39;spr)</code> forteller hva <code>spr</code> gjør.</li>
+</ul>
+<h2 id="spillene-dine">Spillene dine</h2>
+<p>Trykk <kbd>Ctrl-O</kbd>, eller klikk på navnet på spillet øverst i
+vinduet, så får du en liste over spillene dine og eksempelspillene. Velg
+et med pilene og <kbd>Enter</kbd>, eller klikk på det. Det du ikke har
+lagret i spillet du forlater, blir tatt vare på. Øverst i lista står «+
+Nytt spill»: velg det, skriv navnet og trykk <kbd>Enter</kbd>.
+<kbd>Esc</kbd> lukker lista.</p>
+<p>Du kan også skrive kommandoer i konsollen:</p>
+<table>
+<thead>
+<tr>
+<th>Hva du vil</th>
+<th>Skriv</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>se alle spillene</td>
+<td><code>(list-carts)</code></td>
+</tr>
+<tr>
+<td>lage et nytt spill</td>
+<td><code>(new-cart &quot;mitt-spill&quot;)</code></td>
+</tr>
+<tr>
+<td>åpne et spill</td>
+<td><code>(load-cart &quot;pong&quot;)</code></td>
+</tr>
+<tr>
+<td>kjøre spillet</td>
+<td><kbd>Ctrl-R</kbd>, eller <code>(run-cart)</code></td>
+</tr>
+<tr>
+<td>stoppe spillet</td>
+<td><kbd>Esc</kbd></td>
+</tr>
+<tr>
+<td>lagre</td>
+<td><kbd>Ctrl-S</kbd>, eller <code>(save-cart)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Navnet på et spill skrives med små bokstaver, tall og bindestrek, og
+det begynner med en bokstav. Æ, ø og å går fint.</p>
+<p>Esc stopper spillet og tar deg tilbake til konsollen og editorene.
+Trykker du Esc igjen, fortsetter spillet der det var. Er noe åpent i en
+editor (hjelpen med tastene, et søk, et navn du skriver eller noe du har
+valgt), lukker Esc det først.</p>
+<h2 id="editorene">Editorene</h2>
+<p>I alle fanene viser <strong>F12</strong> eller knappen
+<strong>?</strong> øverst hvilke taster som virker der (i editorene for
+figurer, kart, lyder, musikk og noter gjør <strong>?</strong> det
+samme). Nederst i vinduet står det hva du har valgt, og der kommer også
+korte beskjeder som «Lagret pong.»; de forsvinner av seg selv etter noen
+sekunder.</p>
+<p>Tastene øverst på tastaturet bytter mellom dem:</p>
+<table>
+<thead>
+<tr>
+<th>Tast</th>
+<th>Editor</th>
+<th>Hva du gjør der</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Konsoll</td>
+<td>skriver Lisp og ser hva det blir</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Kode</td>
+<td>skriver programmet til spillet</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Figurer</td>
+<td>tegner figurene (sprites), 8 ganger 8 punkter</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Kart</td>
+<td>legger figurene ut som et kart</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Lyder</td>
+<td>lager lydeffekter, med musa eller som et piano på tastene</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Musikk</td>
+<td>setter lyder sammen til sanger</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Noter</td>
+<td>skriver musikk med noter, som i et partitur</td>
+</tr>
+</tbody>
+</table>
+<p>I alle editorene angrer <kbd>Ctrl-Z</kbd>, og <kbd>Ctrl-Y</kbd> gjør
+om igjen.</p>
+<p>I kodeeditoren:</p>
+<ul>
+<li>Navnene på spillets kodefiler står øverst. <strong>Klikk</strong> på
+et navn for å se den filen, eller bruk <kbd>Ctrl-PgUp</kbd> og
+<kbd>Ctrl-PgDn</kbd>. Får ikke alle navnene plass, viser
+<strong>‹</strong> og <strong>›</strong> i hver ende filen før og
+etter.</li>
+<li><strong>+ Ny fil</strong> etter navnene (eller <kbd>Ctrl-N</kbd>)
+lager en ny kodefil: skriv navnet, for eksempel <code>fiender</code>, og
+trykk Enter. Den blir til <code>fiender.lisp</code>. Når spillet vokser,
+er det lettere å finne fram med fiendene i én fil og tegningen i en
+annen.</li>
+<li>Filen du ser på, har en <strong>▾</strong> ved navnet. Klikk på den
+for å gi filen <strong>nytt navn</strong>, <strong>flytte</strong> den
+til venstre eller høyre, eller <strong>slette</strong> den. Filene
+lastes i rekkefølgen de står i, fra venstre, så en fil som lager noe de
+andre trenger med en gang (en <code>defstruct</code> eller en
+<code>defmacro</code>), må stå til venstre for dem. Slettet du feil fil,
+henter <kbd>Ctrl-Z</kbd> den tilbake.</li>
+<li><strong>Ctrl og pil til venstre eller høyre</strong> flytter et helt
+ord om gangen (et navn som <code>ny-ball</code> er ett ord). Holder du
+<strong>Shift</strong> også, velger du ordene. <kbd>Ctrl-Backspace</kbd>
+og <kbd>Ctrl-Delete</kbd> sletter et ord.</li>
+<li><strong>Dobbeltklikk</strong> på et navn velger det,
+<strong>trippelklikk</strong> velger hele linjen.</li>
+<li>Streken helt til høyre viser hvor i filen du er, og hvor lang den
+er. Dra i den for å bla.</li>
+<li><kbd>Ctrl-F</kbd> søker: alle treff på skjermen får en ramme,
+<kbd>Enter</kbd> går til neste og <strong>Shift-Enter</strong> til det
+før.</li>
+<li><kbd>Ctrl-Enter</kbd> kjører formen der markøren står, så spillet
+bruker den nye koden med en gang. Svaret står etter formen, med en ⇒
+foran. Har du <strong>valgt</strong> noe først, kjører Ctrl-Enter bare
+det: slik kan du prøve et kall inni en funksjon, eller se hva en
+variabel er, uten å gå til konsollen. Det koden <strong>skriver
+ut</strong> (med <code>print</code> eller <code>format</code>), vises
+nederst under koden, og i konsollen som før. <kbd>Esc</kbd> tar det
+bort.</li>
+<li>Parentesene er <strong>fete</strong> og har farge etter hvor dypt de
+står: de ytterste er gule, de neste oransje, så blå, grønne, rosa og
+lilla. To parenteser med samme farge på samme nivå hører sammen.</li>
+<li><kbd>Ctrl-H</kbd> viser dokumentasjonen til navnet ved
+markøren.</li>
+<li><kbd>Ctrl-Space</kbd> fullfører et navn du har begynt å skrive.</li>
+<li><kbd>Ctrl-D</kbd> går til der en funksjon er definert.</li>
+<li><kbd>Ctrl-T</kbd> slår på kodetips: når du lagrer, får linjer med
+kode som er vanskelig å lese et lite merke, og står markøren der, kommer
+et forslag nederst.</li>
+</ul>
+<h2 id="figurer-f3">Figurer (F3)</h2>
+<p>Til venstre tegner du én figur, eller en blokk på opptil 4 ganger 4
+figurer («Blokk»). Med «Rutenett» på er det tynne linjer mellom
+punktene, så du ser hvor store de er. Ruter i svart og grått er farge 0:
+den er gjennomsiktig når spillet tegner figuren.</p>
+<p>Arket med alle de 256 figurene ligger ved siden av, 16 på hver rad,
+slik spillet teller dem: figur 17 er den andre på den andre raden. Klikk
+på en figur for å tegne den. Bla i arket med musehjulet, ved å dra med
+fingeren eller i stolpen til høyre. Rammen viser hvilke figurer du
+tegner. Nederst står nummeret på punktet og fargen under musa, og
+nummeret på figuren musa peker på i arket; fargene i paletten har
+nummeret sitt på seg. Det er de numrene du skriver i koden, som
+<code>(spr 17 x y)</code> og <code>(cls 1)</code>.</p>
+<p>Knappene under verktøyene speiler, snur, kopierer, klipper ut, limer
+inn og tømmer, det du har valgt eller hele figuren; hold musa over en
+knapp for å se tasten den har. Når du limer inn, følger det du kopierte
+med musa til du trykker der det skal stå (Esc lar være). <strong>Høyre
+museknapp</strong> tar fargen under musa uansett verktøy, og knappen på
+siden av en pekepenn gjør det samme. Holder du <strong>Shift</strong>
+når du tegner et rektangel eller en sirkel, blir den fylt; det blir den
+også med «Fylt» på.</p>
+<h2 id="kart-f4">Kart (F4)</h2>
+<p>Kartet er 128 ruter bredt og 64 høyt, og hver rute er en figur fra
+arket til høyre. Velg en figur i arket og legg den ut med «Plasser».
+«Viskelær» tar ruter bort, og med «Plasser» gjør <strong>høyre
+museknapp</strong> det samme. Hold musa over et verktøy for å se tasten
+det har.</p>
+<p>Du flytter deg rundt i kartet ved å dra med <strong>midtre
+museknapp</strong>, med høyre (når du ikke plasserer eller visker),
+eller med venstre mens du holder <strong>mellomrom</strong> nede. På
+telefonen drar du med to fingre. Stolpene langs kanten viser hvor i
+kartet du er, og du kan dra i dem. Musehjulet flytter kartet opp og ned,
+med <strong>Shift</strong> sidelengs, og med <strong>Ctrl</strong>
+zoomer det.</p>
+<p>Med «Skjermer» på er det en tydeligere linje for hver 16. rute: så
+mye av kartet viser én skjerm i spillet. <strong>Delete</strong> tømmer
+det du har valgt, og <kbd>Ctrl-X</kbd> klipper det ut.</p>
+<p>Er noe tegnet over flere figurer, som et tre to figurer høyt, kan du
+legge det ut med ett trykk: dra over figurene i arket, så blir de et
+stempel. Musa viser stempelet blekt der det havner, og drar du med
+«Plasser», legges det ut ved siden av seg selv igjen og igjen. Dra med
+pipetten over kartet for å bruke en bit av det som stempel.
+<kbd>Ctrl-C</kbd> kopierer det du har valgt, og <kbd>Ctrl-V</kbd> gjør
+det til stempelet, så du legger det ut der du trykker. Nederst står det
+hvor stort stempelet er.</p>
+<h2 id="noter-f7">Noter (F7)</h2>
+<p>Her skriver du musikk slik du leser den: noter på notelinjer, med
+nøkkel, tonart, taktart og takter. Har stykket flere instrumenter, står
+de under hverandre som i et partitur, med taktene rett under hverandre
+og taktstrekene gjennom alle linjene. Hver notelinje er ett instrument
+og spiller på sin egen kanal, så et stykke kan ha opptil fire.</p>
+<p>Det enkleste er å skrive med musa:</p>
+<ol type="1">
+<li>Velg hvor lang noten skal være: trykk på bildet av en helnote,
+halvnote, fjerdedel, åttendel eller sekstendel over notelinjene. Bildet
+med prikk gjør noten punktert.</li>
+<li>Klikk på notelinjene der noten skal stå. En blek note viser hva du
+skriver før du klikker, og du hører noten med en gang.</li>
+<li>Ble den for høy eller lav? Ta tak i noten og dra den opp eller
+ned.</li>
+<li>Trykk <strong>▶ Spill</strong> for å høre stykket.</li>
+</ol>
+<p>Nederst er det et <strong>piano</strong>. Trykker du på en tangent,
+skrives den noten der den blå ruta står, og ruta flytter seg videre.
+Tangenten til noten du nettopp skrev, er blå, så du ser hvor på pianoet
+notene på linjene ligger. Er vinduet lavt, viker pianoet for notene.</p>
+<p>Knappene <strong>Skriv</strong>, <strong>Visk</strong> og
+<strong>Velg</strong> bestemmer hva musa gjør på notelinjene:</p>
+<table>
+<thead>
+<tr>
+<th>Knapp</th>
+<th>Hva musa gjør</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Skriv</td>
+<td>et klikk skriver en note, eller tar tak i noten som står der, så du
+kan dra den</td>
+</tr>
+<tr>
+<td>Visk</td>
+<td>et klikk tar bort noten (den blir rød når du peker på den); dra for
+å ta flere</td>
+</tr>
+<tr>
+<td>Velg</td>
+<td>et klikk setter den blå ruta der; dra langs notelinjene for å velge
+noter</td>
+</tr>
+</tbody>
+</table>
+<p>Etter bildene av notene kommer <strong>pause</strong>,
+<strong>♯</strong> og <strong>♭</strong> (noten en halvtone opp eller
+ned) og <strong>Slett</strong>, som tar bort noten som er blå. Tallet
+eller tegnet oppe i hjørnet på en knapp er tasten som gjør det
+samme.</p>
+<p>I raden øverst spiller du stykket, velger <strong>stykke</strong> og
+lager et nytt, legger til et instrument, og velger
+<strong>tempo</strong> (fjerdedeler i minuttet) og om stykket skal
+<strong>gjentas</strong>.</p>
+<p>Hver notelinje er ett instrument, og et stykke kan ha opptil fire.
+<strong>+ Instrument</strong> legger til en notelinje nederst og spør
+med en gang hvilket instrument den skal ha: fløyte, klarinett, obo,
+trompet, fiolin, bass eller tromme. Navnet til venstre for hver
+notelinje har en <strong>▾</strong>: klikk på det for å <strong>bytte
+instrument</strong> eller <strong>nøkkel</strong> (G-nøkkel eller
+F-nøkkel) for den linjen, eller for å <strong>fjerne
+notelinjen</strong>. Ctrl-Z angrer også dette.</p>
+<p><strong>Mer</strong> viser resten, det du sjelden trenger:
+<strong>Navn</strong> og <strong>Slett stykke</strong>,
+<strong>tonart</strong>, <strong>takt</strong> (4/4, 3/4, 2/4, 6/8, 2/2
+eller 3/8), <strong>styrke</strong> (fra ppp til ff) for notelinjen den
+blå ruta står på, bindebue, noten et trinn eller en oktav opp og ned,
+sett inn og ta bort en takt, og kopier, klipp og lim inn. clonsol husker
+om du vil ha dem framme.</p>
+<p>Alt kan også gjøres med tastene, og det går fortest når du er blitt
+vant:</p>
+<table>
+<thead>
+<tr>
+<th>Tast</th>
+<th>Hva den gjør</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>c d e f g a h</td>
+<td>skriver den noten, med tonartens ♯ og ♭</td>
+</tr>
+<tr>
+<td>b</td>
+<td>skriver b (h med ♭)</td>
+</tr>
+<tr>
+<td>1 2 4 8 6</td>
+<td>helnote, halvnote, fjerdedel, åttendel, sekstendel</td>
+</tr>
+<tr>
+<td>.</td>
+<td>punktert (halvparten lengre)</td>
+</tr>
+<tr>
+<td>0</td>
+<td>pause</td>
+</tr>
+<tr>
+<td>t</td>
+<td>bindebue til neste note</td>
+</tr>
+<tr>
+<td>+ og -</td>
+<td>noten en halvtone opp eller ned</td>
+</tr>
+<tr>
+<td>pil opp og ned</td>
+<td>noten ett trinn opp eller ned (med Ctrl: en oktav)</td>
+</tr>
+<tr>
+<td>pil venstre og høyre</td>
+<td>til forrige eller neste note (med Ctrl: takt)</td>
+</tr>
+<tr>
+<td>PgUp og PgDn</td>
+<td>til notelinjen over eller under</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>gjør noten ved markøren til pause</td>
+</tr>
+<tr>
+<td>Insert og Ctrl-Delete</td>
+<td>setter inn eller tar bort en takt i alle linjene</td>
+</tr>
+<tr>
+<td>Shift og pil venstre/høyre</td>
+<td>velger noter (med Ctrl: hele takter)</td>
+</tr>
+<tr>
+<td>Shift og PgUp/PgDn</td>
+<td>tar med notelinjen over eller under</td>
+</tr>
+<tr>
+<td>Ctrl-C, Ctrl-X, Ctrl-V</td>
+<td>kopierer, klipper ut og limer inn det valgte (eller takten)</td>
+</tr>
+<tr>
+<td>mellomrom</td>
+<td>spiller stykket fra takten markøren står i</td>
+</tr>
+</tbody>
+</table>
+<p>Noten havner i oktaven nærmest noten før, så en melodi går dit du
+venter. Rett etter at du har skrevet en note, er det den + og -, pilene
+opp og ned og Delete gjelder, så du kan rette den med en gang: skriv f
+og trykk +, så blir det fiss. Delete tar den bort igjen, og neste
+bokstav skrives der den stod. Flytter du markøren med pilene, gjelder
+tastene noten markøren står på, og da gjør 1 2 4 8 6 og . den noten
+lengre eller kortere.</p>
+<p>Hver note du skriver, hører du med en gang. Mellomrom spiller fra
+begynnelsen av takten markøren står i. Tar du tak i en note med musa,
+gjelder tastene og bildene av notene den: trykk på et annet bilde, så
+blir noten så lang.</p>
+<p>Har du valgt noen noter med Shift, flytter pilene opp og ned, + og -
+og Ctrl med pilene alle de valgte notene på en gang, og Delete sletter
+dem. Det du kopierer, limer du inn der markøren står, også i en annen
+notelinje eller over en taktstrek.</p>
+<p><strong>?</strong> viser alle tastene, og trykker du
+<strong>?</strong> igjen, forsvinner de. Alle stykkene i et spill må få
+plass i de 64 lydene og 64 mønstrene, og når det begynner å bli trangt,
+står det i statuslinjen hvor mange som er ledige. Knappen
+<strong>Navn</strong> (under <strong>Mer</strong>) gir stykket et nytt
+navn: skriv det og trykk Enter. Husk å bytte navnet i koden også, der
+spillet sier <code>(music &#39;stykke-1)</code>.</p>
+<p>Når du har skrevet den siste takten full, går markøren videre til en
+ny takt etter sluttstreken, så du kan skrive videre. Den takten er ikke
+en del av stykket før du skriver noe i den: lar du den stå, forsvinner
+den når du flytter markøren, og stykket slutter på den siste noten. Vil
+du ha en stille takt til slutt, skriver du en pause der.</p>
+<p>Skriver du en note som er lengre enn det som er igjen av takten,
+fortsetter den i neste takt med en bindebue. Med <strong>t</strong> rett
+etter en note skriver du den samme noten en gang til, bundet til den;
+står markøren på en note, binder <strong>t</strong> den til neste note
+eller fjerner bindebuen. Bundne noter med samme tone høres som én lang
+tone, og endrer du tonen eller sletter den, følger de bundne notene med.
+Åttendeler og sekstendeler får bjelker, slag for slag. Akkorder og
+trioler finnes ikke ennå.</p>
+<p>I spillet spiller du stykket med navnet som står i statuslinjen, for
+eksempel <code>(music &#39;stykke-1)</code>. clonsol gjør notene om til
+lyder og mønstre, som du kan se i lydeditoren (F5) og musikkeditoren
+(F6). Det er lurt å se, men endrer du dem der, blir endringene skrevet
+over neste gang du endrer notene.</p>
+<p>Eksempelspillene <code>arkade</code> og <code>notestykker</code>
+viser når lydeditoren og når noteeditoren passer best, og «Musikk i
+clonsol» (<code>musikk.md</code>) forklarer hvordan de er satt
+sammen.</p>
+<h2 id="fra-sofaen-editorene-på-telefonen">Fra sofaen: editorene på
+telefonen</h2>
+<p>Du kan tegne figurer og kart og skrive lyder, musikk og noter fra en
+telefon eller et nettbrett, med penn eller finger. clonsol må kjøre på
+maskinen, og telefonen må være på samme nett.</p>
+<ol type="1">
+<li>Skriv <code>(web-start)</code> i konsollen (eller start clonsol med
+<code>--web</code>).</li>
+<li>Skann koden som kommer i konsollen med telefonen, eller skriv inn
+lenken.</li>
+<li>Velg en editor øverst. Konsollen, koden og ▶ Kjør kan ikke brukes
+fra telefonen, så de står ikke der. Navnet på spillet øverst åpner
+listen over spillene.</li>
+</ol>
+<p>Et kort trykk er et klikk. Hold pennen eller fingeren stille et halvt
+sekund for å se hva en knapp gjør. Dra med to fingre for å bla. Knappen
+⋯ ved høyre kant viser fire knapper til: <strong>A−</strong> og
+<strong>A+</strong> gjør teksten og knappene mindre og større (telefonen
+husker det du velger), den neste velger hvor lyden spilles (🔊 begge
+steder, 📱 bare telefonen, 💻 bare maskinen), og ⌨ viser tastaturet. Er
+skjermen smal eller teksten stor, står fanene på én rad og spillets navn
+og knappene på raden under. Lyden kommer et lite øyeblikk etter at du
+trykker, så pianoet egner seg til å skrive toner, ikke til å spille fort
+på. Alt du gjør, gjøres i det samme spillet som på maskinen, og ↓ Lagre
+lagrer det.</p>
+<p>Lenken er hemmelig: den som har den, kan endre spillet ditt.
+<code>(web-stop)</code> stopper, og neste <code>(web-start)</code> lager
+en ny lenke.</p>
+<p>Med Tailscale på maskinen og telefonen trenger ikke telefonen å være
+på samme nett. Start clonsol med <code>--web --web-url</code> og
+adressen <code>tailscale serve</code> gir maskinen, og med
+<code>--web-owner</code> og Tailscale-navnet ditt, så virker lenken
+overalt der telefonen har Tailscale. Lenken har ingen hemmelig del og er
+den samme hver gang: bare du, logget inn i Tailscale, kommer inn.</p>
+<h2 id="å-lese-boka-med-clonsol">Å lese boka med clonsol</h2>
+<p>Alt boka ber deg skrive, kan du skrive i konsollen (F1). Kapittel 1
+og 2 trenger ingen datamaskin.</p>
+<ul>
+<li><strong>Ett spill for hvert kapittel.</strong> Lag for eksempel
+<code>(new-cart &quot;kapittel-6&quot;)</code> og skriv funksjonene dine i
+kodeeditoren (F2). Ctrl-Enter gjør dem klare til bruk i konsollen, og
+Ctrl-S tar vare på dem. Det du skriver bare i konsollen, er borte neste
+gang du starter clonsol. Et slikt spill trenger ingen <code>draw</code>
+eller <code>update</code>.</li>
+<li><strong>Filer (kapittel 9).</strong> Boka bruker filer som
+<code>/usr/dst/tømmer.dat</code>, og den mappen finnes ikke hos deg.
+Skriv bare filnavnet, <code>&quot;tømmer.dat&quot;</code>, så havner filen i
+mappen <code>files</code> inni mappen til spillet du har åpent. Der kan
+den aldri komme i veien for spillets egne filer. Filer du lager selv,
+blir ikke med i sikkerhetskopiene eller i
+<code>(export-cart)</code>.</li>
+<li><strong>Navn som er tatt.</strong> Noen ganger viser boka hvordan en
+funksjon fra Common Lisp kunne vært skrevet, som <code>nth</code> i
+kapittel 6. Den kan du ikke definere på nytt, men du kan gi din egen et
+annet navn, som <code>min-nth</code>.</li>
+<li><strong>Strukturer (kapittel 12).</strong> Endrer du en
+<code>defstruct</code> mens spillet går, for eksempel med et nytt felt,
+passer ikke verdiene spillet alt har laget, med den nye. Panelet
+forklarer det, og «Start spillet helt på nytt» lager nye verdier.</li>
+<li><strong>Kompilering (kapittel 14).</strong> clonsol kompilerer hver
+funksjon med en gang du definerer den. Derfor blir den ikke raskere av
+<code>compile</code>, selv om boka viser at den blir det.</li>
+<li>Bokas verktøy (<code>step</code>, <code>sdraw</code>,
+<code>dtrace</code>, <code>dribble</code>, <code>ppmx</code> og de
+andre) virker i konsollen. Meldingene Lisp skriver selv, for eksempel
+fra <code>describe</code> og <code>time</code>, er på engelsk og ser
+litt annerledes ut enn i boka.</li>
+</ul>
+<h2 id="når-noe-går-galt">Når noe går galt</h2>
+<p>Da kommer et panel med en forklaring på norsk, og noen valg. Spillet
+venter mens du ser på det:</p>
+<ul>
+<li>Les forklaringen. Den sier ofte hva som er feil og hvor.</li>
+<li><kbd>g</kbd> på et kall i lista viser koden der det skjedde, under
+panelet, og flytter tastaturet dit.</li>
+<li><kbd>Enter</kbd> på et kall viser variablene i det, og
+<kbd>Enter</kbd> på en variabel viser hva den inneholder, del for del
+(Backspace går tilbake).</li>
+<li>Under panelet ligger det du holdt på med: koden eller konsollen.
+<kbd>Tab</kbd> flytter tastaturet dit, og <kbd>Esc</kbd> tar deg tilbake
+til valgene. Der virker tastene og musa som ellers: piltastene, hjulet,
+klikk og Ctrl-F i koden, og <kbd>Ctrl-Enter</kbd> regner ut funksjonen
+du har rettet. Et klikk under panelet flytter også tastaturet dit, og et
+klikk på panelet tilbake.</li>
+<li><kbd>F1</kbd> henter fram konsollen under panelet, og <kbd>F2</kbd>
+koden igjen. Konsollen regner der kallet du har valgt i kallstakken er,
+så du kan skrive navnet på en variabel i kallet og se hva den
+inneholder, eller regne med den: <code>(* fart 2)</code>. Har du ikke
+valgt noe kall, gjelder det innerste av dine egne.</li>
+<li>Velg <strong>Prøv igjen</strong> når koden er rettet, så fortsetter
+spillet. Det er alltid valg nummer 1, så <strong>1</strong> eller
+<kbd>Enter</kbd> velger det. Under «Flere valg» kommer valg som Lisp
+selv tilbyr. Noen av dem ber deg skrive en verdi i konsollen;
+<kbd>Esc</kbd> går tilbake til valgene.</li>
+<li>Kallstakken viser kallene til dine egne funksjoner og kallet som
+gikk galt. Kallene inni clonsol og Lisp er samlet i én linje nederst;
+<kbd>Enter</kbd> på den viser dem.</li>
+<li><strong>r</strong> på et kall i lista kjører akkurat det kallet på
+nytt, med den rettede funksjonen, og programmet fortsetter derfra. Det
+samme gjør <code>(restart-frame)</code> i konsollen.</li>
+</ul>
+<h2 id="lagring-og-sikkerhetskopier">Lagring og sikkerhetskopier</h2>
+<p>Spillene ligger i mappen <code>~/.local/share/clonsol/carts/</code>,
+ett spill i hver mappe. Filene der er vanlig Lisp-tekst.</p>
+<ul>
+<li><kbd>Ctrl-S</kbd> lagrer, uansett hvilken editor du er i. Nederst i
+vinduet står det «Lagret» og navnet på spillet. Før hver lagring tar
+clonsol vare på den forrige utgaven, så du kan gå tilbake til den.</li>
+<li>Hvert minutt lagres det du har endret i en egen sikkerhetskopi, så
+du ikke mister noe om datamaskinen skulle slå seg av. Det samme skjer
+når du åpner et annet spill og når du lukker clonsol, så det du ikke har
+lagret, blir aldri borte.</li>
+<li>Sikkerhetskopiene ligger i
+<code>~/.local/share/clonsol/backups/</code>. clonsol tar vare på de 20
+siste, og av de eldre den nyeste fra hver time det siste døgnet og fra
+hver dag den siste måneden.</li>
+<li>Sier konsollen at det finnes en nyere autolagring, henter
+<code>(restore-autosave)</code> den fram. Den er ikke lagret før du
+trykker Ctrl-S.</li>
+<li><code>(list-backups &quot;mitt-spill&quot;)</code> viser sikkerhetskopiene,
+den nyeste først, og <code>(restore-cart &quot;mitt-spill&quot;)</code> henter
+tilbake den nyeste. Vil du ha en eldre, skriv navnet på den også:
+<code>(restore-cart &quot;mitt-spill&quot; &quot;2026-11-28T14-05-00&quot;)</code>. Det du
+hadde før, blir selv en sikkerhetskopi.</li>
+<li><code>(delete-cart &quot;mitt-spill&quot;)</code> sletter et spill ved å
+flytte det til sikkerhetskopiene, så
+<code>(restore-cart &quot;mitt-spill&quot;)</code> kan hente det tilbake.
+<code>(rename-cart &quot;mitt-spill&quot; &quot;nytt-navn&quot;)</code> gir det et nytt
+navn.</li>
+</ul>
+<p>Vil du ta vare på spillene dine et annet sted (en minnepinne, en
+annen datamaskin), kopier hele mappen
+<code>~/.local/share/clonsol/</code>. Det åpne spillet kan også pakkes i
+én fil med <code>(export-cart)</code>, som legger filen
+<code>mitt-spill.cart</code> i hjemmemappen din, og den kan pakkes ut
+igjen med <code>(import-cart &quot;~/mitt-spill.cart&quot;)</code>. Med et annet
+navn, som <code>(export-cart &quot;kopi.cart&quot;)</code>, havner filen også i
+hjemmemappen. Navnet må slutte på <code>.cart</code>, og filen kan ikke
+legges blant spillenes egne filer.
+<code>(import-cart &quot;kopi.cart&quot;)</code> leter også i hjemmemappen. Heter
+filen noe som ikke kan være navnet på et spill, som
+<code>Mitt Spill.cart</code>, gir du spillet et navn selv:
+<code>(import-cart &quot;Mitt Spill.cart&quot; &quot;mitt-spill&quot;)</code>.</p>
+<h2 id="spillet-på-en-nettside">Spillet på en nettside</h2>
+<p>Når et spill er ferdig, kan det spilles i en hvilken som helst
+nettleser, også på en telefon, uten clonsol:</p>
+<ul>
+<li><code>(export-web :single-file t)</code> lager én fil,
+<code>mitt-spill.html</code>, i hjemmemappen din. Den kan sendes til
+noen og åpnes rett fra disken med et dobbeltklikk. Ved siden av ligger
+<code>mitt-spill-LISENSER.txt</code>, som forteller hva
+spillerprogrammet inne i filen er laget av.</li>
+<li><code>(export-web)</code> lager mappen <code>mitt-spill-web</code>
+med <code>index.html</code>, <code>clonsol.js</code>,
+<code>clonsol.wasm</code>, spillet som <code>.cart</code>-fil og
+<code>LISENSER.txt</code>. Mappen er mindre og ment for å legges ut på
+en nettside (for eksempel itch.io); fra disken vil nettlesere ikke åpne
+den.</li>
+</ul>
+<p>Nettsiden får spillet slik det er lagret, så trykk Ctrl-S først.
+Piltastene, Z og X (og S, F, E, D, Q og W for spiller 2) virker som i
+clonsol, og en spillkontroll virker også. På en telefon kommer det
+knapper på skjermen. Lyden starter når du trykker første gang, for
+nettlesere spiller ikke lyd før det. Blir det en feil i spillet, står
+forklaringen på skjermen; det er ingen omstartspanel der, så rett feilen
+i clonsol og lag nettsiden på nytt.</p>
+<h2 id="oppdatering">Oppdatering</h2>
+<p>Når clonsol blir oppdatert, blir spillene dine liggende der de er: de
+ligger i din egen mappe, ikke i programmet. Neste gang du starter
+clonsol etter at en ny utgave er installert, er det den nye.</p>
+<h2 id="å-få-hjelp">Å få hjelp</h2>
+<ul>
+<li><strong>Funksjoner i clonsol</strong> (<a href="funksjoner.html"><code>funksjoner.md</code></a>, ved siden av
+denne veiledningen) forteller om alle funksjonene for å tegne, lese
+tastene og spille lyd, med eksempler.</li>
+<li><code>(help)</code> i konsollen.</li>
+<li><kbd>Ctrl-H</kbd> i kodeeditoren viser hva navnet ved markøren
+gjør.</li>
+<li><code>(describe &#39;navn)</code> og
+<code>(documentation &#39;navn &#39;function)</code> forteller om en funksjon,
+og <code>(apropos &quot;del-av-navn&quot;)</code> finner navn.</li>
+<li>Bokas verktøy virker i konsollen: <code>sdraw</code>,
+<code>dtrace</code>, <code>step</code>, <code>ppmx</code>,
+<code>inspect</code> og de andre.</li>
+<li>I inspektøren (<code>(inspect verdi)</code>, eller Enter på en
+variabel i panelet) gir <strong>s</strong> delen du står på en ny verdi,
+og <strong>x</strong> regner ut noe med <code>*inspected*</code>, som er
+verdien du ser på.</li>
+<li>En voksen kan koble seg til clonsol fra Emacs og hjelpe til mens
+spillet går. Det står i <code>docs/helping.md</code>.</li>
+</ul>
+</main>
+</body>
+</html>

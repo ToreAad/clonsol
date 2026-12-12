@@ -1,0 +1,105 @@
+# Windows binaries: build clonsol.exe with SBCL and Quicklisp (no Nix on
+# Windows), run the unit tests, check that the zipped build starts on its
+# own, and keep the zip as an artifact. It runs for a pushed tag v*, which
+# also gets the zip attached to its GitHub release, or when started by hand
+# (Actions > windows > Run workflow). windows/clonsol.ps1 does the work, as it
+# does on a Windows machine.
+
+name: windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SBCL_VERSION: 2.6.3
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      # gcc and libffi: cffi-libffi (which sdl2-ttf uses) compiles a small C
+      # program when it is built, and libffi-8.dll is shipped with clonsol.exe.
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-libffi
+
+      - name: Install SBCL
+        run: |
+          $msi = "$env:RUNNER_TEMP\sbcl.msi"
+          Invoke-WebRequest -Uri "https://downloads.sourceforge.net/project/sbcl/sbcl/$env:SBCL_VERSION/sbcl-$env:SBCL_VERSION-x86-64-windows-binary.msi" -OutFile $msi -UserAgent 'curl'
+          Start-Process msiexec.exe -Wait -ArgumentList '/i', $msi, '/qn'
+          "C:\Program Files\Steel Bank Common Lisp" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Cache Quicklisp and downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            .windows/quicklisp
+            .windows/downloads
+          key: windows-${{ env.SBCL_VERSION }}-${{ hashFiles('windows/clonsol.ps1') }}
+
+      - name: Set up
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: ./windows/clonsol.ps1 setup
+
+      - name: Unit tests
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: ./windows/clonsol.ps1 test
+
+      - name: Package
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: ./windows/clonsol.ps1 package
+
+      # The zip alone, with nothing else on PATH, starts, draws and plays on
+      # SDL's dummy drivers and finds its own font.
+      - name: Check the zipped build
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          CLONSOL_SELFTEST_SECONDS: '1'
+        run: |
+          $zip = Get-Item dist/clonsol-*-windows-x64.zip
+          Expand-Archive $zip.FullName "$env:RUNNER_TEMP\check"
+          $exe = "$env:RUNNER_TEMP\check\clonsol-windows-x64\clonsol.exe"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $report = & $exe --selftest
+          $report
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not ($report -match '^video driver: dummy')) { throw 'no video' }
+          if (-not ($report -match '^audio driver: dummy at 22050 Hz')) { throw 'no audio' }
+          if (-not ($report -match '^UI font: .*JetBrainsMono-Regular\.ttf')) { throw 'no font' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clonsol-windows-x64
+          path: dist/clonsol-*-windows-x64.zip
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = (Get-Item dist/clonsol-*-windows-x64.zip).FullName
+          gh release view $env:GITHUB_REF_NAME 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $env:GITHUB_REF_NAME --title $env:GITHUB_REF_NAME --generate-notes }
+          gh release upload $env:GITHUB_REF_NAME $zip --clobber

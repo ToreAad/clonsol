@@ -1,0 +1,82 @@
+Lisenser for spillerprogrammet i dette spillet
+===============================================
+
+Dette spillet er laget med clonsol. Spillets egen kode, tegninger, kart,
+lyder og musikk tilhører den som laget spillet, og det er hen som velger
+lisens for dem. Teksten under gjelder bare programmet som spiller spillet i
+nettleseren (clonsol.js og clonsol.wasm, eller den samme koden inne i
+.html-filen), og endrer ikke lisensen til selve spillet.
+
+Licences of the player in this game (English)
+---------------------------------------------
+
+This game was made with clonsol. The game's own code, pictures, map, sounds
+and music belong to its author, who chooses their licence. What follows
+applies only to the program that plays the game in the browser
+(clonsol.js and clonsol.wasm, or the same code inside the .html file), and
+does not change the game's own licence.
+
+The player contains:
+
+- clonsol's game runtime, version {{VERSION}}.
+  Licence: MIT; the full text is at the end of this file.
+
+- ECL (Embeddable Common Lisp) {{ECL_VERSION}}, https://ecl.common-lisp.dev/
+  Licence: GNU Lesser General Public License, version 2.1 or later.
+  https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+- GMP (the GNU Multiple Precision Arithmetic Library), as bundled with ECL.
+  Licence: GNU Lesser General Public License, version 3 or later, or GNU
+  General Public License, version 2 or later.
+  https://www.gnu.org/licenses/lgpl-3.0.html
+
+- The Boehm-Demers-Weiser garbage collector (bdwgc), as bundled with ECL.
+  Licence: MIT-style; see https://github.com/ivmai/bdwgc/blob/master/LICENSE
+
+- Emscripten's runtime and system libraries (musl libc, compiler-rt and
+  others as linked), Emscripten {{EMSCRIPTEN_VERSION}}.
+  Licences: MIT and the University of Illinois/NCSA Open Source License;
+  musl: MIT; compiler-rt: Apache-2.0 with LLVM exception.
+  https://github.com/emscripten-core/emscripten/blob/main/LICENSE
+
+Rebuilding the player with a changed ECL or GMP
+-----------------------------------------------
+
+ECL and GMP are linked statically into clonsol.wasm. As the LGPL requires,
+you may rebuild the player with a modified version of them. Everything
+needed is public:
+
+- ECL's source: https://ecl.common-lisp.dev/static/files/release/ecl-{{ECL_VERSION}}.tgz
+  (hash {{ECL_SHA256}}), which includes GMP and bdwgc.
+- clonsol's player: the files src/*.lisp named in the `clonsol/player'
+  system of clonsol.asd, web/player.c, web/player-boot.lisp,
+  web/cross-compile.lisp and the Nix expressions nix/ecl-wasm.nix and
+  nix/web-player.nix, from clonsol {{VERSION}}. Ask the game's author or
+  clonsol's author for a copy if you did not get one with the game.
+- The game's cart, which the player loads: the .cart file next to this
+  file, or embedded in the page.
+
+clonsol's licence (MIT)
+-----------------------
+
+MIT License
+
+Copyright (c) 2026 Tore Aadland
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

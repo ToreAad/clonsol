@@ -1,0 +1,184 @@
+{
+  description = "clonsol: a fantasy console written in and programmed in Common Lisp";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # Tools for working on a live image and on Lisp source.
+    spectacl = {
+      url = "github:ToreAad/spectacl";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    clint = {
+      url = "github:ToreAad/clint";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = { self, nixpkgs, spectacl, clint }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+
+      extraLisp = pkgs: pkgs.callPackage ./nix/lisp-packages.nix { };
+
+      # SBCL with everything dev.lisp, test.lisp and build.lisp need.
+      devSbcl = pkgs: pkgs.sbcl.withPackages (ps: [
+        ps.sdl2
+        ps.sdl2-ttf
+        ps.slynk
+        ps.dissect
+        ps.fiveam
+        ps.hunchentoot
+        ps.hunchensocket
+        ps.zpng
+        ps.flexi-streams
+        ps.cl-qrencode
+      ] ++ pkgs.lib.filter pkgs.lib.isDerivation (pkgs.lib.attrValues (extraLisp pkgs)));
+
+      fontDir = pkgs: "${pkgs.jetbrains-mono}/share/fonts/truetype";
+
+      # The version in clonsol.asd.
+      asdVersion = builtins.head (builtins.match ''.*:version "([^"]+)".*'' (builtins.readFile ./clonsol.asd));
+
+      # Run SCRIPT in a writable copy of the source with the dev SBCL (and
+      # clint, which the code hints run).
+      lispCheck = pkgs: name: script:
+        pkgs.runCommand "clonsol-${name}" {
+          nativeBuildInputs = [ (devSbcl pkgs) clint.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+        } ''
+          export HOME=$TMPDIR
+          export CLONSOL_FONT_DIR=${fontDir pkgs}
+          export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          cp -r ${self} src
+          chmod -R u+w src
+          cd src
+          export CL_SOURCE_REGISTRY="$PWD//"
+          ${script}
+          touch $out
+        '';
+    in
+    {
+      packages = forAllSystems (pkgs: rec {
+        clonsol = pkgs.callPackage ./nix/package.nix {
+          clint = clint.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          inherit web-player;
+        };
+        default = clonsol;
+        # The game player in a browser, which (export-web) copies (backlog
+        # items 096-101).
+        ecl-wasm = pkgs.callPackage ./nix/ecl-wasm.nix { };
+        web-player = pkgs.callPackage ./nix/web-player.nix {
+          inherit ecl-wasm;
+          version = asdVersion;
+        };
+      });
+
+      overlays.default = final: _prev: {
+        clonsol = final.callPackage ./nix/package.nix {
+          clint = clint.packages.${final.stdenv.hostPlatform.system}.default;
+        };
+      };
+
+      apps = forAllSystems (pkgs: {
+        default = {
+          type = "app";
+          program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/clonsol";
+        };
+      });
+
+      devShells = forAllSystems (pkgs:
+        let system = pkgs.stdenv.hostPlatform.system; in {
+          # `sbcl --load dev.lisp`, `--load test.lisp` and `--load build.lisp`
+          # work directly here: dependencies come from nixpkgs.
+          default = pkgs.mkShell {
+            packages = [
+              (devSbcl pkgs)
+              pkgs.go-task
+              spectacl.packages.${system}.default
+              clint.packages.${system}.default
+            ];
+            shellHook = ''
+              export CL_SOURCE_REGISTRY="$PWD//"
+              export CLONSOL_FONT_DIR=${fontDir pkgs}
+              ${pkgs.callPackage ./nix/gl-fallback.nix { }}
+            '';
+          };
+        });
+
+      checks = forAllSystems (pkgs:
+        let
+          system = pkgs.stdenv.hostPlatform.system;
+          clonsol = self.packages.${system}.default;
+        in {
+          build = clonsol;
+
+          tests = lispCheck pkgs "tests"
+            "sbcl --noinform --non-interactive --no-userinit --load test.lisp";
+
+          # The installed executable starts: its wrapper finds SDL2 and SDL2_ttf.
+          executable = pkgs.runCommand "clonsol-executable" { nativeBuildInputs = [ pkgs.desktop-file-utils ]; } ''
+            export HOME=$TMPDIR
+            ${clonsol}/bin/clonsol --version | grep -qx 'clonsol ${clonsol.version}'
+            # It can be started from the application menu (backlog item 033).
+            desktop-file-validate ${clonsol}/share/applications/clonsol.desktop
+            test -f ${clonsol}/share/icons/hicolor/scalable/apps/clonsol.svg
+            # The Norwegian guide and function reference are installed.
+            test -f ${clonsol}/share/doc/clonsol/brukerveiledning.md
+            test -f ${clonsol}/share/doc/clonsol/funksjoner.md
+            test -f ${clonsol}/share/doc/clonsol/musikk.md
+            touch $out
+          '';
+
+          # The installed executable opens a window, draws, and plays a tone
+          # on SDL's dummy drivers (backlog item 003).
+          selftest = pkgs.runCommand "clonsol-selftest" { } ''
+            export HOME=$TMPDIR SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+            CLONSOL_SELFTEST_SECONDS=1 ${clonsol}/bin/clonsol --selftest | tee report
+            grep -qx 'video driver: dummy' report
+            grep -q '^audio driver: dummy at 22050 Hz' report
+            grep -q '^UI font: /nix/store/.*JetBrainsMono-Regular.ttf' report
+            touch $out
+          '';
+
+          # Without a usable video driver it says why and exits non-zero
+          # instead of waiting in SBCL's debugger (backlog item 056).
+          startup-failure = pkgs.runCommand "clonsol-startup-failure" { } ''
+            export HOME=$TMPDIR SDL_VIDEODRIVER=bogus SDL_AUDIODRIVER=dummy
+            if ${clonsol}/bin/clonsol --selftest < /dev/null 2> errors; then
+              echo "clonsol started without a video driver" >&2; exit 1
+            fi
+            grep -q 'clonsol kunne ikke starte' errors
+            touch $out
+          '';
+
+          # The frame loop and Slynk, driven by spectacl (backlog item 004).
+          live = pkgs.runCommand "clonsol-live"
+            { nativeBuildInputs = [ pkgs.bash spectacl.packages.${system}.default ]; } ''
+            export HOME=$TMPDIR
+            bash ${self}/tests/live-slynk.sh ${clonsol}/bin/clonsol 4123
+            touch $out
+          '';
+
+          # A helper or an agent working through spectacl (backlog item 032).
+          help = pkgs.runCommand "clonsol-help"
+            { nativeBuildInputs = [ pkgs.bash spectacl.packages.${system}.default ]; } ''
+            export HOME=$TMPDIR
+            bash ${self}/tests/live-help.sh ${clonsol}/bin/clonsol 4124
+            touch $out
+          '';
+
+          # The game player in WebAssembly plays every example cart as SBCL
+          # does (backlog items 098-100).
+          web-player = lispCheck pkgs "web-player" ''
+            export PATH=${pkgs.nodejs}/bin:$PATH
+            bash web/replay-check.sh ${self.packages.${system}.web-player}/share/clonsol/web/clonsol.js $TMPDIR/replay
+          '';
+
+          lint = pkgs.runCommand "clonsol-lint" { nativeBuildInputs = [ clint.packages.${system}.default ]; } ''
+            clint --fail-on error ${self}/src
+            touch $out
+          '';
+        });
+    };
+}

@@ -1,0 +1,233 @@
+/* Stil for HTML-utgaven – laget for å leses komfortabelt på mobil. */
+:root {
+  --bakgrunn: #fbfaf7;
+  --tekst: #1f1d1a;
+  --dempet: #6b665e;
+  --linje: #e3dfd6;
+  --kode-bg: #f2efe8;
+  --lenke: #2457a6;
+  --figur-bg: transparent;
+  --figur-pad: 0;
+  --s-kw: #204a87;
+  --s-tall: #0000cf;
+  --s-op: #ce5c00;
+  --s-str: #4e9a06;
+  --s-kom: #8f5902;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bakgrunn: #17181a;
+    --tekst: #e6e3dd;
+    --dempet: #9c978e;
+    --linje: #2f3134;
+    --kode-bg: #222427;
+    --lenke: #8ab4f8;
+    --figur-bg: #f4f2ee;
+    --figur-pad: .4rem;
+    --s-kw: #8cb4ff;
+    --s-tall: #b5a8ff;
+    --s-op: #f0a35e;
+    --s-str: #9ccc65;
+    --s-kom: #c9a36b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bakgrunn: #17181a;
+  --tekst: #e6e3dd;
+  --dempet: #9c978e;
+  --linje: #2f3134;
+  --kode-bg: #222427;
+  --lenke: #8ab4f8;
+  --figur-bg: #f4f2ee;
+  --figur-pad: .4rem;
+  --s-kw: #8cb4ff;
+  --s-tall: #b5a8ff;
+  --s-op: #f0a35e;
+  --s-str: #9ccc65;
+  --s-kom: #c9a36b;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bakgrunn);
+  color: var(--tekst);
+  font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, serif;
+  font-size: 1.1rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+main { max-width: 42rem; margin: 0 auto; padding-block: 0 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--lenke); }
+
+nav.topp {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+  background: var(--bakgrunn);
+  border-bottom: 1px solid var(--linje);
+  padding-block: .6rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: .9rem;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bakgrunn); }
+nav.topp a { color: var(--dempet); text-decoration: none; }
+
+header { margin: 2rem 0 1.5rem; }
+.etikett {
+  margin: 0; color: var(--dempet);
+  font-family: system-ui, sans-serif; font-size: .85rem;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+h1, h2, h3, h4, h5 {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.25;
+  margin: 2.2rem 0 .8rem;
+}
+h1.tittel { font-size: 1.9rem; margin: .3rem 0; }
+.undertittel { font-size: 1.15rem; color: var(--dempet); margin: .3rem 0; }
+.forfatter { color: var(--dempet); margin: .3rem 0; }
+main h2 { font-size: 1.35rem; padding-top: .6rem; border-top: 1px solid var(--linje); }
+main h3 { font-size: 1.15rem; }
+main h4, main h5 { font-size: 1rem; }
+
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin: .25rem 0; }
+blockquote {
+  margin: 1rem 0; padding: .2rem 1rem;
+  border-left: 3px solid var(--linje); color: var(--dempet);
+}
+
+/* Kode: rull sidelengs i stedet for å bryte layouten. */
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+code { font-size: .9em; }
+pre {
+  background: var(--kode-bg);
+  border-radius: 6px;
+  padding: .75rem .9rem;
+  font-size: .85rem;
+  line-height: 1.45;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0 0 1rem;
+}
+div.sourceCode { margin: 0 0 1rem; background: transparent; }
+div.sourceCode pre { margin: 0; }
+pre > code.sourceCode > span { display: inline; }
+/* Syntaksfarger fra temaet, slik at koden er lesbar i både lys og mørk modus. */
+main pre code span.kw, main pre code span.fu, main pre code span.dt,
+main pre code span.cf, main pre code span.at, main pre code span.bu { color: var(--s-kw); }
+main pre code span.dv, main pre code span.fl, main pre code span.bn { color: var(--s-tall); }
+main pre code span.op, main pre code span.sc { color: var(--s-op); }
+main pre code span.st, main pre code span.ch, main pre code span.ss, main pre code span.vs { color: var(--s-str); }
+main pre code span.co, main pre code span.cn, main pre code span.ot { color: var(--s-kom); }
+main pre code span.va { color: var(--tekst); }
+
+/* Figurer: aldri bredere enn skjermen; lys bakgrunn i mørk modus. */
+img { max-width: 100%; height: auto; }
+main img {
+  display: block; margin: 1rem auto;
+  background: var(--figur-bg); border-radius: 4px;
+  padding: var(--figur-pad);
+}
+
+/* Tabeller: rull sidelengs på smale skjermer. */
+table {
+  display: block; max-width: 100%; overflow-x: auto;
+  border-collapse: collapse; margin: 0 0 1rem;
+  font-size: .95rem;
+}
+th, td { border: 1px solid var(--linje); padding: .3rem .6rem; vertical-align: top; text-align: left; }
+
+.center { text-align: center; }
+.small { font-size: .9rem; color: var(--dempet); }
+
+/* Innholdsfortegnelse for kapitlet. */
+details.innhold {
+  border: 1px solid var(--linje); border-radius: 6px;
+  padding: .5rem .9rem; margin: 0 0 1.5rem;
+  font-family: system-ui, sans-serif; font-size: .95rem;
+}
+details.innhold summary { cursor: pointer; color: var(--dempet); }
+details.innhold ul { list-style: none; padding-left: .8rem; }
+details.innhold > nav > ul { padding-left: 0; }
+details.innhold a { text-decoration: none; }
+
+/* Fotnoter. */
+section.footnotes { font-size: .92rem; color: var(--dempet); border-top: 1px solid var(--linje); margin-top: 2rem; }
+section.footnotes hr { display: none; }
+a.footnote-ref { text-decoration: none; }
+
+/* Bla mellom kapitler. */
+nav.blad {
+  max-width: 42rem; margin: 0 auto; padding-block: 1rem 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; gap: .8rem; justify-content: space-between;
+  font-family: system-ui, sans-serif;
+}
+nav.blad a {
+  flex: 1 1 0; display: block; text-decoration: none;
+  border: 1px solid var(--linje); border-radius: 8px; padding: .7rem .9rem;
+  color: var(--tekst); font-size: .95rem;
+}
+nav.blad a span { display: block; color: var(--dempet); font-size: .8rem; }
+nav.blad a.neste { text-align: right; }
+
+/* Forsiden. */
+ol.kapitler { list-style: none; padding: 0; font-family: system-ui, sans-serif; }
+ol.kapitler li { margin: 0; border-bottom: 1px solid var(--linje); }
+ol.kapitler a { display: block; padding: .8rem .2rem; text-decoration: none; color: var(--tekst); }
+ol.kapitler a small { display: block; color: var(--dempet); font-size: .8rem; }
+
+/* Samlet bok: hvert kapittel starter tydelig. */
+section.kapittel { margin-top: 3rem; }
+section.kapittel > h1 { font-size: 1.7rem; }
+
+@media (max-width: 30rem) {
+  body { font-size: 1.05rem; }
+  h1.tittel { font-size: 1.6rem; }
+  pre { font-size: .8rem; margin-left: -.5rem; margin-right: -.5rem; border-radius: 0; }
+}
+
+
+/* Tillegg for veiledningene. */
+nav.topp a { margin-right: 1.1rem; }
+nav.topp a[aria-current="page"] { color: var(--tekst); font-weight: 600; }
+
+kbd {
+  display: inline-block;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: .82em; font-weight: 600; line-height: 1.2;
+  padding: .1em .45em; margin: 0 .05em;
+  border: 1px solid var(--linje); border-bottom-width: 2px;
+  border-radius: 4px; background: var(--kode-bg);
+  white-space: nowrap;
+}
+
+/* Fargeprøver i fargetabellen. */
+span.farge {
+  display: inline-block; width: .95em; height: .95em;
+  margin-right: .45em; vertical-align: -.12em;
+  border-radius: 3px; border: 1px solid var(--linje);
+}
+
+/* Én funksjon: signaturen øverst, forklaringen under. */
+div.funksjon {
+  border: 1px solid var(--linje); border-left: 3px solid var(--lenke);
+  border-radius: 6px; padding: .5rem .9rem; margin: 0 0 .8rem;
+}
+div.funksjon div.signatur { margin: 0 0 .25rem; }
+div.funksjon > p:last-child { margin-bottom: 0; }
+div.funksjon div.signatur code { font-size: .95em; font-weight: 600; }
+div.funksjon div.signatur span.ord { white-space: nowrap; }
+div.funksjon + div.sourceCode, div.funksjon + pre { margin-top: -.4rem; }
+
+th { background: var(--kode-bg); }
+td:first-child code, th code { white-space: nowrap; }
+
+@media print {
+  nav.topp { display: none; }
+  details.innhold { display: none; }
+  pre, div.funksjon, table { break-inside: avoid; }
+}

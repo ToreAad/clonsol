@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>$pagetitle$</title>
+$if(highlighting-css)$
+<style>
+$highlighting-css$
+</style>
+$endif$
+$for(css)$
+<link rel="stylesheet" href="$css$">
+$endfor$
+</head>
+<body>
+<nav class="topp">
+<a href="brukerveiledning.html">Brukerveiledning</a>
+<a href="funksjoner.html">Funksjoner</a>
+<a href="musikk.html">Musikk</a>
+<a href="kom-i-gang-med-clonsol.html">Kom i gang</a>
+</nav>
+<main id="top">
+<header>
+<p class="etikett">clonsol</p>
+<h1 class="tittel">$title$</h1>
+</header>
+$if(toc)$
+<details class="innhold" open>
+<summary>Innhold</summary>
+<nav>
+$table-of-contents$
+</nav>
+</details>
+$endif$
+$body$
+</main>
+</body>
+</html>

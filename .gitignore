@@ -1,0 +1,10 @@
+*.fasl
+/clonsol
+/result
+/result-*
+/.serve
+/.claude/worktrees/
+/.windows/
+/dist/
+/clonsol.exe
+/docs/bok.html

@@ -62,7 +62,8 @@ function Get-Download {
   $path = Join-Path $Downloads $Name
   if (-not (Test-Path $path)) {
     Write-Host "Fetching $Url"
-    Invoke-WebRequest -Uri $Url -OutFile "$path.part"
+    # SourceForge sends a browser a page that picks a mirror, and curl the file.
+    Invoke-WebRequest -Uri $Url -OutFile "$path.part" -UserAgent 'curl'
     Move-Item "$path.part" $path
   }
   $path

@@ -5,6 +5,7 @@
 /.serve
 /.claude/worktrees/
 /.windows/
+/.linux/
 /dist/
 /clonsol.exe
 /docs/bok.html

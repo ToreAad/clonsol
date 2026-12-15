@@ -21,7 +21,7 @@ Inside `nix develop`:
 - `task run -- <args>`: run `clonsol:main` from source.
 - `sbcl --non-interactive --load scripts/ui-shots.lisp --load <scenario.lisp>`: drive an off-screen clonsol with keys, typed text and the pointer, and write PNG pictures of what it draws (to `shots/`, or `$CLONSOL_SHOTS_DIR`), for looking at the UI without a display. The script's header shows a scenario; it keeps carts and settings in a temporary directory.
 
-On Windows there is no Nix: `windows/clonsol.ps1 setup|test|dev|run|build|package` uses a pinned Quicklisp and the SDL DLLs in `.windows/` (`design.md`, "Windows"), and `.github/workflows/windows.yml` builds the Windows zip in CI. Windows-only code goes in `#+win32` branches beside the Unix code.
+On Windows there is no Nix: `windows/clonsol.ps1 setup|test|dev|run|build|package` uses a pinned Quicklisp and the SDL DLLs in `.windows/` (`design.md`, "Windows"), and `.github/workflows/release.yml` builds the Windows zip and the Linux tarball (`linux/clonsol.sh`, built without Nix so it runs off NixOS) for each published release (`design.md`, "Release builds"). Windows-only code goes in `#+win32` branches beside the Unix code.
 
 ## Coding Style & Naming Conventions
 

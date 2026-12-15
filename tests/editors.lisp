@@ -282,23 +282,24 @@
           (write-string picture out)))))
 
 (test golden-tab-bars-with-a-games-name
-  ;; The SDL2_ttf of Windows builds brings its own FreeType, whose
+  ;; The SDL2_ttf of the Windows and Linux release builds brings its own
+  ;; FreeType (linux/init.lisp pushes :clonsol-own-freetype), whose
   ;; antialiasing differs from nixpkgs' by a shade in a few pixels.
-  #+win32 (skip "The goldens are drawn with nixpkgs' FreeType.")
-  #-win32
-  (dolist (columns (list 140 clonsol::*narrowest-columns*))
-    (with-surface-ui (:width 2000 :height 100 :size 17)
-      (let ((width (* columns (clonsol::ui-cell-width clonsol::*ui*))))
-        (with-surface-ui (:width width :height 100 :size 17)
-          (with-cart-home
-            (with-test-loop
-              (let ((clonsol::*console* (clonsol::make-console))
-                    (clonsol::*editors* '())
-                    (clonsol::*tab* :sprites)
-                    (clonsol::*seat* (clonsol::make-seat)))
-                (clonsol:new-cart "pong")
-                (clonsol::draw-tab-bar)
-                (check-bar-golden (format nil "tab-bar-~D" columns))))))))))
+  (if (uiop:featurep '(:or :win32 :clonsol-own-freetype))
+      (skip "The goldens are drawn with nixpkgs' FreeType.")
+      (dolist (columns (list 140 clonsol::*narrowest-columns*))
+        (with-surface-ui (:width 2000 :height 100 :size 17)
+          (let ((width (* columns (clonsol::ui-cell-width clonsol::*ui*))))
+            (with-surface-ui (:width width :height 100 :size 17)
+              (with-cart-home
+                (with-test-loop
+                  (let ((clonsol::*console* (clonsol::make-console))
+                        (clonsol::*editors* '())
+                        (clonsol::*tab* :sprites)
+                        (clonsol::*seat* (clonsol::make-seat)))
+                    (clonsol:new-cart "pong")
+                    (clonsol::draw-tab-bar)
+                    (check-bar-golden (format nil "tab-bar-~D" columns)))))))))))
 
 ;;; Notices that go away (item 129) and the status row (item 130).
 

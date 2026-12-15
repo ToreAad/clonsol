@@ -1,0 +1,180 @@
+# Release builds: clonsol for Linux (a tar.gz) and Windows (a zip), each
+# built, unit-tested and started alone with --selftest, then attached to the
+# GitHub release that started the workflow (design.md, "Release builds").
+#
+# Publish a release, on GitHub or with
+#   gh release create v0.2.0 --generate-notes
+# and the two packages are added to it when they are built. Started by hand
+# (Actions > release > Run workflow), it builds the chosen branch and keeps
+# the packages as the run's artifacts only.
+
+name: release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The same as sbcl_version in linux/clonsol.sh.
+env:
+  SBCL_VERSION: 2.6.3
+
+jobs:
+  # Built on the oldest Ubuntu GitHub offers, so the package runs on any
+  # distribution with its glibc (2.35) or a newer one. linux/clonsol.sh
+  # builds SBCL (Windows' version), SDL2 and SDL2_ttf; the libraries come
+  # with the package, and SDL opens the system's X11 or Wayland, GPU driver
+  # and sound server when it starts.
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the build tools and SDL's back-end headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake pkg-config libffi-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
+            libxss-dev libxinerama-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev libibus-1.0-dev
+
+      # SBCL, SDL2 and SDL2_ttf are built from source the first time, and
+      # kept until linux/clonsol.sh (which pins their versions) changes.
+      - name: Cache SBCL, SDL, Quicklisp and downloads
+        uses: actions/cache@v6
+        with:
+          path: .linux
+          key: linux-${{ hashFiles('linux/clonsol.sh') }}
+
+      - name: Set up
+        run: linux/clonsol.sh setup
+
+      - name: Unit tests
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: linux/clonsol.sh test
+
+      - name: Package
+        run: linux/clonsol.sh package
+
+      # The package alone starts, draws and plays on SDL's dummy drivers and
+      # finds its own font: here, and on a newer Debian and on Fedora, where
+      # none of the build's libraries are installed.
+      - name: Check the package
+        run: |
+          mkdir "$RUNNER_TEMP/check"
+          tar -C "$RUNNER_TEMP/check" -xzf dist/clonsol-*-linux-x64.tar.gz
+          env -i PATH=/usr/bin:/bin sh linux/check-package.sh "$RUNNER_TEMP/check/clonsol-linux-x64"
+          for image in debian:stable-slim fedora:latest; do
+            echo "== $image"
+            docker run --rm -v "$RUNNER_TEMP/check:/check:ro" -v "$PWD/linux:/linux:ro" \
+              "$image" sh /linux/check-package.sh /check/clonsol-linux-x64
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: clonsol-linux-x64
+          path: dist/clonsol-*-linux-x64.tar.gz
+
+  # No Nix on Windows: windows/clonsol.ps1 builds with SBCL and Quicklisp,
+  # as it does on a Windows machine.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      # gcc and libffi: cffi-libffi (which sdl2-ttf uses) compiles a small C
+      # program when it is built, and libffi-8.dll is shipped with clonsol.exe.
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-libffi
+
+      - name: Install SBCL
+        run: |
+          $msi = "$env:RUNNER_TEMP\sbcl.msi"
+          Invoke-WebRequest -Uri "https://downloads.sourceforge.net/project/sbcl/sbcl/$env:SBCL_VERSION/sbcl-$env:SBCL_VERSION-x86-64-windows-binary.msi" -OutFile $msi -UserAgent 'curl'
+          Start-Process msiexec.exe -Wait -ArgumentList '/i', $msi, '/qn'
+          "C:\Program Files\Steel Bank Common Lisp" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Cache Quicklisp and downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            .windows/quicklisp
+            .windows/downloads
+          key: windows-${{ env.SBCL_VERSION }}-${{ hashFiles('windows/clonsol.ps1') }}
+
+      - name: Set up
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: ./windows/clonsol.ps1 setup
+
+      - name: Unit tests
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: ./windows/clonsol.ps1 test
+
+      - name: Package
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: ./windows/clonsol.ps1 package
+
+      # The zip alone, with nothing else on PATH, starts, draws and plays on
+      # SDL's dummy drivers and finds its own font.
+      - name: Check the zipped build
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          CLONSOL_SELFTEST_SECONDS: '1'
+        run: |
+          $zip = Get-Item dist/clonsol-*-windows-x64.zip
+          Expand-Archive $zip.FullName "$env:RUNNER_TEMP\check"
+          $exe = "$env:RUNNER_TEMP\check\clonsol-windows-x64\clonsol.exe"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $report = & $exe --selftest
+          $report
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not ($report -match '^video driver: dummy')) { throw 'no video' }
+          if (-not ($report -match '^audio driver: dummy at 22050 Hz')) { throw 'no audio' }
+          if (-not ($report -match '^UI font: .*JetBrainsMono-Regular\.ttf')) { throw 'no font' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: clonsol-windows-x64
+          path: dist/clonsol-*-windows-x64.zip
+
+  # Only when both packages were built and checked.
+  attach:
+    if: github.event_name == 'release'
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"

@@ -2820,11 +2820,10 @@ are needed: `cffi-libffi` (through `sdl2-ttf`) compiles a small C program
 when it is built, and `libffi-8.dll` ships with the executable. Windows
 finds the DLLs beside `clonsol.exe`, and with no wrapper to set
 `CLONSOL_FONT_DIR` and `CLONSOL_EXAMPLES_DIR`, `fonts/` and `carts/` beside
-the executable are used when they exist. The GitHub workflow
-`.github/workflows/windows.yml`, started by hand or by a tag `v*`, runs
-`setup`, `test` and `package` on
-`windows-latest`, starts the zipped build alone with `--selftest`, keeps
-the zip as an artifact, and attaches it to the release of a tag `v*`.
+the executable are used when they exist. `.gitattributes` checks every
+text file out with LF line ends, also on Windows: a CR before a newline
+breaks FORMAT's `~<newline>` directive. The release workflow builds the zip
+(see "Release builds").
 
 What differs on Windows, each a `#+win32` branch: `fsync-path` flushes a
 file with `FlushFileBuffers` and needs nothing for a directory, and
@@ -2833,6 +2832,33 @@ file with `FlushFileBuffers` and needs nothing for a directory, and
 `BCryptGenRandom`; `condition-errno` matches the Windows error texts SBCL's
 stream and file errors carry; and Slynk uses the `:spawn` style with
 evaluation handed to the main thread (see "Threading model").
+
+## Release builds
+
+`nix build` makes an executable for the machine it runs on, wrapped to find
+its libraries in the Nix store, so it cannot be handed to someone without
+Nix. What is handed out comes from `.github/workflows/release.yml`, which
+runs when a GitHub release is published (or by hand, keeping the packages
+as the run's artifacts only) and attaches to the release:
+
+- `clonsol-<version>-linux-x64.tar.gz`, built by `linux/clonsol.sh
+  setup|test|package` on Ubuntu 22.04, so it runs on any distribution with
+  glibc 2.35 or newer. As on Windows, SBCL and a pinned Quicklisp build it
+  (`linux/init.lisp`, with `:hunchentoot-no-ssl`), not Nix. `setup`
+  builds SDL2 and SDL2_ttf (with its own FreeType) from their release
+  sources into `.linux/` (ignored by git), with the headers of every
+  video and audio back end SDL has, which SDL opens only when it starts,
+  so the package uses whatever X11 or Wayland, GPU driver and sound server
+  the system has. The package holds `lib/` (the executable, SDL2,
+  SDL2_ttf and libffi), `fonts/`, the example carts, the guides, and a
+  launcher script `clonsol` that puts `lib/` on `LD_LIBRARY_PATH` and
+  sets `CLONSOL_FONT_DIR` and `CLONSOL_EXAMPLES_DIR`.
+- `clonsol-<version>-windows-x64.zip`, from `windows/clonsol.ps1` on
+  `windows-latest` (see "Windows").
+
+Each package is unit-tested, then started alone with `--selftest` on SDL's
+dummy drivers (`linux/check-package.sh` for Linux, also in Debian and
+Fedora containers); only when both pass are they attached.
 
 ## Testing
 

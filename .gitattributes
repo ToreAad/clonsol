@@ -1,0 +1,4 @@
+# Check text files out with LF line ends everywhere, Windows included:
+# a CR before a newline breaks FORMAT's ~<newline> directive (src/main.lisp
+# fails to compile) and changes the strings and golden files tests compare.
+* text=auto eol=lf

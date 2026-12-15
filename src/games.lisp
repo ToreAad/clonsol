@@ -160,10 +160,15 @@ the row under it gives."
         (let ((hit (find-if (lambda (rect) (<= (first rect) y (second rect))) (game-list-row-rects list))))
           (request-redraw)
           (when hit
-            (if (and (game-list-naming list) (eq :new (first (nth (third hit) (game-list-rows list)))))
-                (make-game list)
-                (progn (setf (game-list-naming list) nil)
-                       (choose-game-row list (third hit)))))))))
+            (choose-game-list-row list (third hit)))))))
+
+(defun choose-game-list-row (list index)
+  "Row INDEX pressed: make the game being named when it is the new game's row,
+else stop naming and choose the row."
+  (if (and (game-list-naming list) (eq :new (first (nth index (game-list-rows list)))))
+      (make-game list)
+      (progn (setf (game-list-naming list) nil)
+             (choose-game-row list index))))
 
 (defun game-list-wheel (list steps)
   (setf (game-list-top list)

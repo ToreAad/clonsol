@@ -152,13 +152,14 @@ left as the background, two rows of modules a line, with a quiet zone."
                  (zerop (aref matrix row column)))))
       (loop for row from (- border) below (+ size border) by 2
             collect (coerce (loop for column from (- border) below (+ size border)
-                                  collect (let ((top (light-p row column))
-                                                (bottom (light-p (1+ row) column)))
-                                            (cond ((and top bottom) #\FULL_BLOCK)
-                                                  (top #\UPPER_HALF_BLOCK)
-                                                  (bottom #\LOWER_HALF_BLOCK)
-                                                  (t #\Space))))
+                                  collect (half-block (light-p row column)
+                                                      (light-p (1+ row) column)))
                             'string)))))
+
+(defun half-block (top bottom)
+  "The character that draws a light TOP and BOTTOM half: a space, a lower or
+upper half block, or a full block."
+  (char " ▄▀█" (+ (if top 2 0) (if bottom 1 0))))
 
 ;;; On the main thread: the phone's seat.
 

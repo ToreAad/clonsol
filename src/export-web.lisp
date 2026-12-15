@@ -26,10 +26,13 @@
                              (if (> n 1) (ash (aref octets (+ i 1)) 8) 0)
                              (if (> n 2) (aref octets (+ i 2)) 0))
           do (dotimes (k 4)
-               (write-char (if (<= k n)
-                               (char *base64-digits* (ldb (byte 6 (- 18 (* 6 k))) word))
-                               #\=)
-                           out)))))
+               (write-char (base64-char word n k) out)))))
+
+(defun base64-char (word n k)
+  "Digit K (0 to 3) of the 24 bits WORD in base64, or = past the N bytes it holds."
+  (if (<= k n)
+      (char *base64-digits* (ldb (byte 6 (- 18 (* 6 k))) word))
+      #\=))
 
 (defun utf-8-base64 (text)
   (base64 (flexi-streams:string-to-octets text :external-format :utf-8)))

@@ -391,11 +391,15 @@ or :failed when it could not be read or the evaluation was abandoned."
                 (substitute #\Space #\Newline (short-print-unlimited value)))))
     (if (null columns)
         (list text)
-        (let ((lines (wrap-words text (max 1 columns))))
-          (if (> (length lines) *value-lines*)
-              (append (subseq lines 0 (1- *value-lines*))
-                      (list (concatenate 'string (truncate-text (nth (1- *value-lines*) lines) (max 0 (1- columns))) "…")))
-              lines)))))
+        (cut-value-lines (wrap-words text (max 1 columns)) columns))))
+
+(defun cut-value-lines (lines columns)
+  "LINES cut to *VALUE-LINES*, the last ending in … (within COLUMNS) when some are left out."
+  (if (> (length lines) *value-lines*)
+      (let ((last (nth (1- *value-lines*) lines)))
+        (append (subseq lines 0 (1- *value-lines*))
+                (list (concatenate 'string (truncate-text last (max 0 (1- columns))) "…"))))
+      lines))
 
 (defun short-print-unlimited (value)
   (if (inspector-note-p value)

@@ -559,13 +559,17 @@ the tooltip."
                                                 (get-internal-real-time) gesture))
           (let ((*gesture* gesture)) (bump-number field direction))))))
 
+(defun repeat-interval (since)
+  "The seconds between steps of an arrow held since SINCE."
+  (cdr (find-if (lambda (limit) (or (null limit) (< (seconds-since since) limit)))
+                *repeat-intervals* :key #'car)))
+
 (defmethod widget-hold ((field number-field))
   (let ((held (number-field-held field)))
     (when held
       (destructuring-bind (direction next since gesture) held
         (when (>= (get-internal-real-time) next)
-          (let ((interval (cdr (find-if (lambda (limit) (or (null limit) (< (seconds-since since) limit)))
-                                        *repeat-intervals* :key #'car))))
+          (let ((interval (repeat-interval since)))
             (setf (second held) (after-seconds interval))
             (let ((*gesture* gesture)) (bump-number field direction))))))))
 
@@ -654,11 +658,12 @@ middle of one that cannot steps it on.")
          (text (if typing
                    (format nil "~A ~A_" (number-field-label field) typing)
                    (field-text field)))
-         (columns (max 0 (floor (- width (* 2 arrow) 4) (ui-cell-width *ui*)))))
+         (columns (max 0 (floor (- width (* 2 arrow) 4) (ui-cell-width *ui*))))
+         (text-width (* (ui-cell-width *ui*) (min columns (length text)))))
     (draw-arrow-button x y arrow height "◂" (eql held -1))
     (draw-arrow-button (+ x width (- arrow)) y arrow height "▸" (eql held 1))
     (ui-text (truncate-text text columns)
-             (+ x arrow 2 (max 0 (floor (- width (* 2 arrow) 4 (* (ui-cell-width *ui*) (min columns (length text)))) 2)))
+             (+ x arrow 2 (max 0 (floor (- width (* 2 arrow) 4 text-width) 2)))
              (+ y (floor (- height (ui-line-height *ui*)) 2))
              :color (if typing :accent :text))))
 

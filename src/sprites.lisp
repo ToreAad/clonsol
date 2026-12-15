@@ -149,10 +149,10 @@ visiting only the destination pixels inside the clip rectangle."
           (multiple-value-bind (y-start y-end) (visible-offsets dy dh clip-y0 clip-y1)
             (when (and (< x-start x-end) (< y-start y-end))
               (do-scaled-offsets (j offset y-start y-end sh dh)
-                (let ((y (if flip-y (- (+ sy sh -1) offset) (+ sy offset))))
+                (let ((y (if flip-y (- (+ sy sh -1) offset) (+ sy offset)))
+                      (row-start (+ dx (* (+ dy j) +screen-width+))))
                   (when (< -1 y +sheet-size+)
-                    (blit-row (* y +sheet-size+) sx sw dw flip-x
-                              (+ dx (* (+ dy j) +screen-width+)) x-start x-end
+                    (blit-row (* y +sheet-size+) sx sw dw flip-x row-start x-start x-end
                               draw-map transparent)))))))))))
 
 (defun spr (n x y &key (w 1) (h 1) flip-x flip-y)

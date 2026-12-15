@@ -16,14 +16,19 @@
 (defun import-internal-names ()
   "Import into CLONSOL every symbol of the layer packages whose name it does
 not already have; return how many."
+  (loop for name in *layer-packages*
+        for package = (find-package name)
+        when package
+          sum (import-own-symbols package)))
+
+(defun import-own-symbols (package)
+  "Import into CLONSOL every symbol PACKAGE owns whose name CLONSOL does not
+already have; return how many."
   (let ((count 0))
-    (dolist (name *layer-packages* count)
-      (let ((package (find-package name)))
-        (when package
-          (do-symbols (symbol package)
-            (when (and (eq (symbol-package symbol) package)
-                       (not (find-symbol (symbol-name symbol) '#:clonsol)))
-              (import (list symbol) '#:clonsol)
-              (incf count))))))))
+    (do-symbols (symbol package count)
+      (when (and (eq (symbol-package symbol) package)
+                 (not (find-symbol (symbol-name symbol) '#:clonsol)))
+        (import (list symbol) '#:clonsol)
+        (incf count)))))
 
 (import-internal-names)

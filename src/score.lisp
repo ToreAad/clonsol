@@ -323,9 +323,14 @@ bar; notes tied together get the start of the first, so they are one note."
           do (when start
                (loop for i from (first event) below (+ (first event) (third event))
                      do (setf (cdr (svref cells i)) start)))
-             (setf start (and (tied-on-p event next) (or (and start (cdr (svref cells (first event))))
-                                                       (first event)))))
+             (setf start (and (tied-on-p event next) (tie-start cells event start))))
     cells))
+
+(defun tie-start (cells event start)
+  "The start of the note EVENT is part of: that in its first cell when it is
+tied from one before (START is then not nil), else its own."
+  (or (and start (cdr (svref cells (first event))))
+      (first event)))
 
 (defun step-spec (cells i instrument volume &optional wrap)
   "The sound effect note for sixteenth I of a staff's CELLS; with WRAP, the

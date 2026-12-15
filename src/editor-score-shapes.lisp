@@ -52,13 +52,16 @@
              (ui-line (+ x offset (round (* scale x0))) (+ y (round (* scale y0)))
                       (+ x offset (round (* scale x1))) (+ y (round (* scale y1))) color))))
 
+(defun ellipse-half-width (rx ry dy)
+  "Half the width, rounded, of an ellipse with radii RX and RY at DY from its centre."
+  (let ((height (/ dy ry)))
+    (round (* rx (sqrt (max 0.0 (- 1.0 (expt height 2))))))))
+
 (defun fill-ellipse (cx cy rx ry color &optional (hole-rx 0) (hole-ry 0))
   "A filled ellipse; with HOLE-RX and HOLE-RY, a ring around a hole that size."
   (loop for dy from (- ry) to ry
-        for half = (round (* rx (sqrt (max 0.0 (- 1.0 (expt (/ dy ry) 2))))))
-        for hole = (if (< (abs dy) hole-ry)
-                       (round (* hole-rx (sqrt (max 0.0 (- 1.0 (expt (/ dy hole-ry) 2))))))
-                       0)
+        for half = (ellipse-half-width rx ry dy)
+        for hole = (if (< (abs dy) hole-ry) (ellipse-half-width hole-rx hole-ry dy) 0)
         do (if (plusp hole)
                (progn (ui-line (- cx half) (+ cy dy) (- cx hole) (+ cy dy) color)
                       (ui-line (+ cx hole) (+ cy dy) (+ cx half) (+ cy dy) color))
@@ -206,33 +209,55 @@
 
 (defun bar-glyphs (bar bar-x clef key steps color-of tied-in)
   "The glyphs of BAR drawn from BAR-X: COLOR-OF gives an event's colour from its start."
-  (let ((half-step (floor (step-width) 2))
-        (glyphs '()))
+  (let ((glyphs '()))
     (loop for event in bar
           for (note length) = event
           for start in (event-starts bar)
           for accidental in (bar-accidentals bar key tied-in)
           for color = (funcall color-of start length)
-          do (cond ((and (rest-p note) (= length steps))
-                    (push (make-mark note start 16 (+ bar-x (floor (+ (bar-lead) (* length (step-width))) 2))
-                                      4 color nil nil)
-                          glyphs))
-                   (t (loop for (piece . more) on (written-lengths length)
-                            for time = start then (+ time previous)
-                            for previous = piece
-                            for first = t then nil
-                            do (push (make-mark note time piece (+ (step-x bar-x time) half-step)
-                                                 (if (rest-p note) 4 (- (top-line-step clef) (note-step note)))
-                                                 color (and first accidental)
-                                                 (cond ((rest-p note) nil)
-                                                       (more :piece)
-                                                       ((event-tied-p event) :event)))
-                                     glyphs)))))
+          do (if (and (rest-p note) (= length steps))
+                 (push (whole-bar-rest-mark note start length bar-x color) glyphs)
+                 (setf glyphs (nconc (event-marks event start bar-x clef color accidental) glyphs))))
     (nreverse glyphs)))
+
+(defun whole-bar-rest-mark (note start length bar-x color)
+  "The mark of the pause NOTE that fills its bar, LENGTH steps from START,
+in the middle of the bar drawn from BAR-X."
+  (make-mark note start 16 (+ bar-x (floor (+ (bar-lead) (* length (step-width))) 2))
+             4 color nil nil))
+
+(defun event-marks (event start bar-x clef color accidental)
+  "The marks of EVENT from START, the last first: one for each written length
+it is split into, the first with ACCIDENTAL, each tied to the next and the
+last tied on when the event is."
+  (destructuring-bind (note length &rest more-fields) event
+    (declare (ignore more-fields))
+    (let ((half-step (floor (step-width) 2))
+          (place (if (rest-p note) 4 (- (top-line-step clef) (note-step note))))
+          (marks '()))
+      (loop for (piece . more) on (written-lengths length)
+            for time = start then (+ time previous)
+            for previous = piece
+            for first = t then nil
+            do (push (make-mark note time piece (+ (step-x bar-x time) half-step) place
+                                color (and first accidental)
+                                (cond ((rest-p note) nil)
+                                      (more :piece)
+                                      ((event-tied-p event) :event)))
+                     marks))
+      marks)))
 
 (defun beat-length (time)
   "Sixteenths in a beat for beaming: a quarter, or a dotted quarter in 6/8 and 3/8."
   (if (= (second time) 8) 6 4))
+
+(defun same-beat-p (glyph other beat)
+  "Whether GLYPH and OTHER start in the same beat, BEAT steps long."
+  (= (floor (mark-time glyph) beat) (floor (mark-time other) beat)))
+
+(defun event-starting-at (bar start)
+  "The event of BAR that starts at step START."
+  (nth (position start (event-starts bar)) bar))
 
 (defun beam-groups (glyphs beat)
   "Runs of at least two eighths and sixteenths in the same beat, to be beamed."
@@ -242,7 +267,7 @@
              (setf run '())))
       (dolist (glyph glyphs)
         (if (and (note-mark-p glyph) (< (mark-length glyph) 4))
-            (progn (when (and run (/= (floor (mark-time glyph) beat) (floor (mark-time (first run)) beat)))
+            (progn (when (and run (not (same-beat-p glyph (first run) beat)))
                      (flush))
                    (push glyph run))
             (flush)))

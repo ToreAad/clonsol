@@ -274,9 +274,13 @@ a copy of the sheet before (all of them without one)."
     (when (and old (not (same-cells-p sheet old)))
       (dotimes (index (length sheet))
         (unless (= (aref old index) (aref sheet index))
-          (multiple-value-bind (y x) (floor index +sheet-size+)
-            (setf (sbit bits (+ (floor x 8) (* 16 (floor y 8)))) 1)))))
+          (setf (sbit bits (sprite-of-cell index)) 1))))
     bits))
+
+(defun sprite-of-cell (index)
+  "The number of the 8 by 8 sprite that sheet cell INDEX lies in."
+  (multiple-value-bind (y x) (floor index +sheet-size+)
+    (+ (floor x 8) (* 16 (floor y 8)))))
 
 (defun draw-tile-pixels (pixels sheet tile column row)
   "Tile TILE's 8 by 8 pixels from SHEET at map tile COLUMN, ROW of PIXELS; tile 0 is colour 0."

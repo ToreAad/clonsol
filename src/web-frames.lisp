@@ -24,19 +24,27 @@ neighbouring rows each (rows less than GAP apart join one band); all of NEW
 when there is no OLD."
   (if (or (null old) (/= (length old) (length new)))
       (list (list 0 0 width height))
-      (let ((bands '()) (band nil))
-        (dotimes (y height)
-          (multiple-value-bind (first last) (changed-row-span old new width y)
-            (when first
-              (if (and band (< (- y (fourth band)) gap))
-                  (setf (first band) (min (first band) first)
-                        (second band) (max (second band) last)
-                        (fourth band) y)
-                  (progn (when band (push band bands))
-                         (setf band (list first last y y)))))))
-        (when band (push band bands))
-        (loop for (x0 x1 y0 y1) in (nreverse bands)
-              collect (list x0 y0 (1+ (- x1 x0)) (1+ (- y1 y0)))))))
+      (loop for (x0 x1 y0 y1) in (reverse (changed-row-bands old new width height gap))
+            collect (list x0 y0 (1+ (- x1 x0)) (1+ (- y1 y0))))))
+
+(defun changed-row-bands (old new width height gap)
+  "The bands (x0 x1 y0 y1) of rows where NEW differs from OLD, the last first."
+  (let ((bands '()))
+    (dotimes (y height bands)
+      (multiple-value-bind (first last) (changed-row-span old new width y)
+        (when first
+          (setf bands (add-band-row bands first last y gap)))))))
+
+(defun add-band-row (bands first last y gap)
+  "BANDS, the last first, with row Y changed from column FIRST to LAST: in the
+last band when that ends less than GAP rows above, else in a new one."
+  (let ((band (first bands)))
+    (if (and band (< (- y (fourth band)) gap))
+        (progn (setf (first band) (min (first band) first)
+                     (second band) (max (second band) last)
+                     (fourth band) y)
+               bands)
+        (cons (list first last y y) bands))))
 
 (defun band-rgb (pixels width x y w h)
   "The W by H rectangle of PIXELS (#xAARRGGBB, WIDTH a row) at X, Y as red,

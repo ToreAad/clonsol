@@ -312,10 +312,15 @@ are laid out with it."
           (t (ui-line (- x (floor space 2)) top (- x (floor space 2)) bottom *ink*)
              (ui-fill-rect (- x (floor space 4)) top (max 2 (floor space 3)) (- bottom top -1) *ink*)
              (when loop
-               (loop for y from top below bottom by (staff-slot)
-                     do (dolist (position '(3 5))
-                          (fill-dot (- x (round (* 3 space) 2)) (+ y (round (* position space) 2))
-                                    (max 1 (floor space 4)) *ink*))))))))
+               (draw-repeat-dots x top bottom space))))))
+
+(defun draw-repeat-dots (x top bottom space)
+  "The two dots of a repeat sign left of the bar line at X, on each staff from TOP to BOTTOM."
+  (let ((dot-x (- x (round (* 3 space) 2)))
+        (radius (max 1 (floor space 4))))
+    (loop for y from top below bottom by (staff-slot)
+          do (dolist (position '(3 5))
+               (fill-dot dot-x (+ y (round (* position space) 2)) radius *ink*)))))
 
 (defparameter *score-ghost* 13 "The colour of the note the mouse would write.")
 (defparameter *score-selection* 15 "The colour behind a passage selected.")
@@ -324,18 +329,23 @@ are laid out with it."
   "The colour behind the passage selected, on each staff and bar of it shown."
   (multiple-value-bind (first-part last-part from to) (score-selection editor)
     (when first-part
-      (let ((steps (score-steps score))
-            (space (staff-space)))
+      (let ((steps (score-steps score)))
         (dolist (system (notes-systems editor))
           (loop for bar from (system-first system) below (system-end system)
                 for bar-x in (system-bars-x system)
                 for start = (max from (* bar steps))
                 for end = (min to (* (1+ bar) steps))
                 when (< start end)
-                  do (loop for part from first-part to last-part
-                           for top = (staff-top system part)
-                           do (ui-fill-rect (step-x bar-x (- start (* bar steps))) (- top space)
-                                            (* (- end start) (step-width)) (* 6 space) *score-selection*))))))))
+                  do (draw-bar-selection system first-part last-part
+                                         (step-x bar-x (- start (* bar steps)))
+                                         (* (- end start) (step-width)))))))))
+
+(defun draw-bar-selection (system first-part last-part x width)
+  "The selection's colour from X, WIDTH wide, on staves FIRST-PART to LAST-PART of SYSTEM."
+  (let ((space (staff-space)))
+    (loop for part from first-part to last-part
+          for top = (staff-top system part)
+          do (ui-fill-rect x (- top space) width (* 6 space) *score-selection*))))
 
 ;;; Where the pointer is on the staves, and what a press there would do: the
 ;;; grey note and the eraser's red one show it before the press
@@ -511,17 +521,20 @@ few are; else nil."
   (or (notes-message editor)
       (let ((score (shown-score editor)))
         (multiple-value-bind (note start length part bar) (edited-event editor)
-          (format nil "~A   ~A   ~A~@[   ~A~]   ~A"
-                  (msg :score-status (instrument-name (part-instrument (nth part (score-parts score))))
-                       (1+ bar) (beat-text score start)
-                       (if (rest-p note)
-                           (format nil "~A (~A)" (msg :score-pause) (length-name length))
-                           (format nil "~A (~A)~:[~; ~A~]" (norwegian-note-name note) (length-name length)
-                                   (event-tied-p (nth (position start (event-starts (score-bar score part bar)))
-                                                      (score-bar score part bar)))
-                                   (msg :score-tied))))
-                  (tool-hint editor) (msg :score-game (string-downcase (score-name score)))
-                  (score-room) (msg :help-hint))))))
+          (let ((instrument (instrument-name (part-instrument (nth part (score-parts score))))))
+            (format nil "~A   ~A   ~A~@[   ~A~]   ~A"
+                    (msg :score-status instrument (1+ bar) (beat-text score start)
+                         (event-status-text note length (score-bar score part bar) start))
+                    (tool-hint editor) (msg :score-game (string-downcase (score-name score)))
+                    (score-room) (msg :help-hint)))))))
+
+(defun event-status-text (note length bar start)
+  "The note or pause NOTE starting at START in BAR: its name, its length, and
+whether it is tied to the next."
+  (if (rest-p note)
+      (format nil "~A (~A)" (msg :score-pause) (length-name length))
+      (format nil "~A (~A)~:[~; ~A~]" (norwegian-note-name note) (length-name length)
+              (event-tied-p (event-starting-at bar start)) (msg :score-tied))))
 
 (defmethod draw-editor ((editor score-editor) x y width height)
   (declare (ignorable x y width height))

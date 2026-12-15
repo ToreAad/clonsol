@@ -257,8 +257,8 @@ spare bar right after its last; anywhere else there is no spare bar."
 (defun choose-instrument (editor part instrument)
   "Let staff PART be played by INSTRUMENT, and hear it."
   (when (edit-score editor (lambda (score) (set-part-instrument score part instrument)))
-    (preview-score-note editor (make-note 0 0 (if (eq (part-clef (nth part (score-parts (shown-score editor)))) :bass) 3 4))
-                        4)))
+    (let ((clef (part-clef (nth part (score-parts (shown-score editor))))))
+      (preview-score-note editor (make-note 0 0 (if (eq clef :bass) 3 4)) 4))))
 
 (defun choose-clef (editor part clef)
   (edit-score editor (lambda (score) (change-part score part (lambda (staff) (with-key staff :clef clef))))))
@@ -382,11 +382,14 @@ tied to it; on a note the cursor was moved to, tie it to the next or untie it."
     (declare (ignore length))
     (cond ((rest-p note))
           ((notes-written editor) (write-event editor note (list part bar start)))
-          (t (edit-score editor (lambda (score)
-                                  (change-bar score part bar
-                                              (lambda (old)
-                                                (with-tie old start
-                                                          (not (event-tied-p (nth (position start (event-starts old)) old))))))))))))
+          (t (edit-score editor (lambda (score) (toggle-tie score part bar start)))))))
+
+(defun toggle-tie (score part bar start)
+  "SCORE with the event at START in bar BAR of staff PART tied to the next, or
+untied when it is."
+  (change-bar score part bar
+              (lambda (old)
+                (with-tie old start (not (event-tied-p (event-starting-at old start)))))))
 
 (defun write-letter (editor letter &optional accidental)
   "Write the note LETTER (0-6), with ACCIDENTAL or the key's, near the note before."
@@ -792,55 +795,75 @@ eraser's mark and the ghost note (item 144)."
 (defmethod initialize-instance :after ((editor score-editor) &key)
   ;; The widgets read the piece, the staff at the cursor and the editor,
   ;; and change them, through a getter and a setter (item 164).
-  (let ((editor editor))
-    (flet ((bind-score (widget reader setter)
-             (bind-widget widget (lambda () (funcall reader (shown-score editor)))
-                          (lambda (value) (edit-score editor (lambda (score) (funcall setter score value))))))
-           (bind-part (widget reader key value)
-             (bind-widget widget (lambda () (funcall reader (shown-part editor)))
-                          (lambda (n)
-                            (edit-score editor (lambda (score)
-                                                 (change-part score (notes-part editor)
-                                                              (lambda (part) (with-key part key (funcall value n))))))))))
-      (bind-widget (score-field editor) (lambda () (1+ (notes-index editor))) (lambda (n) (select-score editor (1- n))))
-      (setf (number-field-maximum (score-field editor)) (lambda () (max 1 (length (editor-scores editor)))))
-      (setf (button-action (new-score-button editor)) (lambda () (add-score editor))
-            (button-action (delete-score-button editor)) (lambda () (delete-score editor))
-            (button-action (rename-score-button editor)) (lambda () (toggle-naming editor))
-            (button-label (score-play-button editor)) (lambda () (msg (if (music-playing editor) :stop-button :play-button)))
-            (button-action (score-play-button editor)) (lambda () (toggle-music editor))
-            (piano-octave (score-piano editor)) (lambda () (+ 2 (floor (piano-base editor) 12)))
-            (piano-marked (score-piano editor)) (lambda () (marked-piano-key editor))
-            (piano-on-press (score-piano editor)) (lambda (offset) (write-piano-note editor offset))
-            (piano-on-pass (score-piano editor)) (lambda (offset) (hear-piano-note editor offset)))
-      (bind-widget (score-follow-toggle editor) (lambda () (music-follow editor))
-                   (lambda (on) (setf (music-follow editor) on)))
-      (bind-score (score-loop-toggle editor) #'score-loop (lambda (score on) (with-key score :loop on)))
-      (bind-widget (dot-toggle editor) (lambda () (notes-dotted editor)) (lambda (on) (declare (ignore on)) (dot-key editor)))
-      (bind-widget (more-toggle editor) (lambda () (notes-more editor)) (lambda (on) (show-more editor on)))
-      (loop for pick in (tool-picks editor)
-            for tool in *score-tools*
-            do (let ((tool tool))
-                 (bind-widget pick (lambda () (eq tool (notes-tool editor)))
-                              (lambda (on) (declare (ignore on)) (choose-tool editor tool)))))
-      (bind-score (tempo-field editor) #'score-tempo (lambda (score tempo) (with-key score :tempo tempo)))
-      (bind-score (key-field editor) #'score-key (lambda (score key) (with-key score :key key)))
-      (bind-widget (time-field editor)
-                   (lambda () (or (position (score-time (shown-score editor)) *time-signatures* :test #'equal) 0))
-                   (lambda (i) (edit-score editor (lambda (score) (set-time-signature score (nth i *time-signatures*))))
-                     (clamp-cursor editor)))
-      (setf (button-action (add-part-button editor)) (lambda () (add-staff editor))
-            (button-color (add-part-button editor)) (lambda () (if (staff-room-p editor) :text :dim))
-            (menu-on-close (staff-menu editor)) (lambda () (close-staff-menu editor)))
-      (bind-part (dynamic-field editor) #'part-volume :volume #'identity)
-      (loop for toggle in (length-toggles editor)
-            for length in *input-lengths*
-            do (let ((length length))
-                 (bind-widget toggle (lambda () (= length (notes-length editor)))
-                              (lambda (on) (declare (ignore on)) (press-length editor length))))))
-    (connect-key-buttons editor (score-key-buttons editor))
-    (mark-active (score-key-buttons editor) '(:ctrl :v) (lambda () (notes-clipboard editor)))
-    (mark-active (score-key-buttons editor) '(:ctrl :x) (lambda () (notes-anchor editor)))))
+  (connect-score-list editor)
+  (connect-score-tools editor)
+  (connect-score-fields editor)
+  (connect-key-buttons editor (score-key-buttons editor))
+  (mark-active (score-key-buttons editor) '(:ctrl :v) (lambda () (notes-clipboard editor)))
+  (mark-active (score-key-buttons editor) '(:ctrl :x) (lambda () (notes-anchor editor))))
+
+(defun bind-score-widget (editor widget reader setter)
+  "Let WIDGET show (READER piece) of the piece shown and change the piece to
+(SETTER piece value)."
+  (bind-widget widget (lambda () (funcall reader (shown-score editor)))
+               (lambda (value) (edit-score editor (lambda (score) (funcall setter score value))))))
+
+(defun with-part-key (score index key value)
+  "SCORE with KEY of staff INDEX set to VALUE."
+  (change-part score index (lambda (part) (with-key part key value))))
+
+(defun bind-part-widget (editor widget reader key value)
+  "Let WIDGET show (READER staff) of the staff at the cursor, and set that
+staff's KEY to (VALUE n) when it is set to N."
+  (bind-widget widget (lambda () (funcall reader (shown-part editor)))
+               (lambda (n)
+                 (edit-score editor (lambda (score)
+                                      (with-part-key score (notes-part editor) key (funcall value n)))))))
+
+(defun connect-score-list (editor)
+  "The pieces' number field and buttons, playing, the piano and the loop."
+  (bind-widget (score-field editor) (lambda () (1+ (notes-index editor))) (lambda (n) (select-score editor (1- n))))
+  (setf (number-field-maximum (score-field editor)) (lambda () (max 1 (length (editor-scores editor)))))
+  (setf (button-action (new-score-button editor)) (lambda () (add-score editor))
+        (button-action (delete-score-button editor)) (lambda () (delete-score editor))
+        (button-action (rename-score-button editor)) (lambda () (toggle-naming editor))
+        (button-label (score-play-button editor)) (lambda () (msg (if (music-playing editor) :stop-button :play-button)))
+        (button-action (score-play-button editor)) (lambda () (toggle-music editor))
+        (piano-octave (score-piano editor)) (lambda () (+ 2 (floor (piano-base editor) 12)))
+        (piano-marked (score-piano editor)) (lambda () (marked-piano-key editor))
+        (piano-on-press (score-piano editor)) (lambda (offset) (write-piano-note editor offset))
+        (piano-on-pass (score-piano editor)) (lambda (offset) (hear-piano-note editor offset)))
+  (bind-widget (score-follow-toggle editor) (lambda () (music-follow editor))
+               (lambda (on) (setf (music-follow editor) on)))
+  (bind-score-widget editor (score-loop-toggle editor) #'score-loop (lambda (score on) (with-key score :loop on))))
+
+(defun connect-score-tools (editor)
+  "The dot and more toggles, the tools and the lengths."
+  (bind-widget (dot-toggle editor) (lambda () (notes-dotted editor)) (lambda (on) (declare (ignore on)) (dot-key editor)))
+  (bind-widget (more-toggle editor) (lambda () (notes-more editor)) (lambda (on) (show-more editor on)))
+  (loop for pick in (tool-picks editor)
+        for tool in *score-tools*
+        do (let ((tool tool))
+             (bind-widget pick (lambda () (eq tool (notes-tool editor)))
+                          (lambda (on) (declare (ignore on)) (choose-tool editor tool)))))
+  (loop for toggle in (length-toggles editor)
+        for length in *input-lengths*
+        do (let ((length length))
+             (bind-widget toggle (lambda () (= length (notes-length editor)))
+                          (lambda (on) (declare (ignore on)) (press-length editor length))))))
+
+(defun connect-score-fields (editor)
+  "Tempo, key, time signature, the staves and the staff's dynamic."
+  (bind-score-widget editor (tempo-field editor) #'score-tempo (lambda (score tempo) (with-key score :tempo tempo)))
+  (bind-score-widget editor (key-field editor) #'score-key (lambda (score key) (with-key score :key key)))
+  (bind-widget (time-field editor)
+               (lambda () (or (position (score-time (shown-score editor)) *time-signatures* :test #'equal) 0))
+               (lambda (i) (edit-score editor (lambda (score) (set-time-signature score (nth i *time-signatures*))))
+                 (clamp-cursor editor)))
+  (setf (button-action (add-part-button editor)) (lambda () (add-staff editor))
+        (button-color (add-part-button editor)) (lambda () (if (staff-room-p editor) :text :dim))
+        (menu-on-close (staff-menu editor)) (lambda () (close-staff-menu editor)))
+  (bind-part-widget editor (dynamic-field editor) #'part-volume :volume #'identity))
 
 ;;; Keys.
 

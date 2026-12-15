@@ -261,8 +261,13 @@ site's page open in the same browser is told apart (design.md, \"Security\")."
 
 ;;; The page.
 
+(defmacro text-of-file-beside (name)
+  "The text of the file NAME beside the file being compiled (or loaded), as a
+string in the compiled code."
+  (uiop:read-file-string (merge-pathnames name (or *compile-file-truename* *load-truename*))))
+
 (defparameter *web-page*
-  #.(uiop:read-file-string (merge-pathnames "web-page.html" (or *compile-file-truename* *load-truename*)))
+  (text-of-file-beside "web-page.html")
   "The page (src/web-page.html, read when this file is compiled; item 165), a
 FORMAT control: the text shown while connecting, when the connection is
 lost, the sound choices and the buttons' names.")

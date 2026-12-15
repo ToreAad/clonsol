@@ -3,7 +3,7 @@
   :version "0.1.0"
   :serial t
   :depends-on ("sdl2" "sdl2-ttf" "slynk" "dissect" "hunchentoot" "hunchensocket" "zpng" "flexi-streams"
-               "cl-qrencode" (:require "sb-posix") (:require "sb-concurrency") (:require "sb-bsd-sockets"))
+               (:require "sb-posix") (:require "sb-concurrency") (:require "sb-bsd-sockets"))
   :in-order-to ((asdf:test-op (asdf:test-op "clonsol/tests")))
   :components ((:file "src/package")
                (:file "src/compat")
@@ -83,6 +83,7 @@
                (:file "src/web-frames")
                (:static-file "src/web-page.html")
                (:file "src/web-server")
+               (:file "src/qr")
                (:file "src/web")
                (:file "src/screens")
                (:file "src/main")
@@ -175,6 +176,7 @@
                (:file "tests/ed")
                (:file "tests/web-frames")
                (:file "tests/web-server")
+               (:file "tests/qr")
                (:file "tests/web")
                (:file "tests/examples")
                (:file "tests/player")

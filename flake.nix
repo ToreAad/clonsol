@@ -33,7 +33,6 @@
         ps.hunchensocket
         ps.zpng
         ps.flexi-streams
-        ps.cl-qrencode
       ] ++ pkgs.lib.filter pkgs.lib.isDerivation (pkgs.lib.attrValues (extraLisp pkgs)));
 
       fontDir = pkgs: "${pkgs.jetbrains-mono}/share/fonts/truetype";

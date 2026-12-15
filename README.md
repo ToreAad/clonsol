@@ -73,7 +73,8 @@ attaches `clonsol-<version>-windows-x64.zip` and
 `clonsol-<version>-linux-x64.tar.gz`. Unpack the Linux one anywhere and
 run `./clonsol-linux-x64/clonsol`; it brings its own SDL and needs glibc
 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
-`linux/clonsol.sh` builds the same package without Nix.
+`linux/clonsol.sh` builds the same package without Nix. Each package has
+`LISENSER.txt` with the licences of everything it holds.
 
 The flake takes [spectacl](https://github.com/ToreAad/spectacl), a
 command-line client for a running image, and

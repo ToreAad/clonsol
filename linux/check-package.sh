@@ -18,3 +18,9 @@ echo "$report"
 echo "$report" | grep -qx 'video driver: dummy' || { echo 'no video' >&2; exit 1; }
 echo "$report" | grep -q '^audio driver: dummy at 22050 Hz' || { echo 'no audio' >&2; exit 1; }
 echo "$report" | grep -q "^UI font: .*/fonts/JetBrainsMono-Regular\.ttf" || { echo 'no font' >&2; exit 1; }
+
+# The licences: clonsol's, the native libraries' and the Lisp libraries'.
+for part in 'MIT License' 'SBCL ' 'SDL2_ttf ' 'The FreeType Project' 'libffi' 'JetBrains Mono' \
+            'hunchentoot' 'cl-sdl2'; do
+  grep -q "$part" "$dir/LISENSER.txt" || { echo "LISENSER.txt says nothing of $part" >&2; exit 1; }
+done

@@ -144,13 +144,12 @@ otherwise, they are stopped first."
 (defun qr-lines (text)
   "TEXT as a QR code in lines of half blocks: light modules drawn, dark ones
 left as the background, two rows of modules a line, with a quiet zone."
-  (let* ((symbol (cl-qrencode:encode-symbol text :level :level-l))
-         (matrix (cl-qrencode:matrix symbol))
-         (size (cl-qrencode:modules symbol))
+  (let* ((matrix (qr-matrix text))
+         (size (array-dimension matrix 0))
          (border 2))
     (flet ((light-p (row column)
              (or (not (< -1 row size)) (not (< -1 column size))
-                 (not (cl-qrencode:dark-module-p matrix row column)))))
+                 (zerop (aref matrix row column)))))
       (loop for row from (- border) below (+ size border) by 2
             collect (coerce (loop for column from (- border) below (+ size border)
                                   collect (let ((top (light-p row column))

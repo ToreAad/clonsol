@@ -160,6 +160,12 @@ jobs:
           if (-not ($report -match '^video driver: dummy')) { throw 'no video' }
           if (-not ($report -match '^audio driver: dummy at 22050 Hz')) { throw 'no audio' }
           if (-not ($report -match '^UI font: .*JetBrainsMono-Regular\.ttf')) { throw 'no font' }
+          # The licences: clonsol's, the DLLs' (with FreeType and HarfBuzz) and the Lisp libraries'.
+          $licences = Get-Content -Raw -Encoding utf8 "$env:RUNNER_TEMP\check\clonsol-windows-x64\LISENSER.txt"
+          foreach ($part in @('MIT License', 'SBCL ', 'SDL2_ttf ', 'The FreeType Project', 'HarfBuzz',
+                              'libffi', 'JetBrains Mono', 'hunchentoot', 'cl-sdl2')) {
+            if (-not $licences.Contains($part)) { throw "LISENSER.txt says nothing of $part" }
+          }
 
       - uses: actions/upload-artifact@v7
         with:

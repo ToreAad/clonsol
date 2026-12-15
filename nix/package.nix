@@ -7,7 +7,7 @@ let
   glFallback = callPackage ./gl-fallback.nix { };
   lisp = sbcl.withPackages (ps:
     [ ps.sdl2 ps.sdl2-ttf ps.slynk ps.dissect ps.hunchentoot ps.hunchensocket ps.zpng
-      ps.flexi-streams ps.cl-qrencode ] ++ lib.filter lib.isDerivation (lib.attrValues extraLisp));
+      ps.flexi-streams ] ++ lib.filter lib.isDerivation (lib.attrValues extraLisp));
 in
 stdenv.mkDerivation {
   pname = "clonsol";

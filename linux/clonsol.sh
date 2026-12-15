@@ -10,7 +10,8 @@
 #   linux/clonsol.sh build    Save the executable ./clonsol.
 #   linux/clonsol.sh package  Build, then put clonsol with its libraries, font,
 #                             example carts and guides in dist/clonsol-linux-x64/
-#                             and pack it as dist/clonsol-<version>-linux-x64.tar.gz.
+#                             and pack it as dist/clonsol-<version>-linux-x64.tar.gz,
+#                             with LISENSER.txt: the licences of all it holds.
 #
 # Needs curl, make, a C compiler, cmake, libffi's headers (cffi-libffi
 # compiles a small C program when it is built) and the headers SDL's video
@@ -139,6 +140,40 @@ build() {
   run_sbcl --non-interactive --load build.lisp
 }
 
+# The licences of what the package holds besides clonsol's own Lisp, one
+# file each in .linux/licenses/, from the sources the libraries were built
+# from; scripts/licenses.lisp adds them and the Lisp libraries' licences to
+# LISENSER.txt.
+native_licenses() {
+  local dir=$local_dir/licenses ttf=$downloads/SDL2_ttf-$sdl_ttf_version ql_version
+  local freetype=$downloads/SDL2_ttf-$sdl_ttf_version/external/freetype
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  tar -xjOf "$downloads/sbcl-$sbcl_version-source.tar.bz2" "sbcl-$sbcl_version/COPYING" \
+    > "$dir/SBCL $sbcl_version.txt"
+  cp "$downloads/SDL2-$sdl_version/LICENSE.txt" "$dir/SDL2 $sdl_version.txt"
+  cp "$ttf/LICENSE.txt" "$dir/SDL2_ttf $sdl_ttf_version.txt"
+  freetype_notice "$freetype" > "$dir/FreeType (in SDL2_ttf).txt"
+  cp /usr/share/doc/libffi8/copyright "$dir/libffi.txt"
+  cp "$fonts/OFL.txt" "$dir/JetBrains Mono $font_version.txt"
+  # The Quicklisp client is in the image too: init.lisp loads it.
+  ql_version=$(cat "$local_dir/quicklisp/quicklisp/version.txt")
+  cp "$(fetch "https://raw.githubusercontent.com/quicklisp/quicklisp-client/version-$ql_version/LICENSE.txt" \
+              "quicklisp-client-$ql_version-LICENSE.txt")" "$dir/Quicklisp client $ql_version.txt"
+}
+
+# FreeType's licence asks for this credit, with the year of its version.
+freetype_notice() {
+  local year
+  year=$(grep -o -m 1 -E 'Copyright \(C\) 1996-[0-9]{4}' "$1/include/freetype/freetype.h" | tail -c 5)
+  echo "Portions of this software are copyright © $year The FreeType Project (www.freetype.org)."
+  echo "All rights reserved."
+  for file in LICENSE.TXT docs/FTL.TXT src/bdf/README src/pcf/README; do
+    printf '\n--- %s\n\n' "$file"
+    cat "$1/$file"
+  done
+}
+
 # The launcher in the package: the libraries in lib/ come before the
 # system's, and the font and example carts are found beside it.
 launcher() {
@@ -169,6 +204,9 @@ package() {
   for doc in "${guides[@]}"; do cp "$root/docs/$doc" "$out/docs/"; done
   launcher > "$out/clonsol"
   chmod 755 "$out/clonsol"
+  native_licenses
+  run_sbcl --non-interactive --eval '(asdf:load-system "clonsol")' --load scripts/licenses.lisp \
+    --eval "(write-licenses \"$out/LISENSER.txt\" \"$local_dir/licenses/\")"
 
   echo "What the executable and its libraries need from the system:"
   for f in "$out/lib/clonsol" "$out"/lib/*.so*; do

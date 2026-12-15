@@ -9,8 +9,9 @@
   windows/clonsol.ps1 dev       The development image with Slynk (CLONSOL_SLYNK_PORT, default 4005).
   windows/clonsol.ps1 run ARGS  Run clonsol:main from source, e.g. run --version.
   windows/clonsol.ps1 build     Save the executable .\clonsol.exe.
-  windows/clonsol.ps1 package   Build, then put clonsol.exe with its DLLs, fonts, example carts
-                                and guides in dist\clonsol-windows-x64\ and zip it.
+  windows/clonsol.ps1 package   Build, then put clonsol.exe with its DLLs, fonts, example carts,
+                                guides and LISENSER.txt (the licences of all it holds) in
+                                dist\clonsol-windows-x64\ and zip it.
 
   Needs SBCL on PATH and MSYS2 (MSYS2_ROOT, default C:\msys64) with the
   mingw-w64-x86_64-gcc and mingw-w64-x86_64-libffi packages: cffi-libffi,
@@ -111,6 +112,58 @@ function Invoke-Build {
   try { Invoke-Sbcl @('--non-interactive', '--load', 'build.lisp') } finally { Pop-Location }
 }
 
+# The licences of what the zip holds besides clonsol's own Lisp, one file each
+# in .windows\licenses\, taken from the source releases the DLLs were built
+# from (SDL2_ttf.dll holds FreeType and HarfBuzz), MSYS2's libffi, the font,
+# SBCL and the Quicklisp client; scripts/licenses.lisp adds them and the
+# Lisp libraries' licences to LISENSER.txt.
+function Get-NativeLicenses {
+  $dir = Join-Path $Local 'licenses'
+  $sources = Join-Path $Local 'licence-sources'
+  foreach ($d in @($dir, $sources)) { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
+  New-Item -ItemType Directory -Force $dir, $sources | Out-Null
+  # Windows' own bsdtar, not an MSYS2 or Git tar that reads C: as a host name.
+  $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+  $sbclVersion = ((& sbcl --version) -split ' ')[1]
+  $ttf = "SDL2_ttf-$SdlTtfVersion"
+  $freetype = Join-Path $sources "$ttf\external\freetype"
+  $archives = @(
+    @{ Url = "https://downloads.sourceforge.net/project/sbcl/sbcl/$sbclVersion/sbcl-$sbclVersion-source.tar.bz2"
+       Files = @("sbcl-$sbclVersion/COPYING") },
+    @{ Url = "https://github.com/libsdl-org/SDL/releases/download/release-$SdlVersion/SDL2-$SdlVersion.tar.gz"
+       Files = @("SDL2-$SdlVersion/LICENSE.txt") },
+    @{ Url = "https://github.com/libsdl-org/SDL_ttf/releases/download/release-$SdlTtfVersion/$ttf.tar.gz"
+       Files = @("$ttf/LICENSE.txt", "$ttf/external/harfbuzz/COPYING", "$ttf/external/freetype/LICENSE.TXT",
+                 "$ttf/external/freetype/docs/FTL.TXT", "$ttf/external/freetype/src/bdf/README",
+                 "$ttf/external/freetype/src/pcf/README", "$ttf/external/freetype/include/freetype/freetype.h") })
+  foreach ($archive in $archives) {
+    $path = Get-Download $archive.Url ($archive.Url -split '/')[-1]
+    & $tar -xf $path -C $sources @($archive.Files)
+    if ($LASTEXITCODE -ne 0) { throw "Could not unpack the licences from $path." }
+  }
+  Copy-Item (Join-Path $sources "sbcl-$sbclVersion\COPYING") (Join-Path $dir "SBCL $sbclVersion.txt")
+  Copy-Item (Join-Path $sources "SDL2-$SdlVersion\LICENSE.txt") (Join-Path $dir "SDL2 $SdlVersion.txt")
+  Copy-Item (Join-Path $sources "$ttf\LICENSE.txt") (Join-Path $dir "SDL2_ttf $SdlTtfVersion.txt")
+  Copy-Item (Join-Path $sources "$ttf\external\harfbuzz\COPYING") (Join-Path $dir 'HarfBuzz (in SDL2_ttf).txt')
+  Copy-Item (Join-Path $Msys 'mingw64\share\licenses\libffi\LICENSE') (Join-Path $dir 'libffi.txt')
+  Copy-Item (Join-Path $Fonts 'OFL.txt') (Join-Path $dir "JetBrains Mono $FontVersion.txt")
+
+  # FreeType's licence asks for this credit, with the year of its version.
+  $header = Get-Content -Raw (Join-Path $freetype 'include\freetype\freetype.h')
+  $year = [regex]::Match($header, 'Copyright \(C\) 1996-(\d{4})').Groups[1].Value
+  $notice = "Portions of this software are copyright $([char]0xA9) $year The FreeType Project (www.freetype.org).`nAll rights reserved.`n"
+  foreach ($file in @('LICENSE.TXT', 'docs/FTL.TXT', 'src/bdf/README', 'src/pcf/README')) {
+    $notice += "`n--- $file`n`n" + (Get-Content -Raw (Join-Path $freetype $file))
+  }
+  [IO.File]::WriteAllText((Join-Path $dir 'FreeType (in SDL2_ttf).txt'), $notice)
+
+  # The Quicklisp client is in the image too: init.lisp loads it.
+  $qlVersion = (Get-Content (Join-Path $Local 'quicklisp\quicklisp\version.txt')).Trim()
+  $qlLicence = Get-Download "https://raw.githubusercontent.com/quicklisp/quicklisp-client/version-$qlVersion/LICENSE.txt" "quicklisp-client-$qlVersion-LICENSE.txt"
+  Copy-Item $qlLicence (Join-Path $dir "Quicklisp client $qlVersion.txt")
+  $dir
+}
+
 function Invoke-Package {
   Invoke-Build
   $version = [regex]::Match((Get-Content (Join-Path $Root 'clonsol.asd') -Raw), ':version "([^"]+)"').Groups[1].Value
@@ -126,6 +179,11 @@ function Invoke-Package {
   foreach ($doc in @('brukerveiledning.md', 'funksjoner.md', 'musikk.md')) {
     Copy-Item (Join-Path $Root "docs\$doc") (Join-Path $out 'docs')
   }
+  $licences = ((Get-NativeLicenses) -replace '\\', '/') + '/'
+  $target = (Join-Path $out 'LISENSER.txt') -replace '\\', '/'
+  $script = (Join-Path $Root 'scripts\licenses.lisp') -replace '\\', '/'
+  Invoke-Sbcl @('--non-interactive', '--eval', '(asdf:load-system "clonsol")', '--load', $script,
+                '--eval', "(write-licenses `"$target`" `"$licences`")")
 
   $zip = Join-Path $dist "clonsol-$version-windows-x64.zip"
   if (Test-Path $zip) { Remove-Item $zip }

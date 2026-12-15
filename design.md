@@ -130,6 +130,7 @@ Flat `src/` directory in serial load order, as in spectacl and clint:
 | `score-notation.lisp`, `editor-score-shapes.lisp`, `editor-score-widgets.lisp`, `editor-score.lisp`, `editor-score-draw.lisp`, `editor-score-mouse.lisp` | the sheet music editor: notation and editing a piece (item 165), what notes look like, its own widgets, the editor with its pieces and keys, layout and drawing, and the pointer (items 112, 125) |
 | `panel.lisp` | the restart panel's input, loop and drawing (after the editors it shows and goes to) |
 | `toolkit/ed.lisp` | the book's ED |
+| `qr.lisp` | QR codes for the `--web` link: byte mode, level L, versions 1-40, ISO/IEC 18004's masks and penalty rules (pure; replaces the GPL `cl-qrencode`, so the executable stays MIT) |
 | `web-frames.lisp`, `web-page.html`, `web-server.lisp`, `web.lisp` | the editors in a phone's browser (item 093): frames as PNG bands and sound blocks (pure); the page, read when the server's file is compiled; the server, its messages and who may connect; starting it, the phone's seat and the sender (item 165) |
 | `screens.lisp` | the console's screens and keys: what the frame loop does each frame beyond pacing, the game's stop button, starting the console (item 110) |
 | `main.lisp` | startup, command line, `--selftest` |
@@ -2474,7 +2475,7 @@ shell drawn here, and it sends its pointer and keys back.
   constant time, else 403; the WebSocket also needs the page's own
   `Origin` (item 154, see "Security"). The console shows the link, with the address
   this machine would reach the internet from (or `localhost`), and the link
-  as a QR code in half blocks; started with `--web`, standard output gets
+  as a QR code in half blocks (`src/qr.lisp`); started with `--web`, standard output gets
   it too. One browser at a time: a second WebSocket gets 404 while one is
   connected.
 - **A second seat.** A seat (`src/seat.lisp`, item 108) is one screen and
@@ -2859,6 +2860,23 @@ as the run's artifacts only) and attaches to the release:
 Each package is unit-tested, then started alone with `--selftest` on SDL's
 dummy drivers (`linux/check-package.sh` for Linux, also in Debian and
 Fedora containers); only when both pass are they attached.
+
+Each package carries `LISENSER.txt`, the licence of everything it holds,
+since the executable holds SBCL and every Lisp library clonsol loads, and
+the libraries beside it hold more. `scripts/licenses.lisp` writes it after
+the build, in an image that loads clonsol as `build.lisp` does: a
+Norwegian preface, clonsol's `LICENSE`, the native components' licences
+the platform script gathered (SBCL's `COPYING`, SDL2, SDL2_ttf, FreeType
+with the credit its licence asks for and the BDF and PCF drivers' notices,
+HarfBuzz on Windows where the official `SDL2_ttf.dll` holds it, libffi,
+JetBrains Mono's OFL, the Quicklisp client that `init.lisp` loads), ASDF's,
+and then every loaded Quicklisp library's: its licence files, else its
+README's licence section and the notice at the top of its sources, else the
+licence its `.asd` names. A library with none of these stops the build.
+The native texts come from the same source releases the libraries were
+built from. Every licence is permissive, so the packages may be passed on
+freely with that file; nothing GPL is linked in (`cl+ssl` is left out by
+`:hunchentoot-no-ssl`, and QR codes are clonsol's own).
 
 ## Testing
 

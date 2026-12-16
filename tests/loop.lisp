@@ -29,6 +29,14 @@
   `(setf (fdefinition (intern ,(symbol-name name) '#:clonsol-test-cart))
          (lambda ,lambda-list ,@body)))
 
+(defmacro counting-collections ((counter) &body body)
+  "Run BODY counting in COUNTER the calls of COLLECT-GARBAGE-EARLY."
+  `(progn
+     (sb-int:encapsulate 'clonsol::collect-garbage-early 'count-collections
+                         (lambda (next &rest arguments) (incf ,counter) (apply next arguments)))
+     (unwind-protect (progn ,@body)
+       (sb-int:unencapsulate 'clonsol::collect-garbage-early 'count-collections))))
+
 (defun steps (n)
   (dotimes (i n) (clonsol::frame-step)))
 

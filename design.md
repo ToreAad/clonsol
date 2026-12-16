@@ -1526,7 +1526,20 @@ the edited sound effect never swaps the whole one into a preview's channel.
 and wakes every 10 ms. It renders in blocks of 512 samples and keeps between
 2048 and 4096 samples queued with `SDL_QueueAudio` (93–186 ms), enough to
 cover garbage collection pauses. It queues at most eight blocks per wake, so a
-lost device that reports nothing queued cannot keep it rendering. When SDL
+lost device that reports nothing queued cannot keep it rendering. SBCL
+stops every thread while it collects, this one too. Most collections take
+a few milliseconds, but the first after a cart's code was compiled and
+loaded took 80 to 110 ms (measured 2026-12-16 with `reveild`, the largest
+example): in a game that is three frames lost, and the queue was down to
+23 ms of sound. So garbage is collected where a pause does not show
+(`collect-garbage-early`, only with a window open): when a cart's code has
+been loaded, and when a game starts, after its sounds were stopped and
+before `init`. The game then starts with all the room there is before the
+next collection, and the collections in its frames are short (5 ms for
+the slowest frame of a game that makes 400 KB of garbage a frame, where it
+was 109 ms). The measurement also says the queue cannot be shorter: with
+1024 to 2048 samples a full collection ran it dry.
+When SDL
 reports that the open output device was removed, or an output device was
 added while none is open (none at start, or the last one went), the frame
 loop stops the audio thread, opens the default device again and restarts the

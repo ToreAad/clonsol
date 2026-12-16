@@ -6,6 +6,23 @@
 ;;; and their output in the console. The frame loop calls them each frame
 ;;; through the parts screens.lisp gives it.
 
+;;; Garbage collection where it does not show. SBCL stops every thread
+;;; while it collects, the audio thread too. Most collections take a few
+;;; milliseconds, but the first after a cart's code was compiled and loaded
+;;; takes about a tenth of a second (80 to 110 ms measured with the largest
+;;; example cart): three frames of a game, and all but a little of the
+;;; sound the audio thread keeps queued. So garbage is collected when a
+;;; cart's code has been loaded and when a game starts, where a pause is
+;;; not seen or heard, and the game starts with all the room there is
+;;; before the next collection, which then has little to keep and is short.
+
+(defun collect-garbage-early ()
+  "Collect garbage now, rather than in a game's frames. Only with a window
+open: without one nobody watches or listens."
+  (when *platform*
+    (sb-ext:gc))
+  nil)
+
 (defun stop-game ()
   "Stop running the cart's callbacks, and its sounds (item 072)."
   (setf *mode* :idle)
@@ -59,6 +76,8 @@ is returned)."
   (stop-game-sounds)
   (set-frame-rate fps)
   (reset-draw-state)
+  ;; After the sounds were stopped and before INIT starts new ones.
+  (collect-garbage-early)
   (with-cart-output (call-cart "INIT"))
   nil)
 

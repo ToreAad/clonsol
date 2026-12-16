@@ -32,6 +32,14 @@
     (is (equal "" (with-output-to-string (*error-output*) (clonsol:reload-cart)))
         "loaded again: a function defined later in the file, and the old ones again, say nothing")))
 
+(test the-compilers-garbage-is-collected-when-the-code-is-loaded
+  (with-cart-home
+    (clonsol:new-cart "test-a")
+    (let ((collections 0))
+      (counting-collections (collections)
+        (clonsol:reload-cart))
+      (is (= 1 collections) "once the code is loaded, not in a frame of the game"))))
+
 (test code-that-cannot-be-read-is-explained
   (with-cart-home
     (clonsol:new-cart "test-a")

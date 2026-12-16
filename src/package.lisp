@@ -38,7 +38,7 @@
   (:export #:part-events #:tied-on-p #:map-parts #:part-cells #:put-in-bar #:normal-score #:cells-bar #:new-part #:*new-parts* #:empty-bar #:pitch-in-range-p #:make-note #:*letter-semitones* #:spelled-pitch #:separator-line #:*argb-palette* #:*audio-block* #:*audio-send* #:*audio-state* #:*cart* #:*cart-frames*
            #:*cart-package* #:*code-patterns* #:*code-sfx* #:*console* #:*dynamics* #:*frame-rate*
            #:*in-critical-section* #:*input* #:*inspector* #:*instruments* #:*last-error*
-           #:*loop-state* #:*main-thread* #:*mode* #:*note-names* #:*pattern-bank* #:*score-songs*
+           #:*loop-state* #:*main-thread* #:*messages* #:*mode* #:*note-names* #:*pattern-bank* #:*score-songs*
            #:*screen* #:*sfx-bank* #:*sheet* #:*sprite-flags* #:*stop-requested* #:*tab*
            #:*tempo-range* #:*tile-map* #:*time-signatures* #:*version* #:*watches* #:*web*
            #:+channels+ #:+map-height+ #:+map-width+ #:+pattern-count+ #:+pitches+ #:+players+
@@ -117,7 +117,7 @@
            #:console-lines-since #:console-mark #:word-wrap-runs
            #:say-compiler-notes #:scan-lisp #:seat #:seat-games #:seat-hidden #:seat-hover #:seat-input #:seat-mouse
            #:seat-notice #:seat-notice-since #:seat-notice-sticky #:seat-pending
-           #:seat-status-top #:seat-touch-row #:seat-stop-rect #:seat-tab-rects #:report-internal-error #:seat-ui #:seat-watch-rows #:selected-frame #:set-clipboard-text
+           #:seat-bar-columns #:seat-status-top #:seat-touch-row #:seat-stop-rect #:seat-tab-rects #:report-internal-error #:seat-ui #:seat-watch-rows #:selected-frame #:set-clipboard-text
            #:set-ui-font-size #:set-window-title #:show #:show-system-cursor #:shown-flags #:shown-frame-indices #:shown-locals
            #:shown-sheet #:shown-tile-map #:split-atoms #:start-audio #:start-slynk
            #:start-watchdog #:stop-audio #:stop-game #:stop-slynk #:stop-watchdog

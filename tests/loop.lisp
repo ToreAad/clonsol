@@ -29,6 +29,14 @@
   `(setf (fdefinition (intern ,(symbol-name name) '#:clonsol-test-cart))
          (lambda ,lambda-list ,@body)))
 
+(defmacro counting-collections ((counter) &body body)
+  "Run BODY counting in COUNTER the calls of COLLECT-GARBAGE-EARLY."
+  `(progn
+     (sb-int:encapsulate 'clonsol::collect-garbage-early 'count-collections
+                         (lambda (next &rest arguments) (incf ,counter) (apply next arguments)))
+     (unwind-protect (progn ,@body)
+       (sb-int:unencapsulate 'clonsol::collect-garbage-early 'count-collections))))
+
 (defun steps (n)
   (dotimes (i n) (clonsol::frame-step)))
 
@@ -108,6 +116,36 @@
           ;; 15 frames at 30 fps is 0.5 s; the slow frame drops about 5 more.
           (is (<= 0.6 elapsed 1.0) "took ~,2F s" elapsed)
           (is (<= 4 (getf (clonsol::frame-report) :dropped) 7)))))))
+
+(test a-game-sets-the-pace-while-it-runs-and-the-ui-otherwise
+  (with-test-loop
+    (let ((clonsol::*nested-loop* nil)
+          (ui clonsol::*ui-frame-rate*))
+      (is (= ui (clonsol::loop-frame-rate)) "the console and the editors")
+      (is (= (round 1000000 ui) (clonsol::frame-period)))
+      (clonsol::start-game '#:clonsol-test-cart)
+      (is (= 30 (clonsol::loop-frame-rate)) "a game at its own rate")
+      (is (= (round 1000000 30) (clonsol::frame-period)))
+      (let ((clonsol::*nested-loop* t))
+        (is (= ui (clonsol::loop-frame-rate)) "a loop that waits for the user over the game"))
+      (clonsol::start-game '#:clonsol-test-cart :fps 60)
+      (is (= 60 (clonsol::loop-frame-rate)))
+      (setf clonsol::*mode* :idle)
+      (is (= ui (clonsol::loop-frame-rate)) "the UI again once the game has stopped")
+      (is (= ui (getf (clonsol::frame-report) :frame-rate))))))
+
+(test the-loops-clock-counts-microseconds-and-never-goes-back
+  (let ((start (clonsol::now)))
+    (sleep 0.002)
+    (let ((elapsed (- (clonsol::now) start)))
+      ;; SBCL's own clock on Linux moves 4 ms at a time, so two readings
+      ;; 2 ms apart are often the same; this one is read to the microsecond.
+      #+linux (is (<= 2000 elapsed) "~D microseconds after a sleep of 2000" elapsed)
+      (is (<= 0 elapsed 1000000)))
+    (is (loop repeat 1000
+              for before = (clonsol::now) then after
+              for after = (clonsol::now)
+              always (<= before after)))))
 
 (test restart-and-quit-requests
   (let ((clonsol::*loop-state* :running))

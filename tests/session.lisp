@@ -15,6 +15,27 @@
       (is (= 60 clonsol::*frame-rate*))
       (is (zerop (clonsol:frame-count))))))
 
+;;; Garbage is collected where a pause does not show.
+
+(test garbage-is-collected-before-init-when-a-game-starts
+  (with-test-loop
+    (let ((collections 0) (seen nil))
+      (define-test-cart-function init () (setf seen collections))
+      (counting-collections (collections)
+        (clonsol::start-game '#:clonsol-test-cart))
+      (is (= 1 collections))
+      (is (eql 1 seen) "before INIT, which may start the music"))))
+
+(test garbage-is-collected-early-only-with-a-window
+  (flet ((collected-p (platform)
+           ;; SBCL makes a new epoch at each collection.
+           (let ((clonsol::*platform* platform)
+                 (epoch sb-kernel::*gc-epoch*))
+             (clonsol::collect-garbage-early)
+             (not (eq epoch sb-kernel::*gc-epoch*)))))
+    (is (not (collected-p nil)) "not in tests and scripts, which nobody watches")
+    (is (collected-p t))))
+
 (test draw-is-skipped-when-update-gives-up-the-frame
   (with-test-loop
     (let ((drawn 0)

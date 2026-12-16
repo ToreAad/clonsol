@@ -691,9 +691,38 @@ argument hints. The docstrings stay English for developers.")
        (eq (nth-value 1 (find-symbol (symbol-name symbol) (symbol-package symbol))) :external)
        (getf *descriptions* (intern (symbol-name symbol) '#:keyword))))
 
+;;; MSG is called for every label the UI lays out and draws, so it looks
+;;; the text up in a hash table made from *MESSAGES* rather than walking the
+;;; list, and a text with no directive and no arguments is copied, not
+;;; formatted. The table is made again when *MESSAGES* is another list:
+;;; change a text by defining the variable again, not the list in place.
+
+(defvar *message-index* nil
+  "(messages . table): *MESSAGES* as it was when TABLE, a hash table from key
+to (text . plain), was made from it; PLAIN is true of a text with no FORMAT
+directive.")
+
+(defun index-messages (messages)
+  "A hash table from each key of MESSAGES to its text and whether it is plain."
+  (let ((table (make-hash-table :test 'eq :size (floor (length messages) 2))))
+    (loop for (key text) on messages by #'cddr
+          ;; As GETF does, the first of two texts for a key is the one.
+          unless (gethash key table)
+            do (setf (gethash key table) (cons text (not (find #\~ text)))))
+    table))
+
+(defun message-index ()
+  "The table for *MESSAGES* as it is now: made again when the variable has
+another list (bound in a test, or defined again in a running image)."
+  (let ((index *message-index*))
+    (unless (and index (eq (car index) *messages*))
+      (setf index (cons *messages* (index-messages *messages*))
+            *message-index* index))
+    (cdr index)))
+
 (defun msg (key &rest arguments)
   "The Norwegian text for KEY, formatted with ARGUMENTS."
-  (let ((control (getf *messages* key)))
-    (if control
-        (apply #'format nil control arguments)
-        (format nil "[~(~A~)]" key))))
+  (let ((entry (gethash key (message-index))))
+    (cond ((null entry) (format nil "[~(~A~)]" key))
+          ((and (cdr entry) (null arguments)) (copy-seq (car entry)))
+          (t (apply #'format nil (car entry) arguments)))))

@@ -84,13 +84,15 @@ when a form could not be read, the reader's error and its line."
   "Compile and load CART's code files in order, in its package, as one
 compilation unit, so a call of a function in a later file is no warning.
 What the compiler notes is said afterwards, with each file's name (item 133)."
-  (say-compiler-notes
-   (nth-value 1 (call-noting-compiler
-                 (lambda ()
-                   (with-compilation-unit (:policy (cart-policy cart) :override t)
-                     (loop for (file . text) in (cart-code cart)
-                           do (load-code-file cart file text))))
-                 :package (ensure-cart-package (cart-name cart))))))
+  (prog1 (say-compiler-notes
+          (nth-value 1 (call-noting-compiler
+                        (lambda ()
+                          (with-compilation-unit (:policy (cart-policy cart) :override t)
+                            (loop for (file . text) in (cart-code cart)
+                                  do (load-code-file cart file text))))
+                        :package (ensure-cart-package (cart-name cart)))))
+    ;; The compiler's garbage goes now, not in a frame of the game (session.lisp).
+    (collect-garbage-early)))
 
 (defun disk-text (cart file)
   "The text of FILE in CART's directory, or nil if there is none."

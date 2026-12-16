@@ -382,11 +382,20 @@ even a few letters fit."
   "The fewest columns the tab bar takes as one row: the tabs without their
 keys, an editor's buttons in their shortest form, and the room the open
 game's name gets (*NAME-COLUMNS*). The same in every tab and for every
-name, so the bar does not change its height as the tab or the name does."
-  (+ (labels-columns (tab-labels nil))
-     (labels-columns (car (last (bar-button-forms t))))
-     (length *help-button-label*)
-     *name-columns* 1))
+name, so the bar does not change its height as the tab or the name does.
+The shell asks in every frame, to know where the bar ends under the mouse,
+so the seat keeps the answer while what it is made from stays the same: its
+hidden tabs and buttons, the tabs and the texts."
+  (let ((key (list (seat-hidden *seat*) *tabs* *messages* *help-button-label* *name-columns*))
+        (kept (seat-bar-columns *seat*)))
+    (if (and kept (every #'eql key (car kept)))
+        (cdr kept)
+        (let ((columns (+ (labels-columns (tab-labels nil))
+                          (labels-columns (car (last (bar-button-forms t))))
+                          (length *help-button-label*)
+                          *name-columns* 1)))
+          (setf (seat-bar-columns *seat*) (cons key columns))
+          columns))))
 
 (defun bar-rows (columns)
   "The rows the tab bar takes in a window COLUMNS wide: one, or two where

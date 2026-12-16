@@ -123,24 +123,50 @@ FRAME-FINISH. Each part is guarded, so a fault in one does not end the loop."
   (frame-finish)
   nil)
 
-;;; The fixed-rate loop.
+;;; The fixed-rate loop. A game's frames come at its own rate, 30 a second
+;;; or 60 (*FRAME-RATE*). The console, the editors and the loops that wait
+;;; for the user have no such limit (design.md, "Display"): their frames come
+;;; at *UI-FRAME-RATE*, so a key or the pointer waits half as long for its
+;;; frame as it would at 30, and the pointer the UI draws moves evenly.
 
-(defun now () (get-internal-real-time))
+(defparameter *ui-frame-rate* 60
+  "Frames per second while no game runs: the console, the editors, and the
+loops that wait for the user inside a frame (NESTED-FRAMES).")
+
+(defvar *nested-loop* nil
+  "True while a loop that waits for the user inside a frame runs
+(NESTED-FRAMES): the restart panel, the inspector, a line typed for READ.")
+
+(defconstant +clock-rate+ 1000000 "What NOW counts in a second: microseconds.")
+
+(defun now ()
+  "Microseconds on a clock that only goes forward, for pacing the frames.
+Not GET-INTERNAL-REAL-TIME: on Linux SBCL reads that from the kernel's coarse
+clock, which moves a scheduler tick at a time (4 ms on most kernels), and
+frames paced by it came up to a tick early or late."
+  #+linux (multiple-value-bind (seconds nanoseconds) (sb-unix:clock-gettime sb-unix:clock-monotonic)
+            (+ (* seconds +clock-rate+) (floor nanoseconds 1000)))
+  #-linux (floor (* (get-internal-real-time) +clock-rate+) internal-time-units-per-second))
+
+(defun loop-frame-rate ()
+  "Frames per second now: the game's while it runs, else the UI's."
+  (if (and (eq *mode* :game) (not *nested-loop*)) *frame-rate* *ui-frame-rate*))
 
 (defun frame-period ()
-  (round internal-time-units-per-second *frame-rate*))
+  "The time from one frame to the next, as NOW counts it."
+  (round +clock-rate+ (loop-frame-rate)))
 
 (defun note-frame-time (start)
-  (let ((seconds (/ (- (now) start) internal-time-units-per-second)))
+  (let ((seconds (/ (- (now) start) +clock-rate+)))
     (setf (stats-slowest *frame-stats*) (max (stats-slowest *frame-stats*) (float seconds)))))
 
 (defun wait-for-frame (next)
-  "Sleep until internal time NEXT; if it has passed by whole frames, count
-them as dropped. Returns the time the following frame is due."
+  "Sleep until NEXT, a time as NOW counts it; if it has passed by whole
+frames, count them as dropped. Returns the time the following frame is due."
   (let* ((period (frame-period))
          (late (- (now) next)))
     (cond ((minusp late)
-           (sleep (/ (- late) internal-time-units-per-second))
+           (sleep (/ (- late) +clock-rate+))
            (+ next period))
           (t
            (let ((missed (floor late period)))
@@ -148,7 +174,8 @@ them as dropped. Returns the time the following frame is due."
              (+ next (* (1+ missed) period)))))))
 
 (defun run-frames ()
-  "Run frames at *FRAME-RATE* until the loop is asked to stop or restart."
+  "Run frames at the game's rate or the UI's (LOOP-FRAME-RATE) until the
+loop is asked to stop or restart."
   (loop with next = (+ (now) (frame-period))
         while (eq *loop-state* :running)
         do (let ((start (now)))
@@ -158,15 +185,11 @@ them as dropped. Returns the time the following frame is due."
 
 ;;; Loops that wait for the user inside a frame (item 159).
 
-(defvar *nested-loop* nil
-  "True while a loop that waits for the user inside a frame runs
-(NESTED-FRAMES): the restart panel, the inspector, a line typed for READ.")
-
 (defun nested-part-p (part)
   (member :nested (cddr part)))
 
 (defun nested-frames (input done)
-  "Run frames, paced as the frame loop's, until DONE returns true after a
+  "Run frames, at the UI's rate, until DONE returns true after a
 frame's INPUT: return what DONE returned; or nil once the frame loop is asked
 to stop. For a loop that waits for the user inside a frame (the restart
 panel, the inspector, a line typed for READ). Each frame is FRAME-STEP's,
@@ -201,7 +224,7 @@ definitions of its functions, without closing the window."
   (list :frames (stats-frames *frame-stats*)
         :dropped (stats-dropped *frame-stats*)
         :slowest-frame (stats-slowest *frame-stats*)
-        :frame-rate *frame-rate*))
+        :frame-rate (loop-frame-rate)))
 
 ;;; Slynk, polled by the frame loop: requests are read and evaluated by
 ;;; SERVE-SLYNK, so they run on the main thread between frames.

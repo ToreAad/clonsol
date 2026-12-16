@@ -54,7 +54,7 @@ export of finished games was a non-goal until 2026-11-28 and is now planned
 | Game resolution | 128×128, 16 colours; PICO-8-like limits on sprites, map and sound | 2026-11-22, by the user |
 | Editors, console and panels | drawn at full window resolution with a readable antialiased monospace font, not on a pixel screen | 2026-11-22, by the user |
 | UI font | JetBrains Mono from nixpkgs (OFL), through SDL2_ttf; size adjustable | 2026-11-22, verified rendering æøå under Nix |
-| Frame rate | 30 fps default, 60 fps per cart | 2026-11-22 |
+| Frame rate | 30 fps default, 60 fps per cart; the console and the editors at 60 | 2026-11-22; the UI's rate 2026-12-16 |
 | Cart format | a directory of readable Lisp files, with a single-file bundle for sharing | 2026-11-22 |
 | Audio | 22050 Hz mono synth, 4 channels, pushed with `SDL_QueueAudio` from a data-only audio thread | 2026-11-22, `SDL_QueueAudio` verified available |
 | Build and dependencies | Nix flake, dependencies from nixpkgs | 2026-11-22, by the user |
@@ -250,7 +250,21 @@ write the cart out as text (item 153); the game changes only the runtime's
 copies of the cart's data. Frames are paced by
 sleeping until the next one is due; a frame that runs over makes the loop
 skip the frames it missed rather than catch up, and counts them as dropped
-(`frame-report`). `request-quit` ends the loop after the current frame and
+(`frame-report`). A game's frames come at its own rate, 30 a second or 60.
+While no game runs, and in the nested loops below, frames come at
+`*ui-frame-rate*`, 60 a second (`loop-frame-rate`): the UI layer has no
+limit to keep, a key or a press waits 8 ms on average for its frame
+instead of 17, and the pointer the UI draws moves evenly. An idle frame is
+cheap: the seat keeps the tab bar's width (`bar-one-row-columns`) and the
+message table is read through a hash table, so the main thread at rest
+takes about 1 % of a core at 60 frames a second, where it took 0.8 % at 30
+(measured headless 2026-12-16).
+The loop reads its own clock (`now`, microseconds from the monotonic
+clock): SBCL's `get-internal-real-time` reads Linux's coarse clock, which
+moves a scheduler tick at a time (4 ms on most kernels), and paced by it
+frames came 29.5 to 36.4 ms apart at 30 fps; with `now` they come within
+about 0.1 ms of 33.3.
+`request-quit` ends the loop after the current frame and
 closes the window; `restart-loop` starts the loop again with the current
 definitions of its functions, without closing the window. Errors in user
 code open the restart panel (see "Error model"). Each part of the frame
@@ -267,9 +281,10 @@ typed for `read` wait for the user inside a frame, so they run frames of
 their own, all through `nested-frames` in `loop.lisp`: the same frame as
 the frame loop's, with that loop's input (guarded as `:input`) in place of
 the frame parts not marked `:nested` (the console's keys and the game), at
-the same pace. Queued work, Slynk, the screen, autosave and the disk check
-therefore go on while they are open, and `call-in-main-thread` from another
-thread returns. The phone (`:nested`) keeps its connection, its sound and
+the UI's pace, also over a game that runs at 30. Queued work, Slynk, the
+screen, autosave and the disk check therefore go on while they are open,
+and `call-in-main-thread` from another thread returns.
+The phone (`:nested`) keeps its connection, its sound and
 its picture, which follows what changes; what it presses and types is
 dropped while the window waits, and its status row says why. A closed
 window ends a nested loop as it ends the frame loop.

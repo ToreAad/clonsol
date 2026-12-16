@@ -33,6 +33,8 @@ it uses *UI* and *INPUT* as the platform sets them."
   (touch-row nil)                       ; pixels a row of widgets needs for a pen or a finger, where the screen's
                                         ; pixel ratio says (the phone's); nil: two lines of the font (item 190)
   (tab-rects '())                       ; (name x0 x1 y0 y1) of the tab bar's tabs and buttons, as drawn
+  (bar-columns nil)                     ; (key . columns): the fewest columns its tab bar takes as one row, and
+                                        ; what that was worked out from (BAR-ONE-ROW-COLUMNS)
   (notice nil)                          ; the line shown in the status row for a while (item 129)
   (notice-since 0)                      ; when it was shown (internal time)
   (notice-sticky nil)                   ; true: it says something failed, and stays until a key or press

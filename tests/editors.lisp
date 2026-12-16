@@ -548,6 +548,18 @@
           (clonsol::handle-shell-input '()))
         (is (eq :map clonsol::*tab*) "and all of it takes the tap")))))
 
+(test the-bars-width-is-kept-while-what-it-is-made-from-stays
+  (with-shell
+    (let ((columns (clonsol::bar-one-row-columns))
+          (kept (clonsol::seat-bar-columns clonsol::*seat*)))
+      (is (= columns (clonsol::bar-one-row-columns)))
+      (is (eq kept (clonsol::seat-bar-columns clonsol::*seat*)) "kept, not worked out again")
+      (let ((clonsol::*name-columns* (+ 4 clonsol::*name-columns*)))
+        (is (= (+ 4 columns) (clonsol::bar-one-row-columns)) "more room for the name"))
+      (let ((clonsol::*messages* (list* :run-button "Kjør spillet nå" clonsol::*messages*)))
+        (is (< columns (clonsol::bar-one-row-columns)) "a longer text on a button"))
+      (is (= columns (clonsol::bar-one-row-columns)) "and as before with the texts of before"))))
+
 (test a-seat-leaves-out-of-its-bar-what-it-may-not-use
   (with-shell
     (clonsol::show-tab :sprites)

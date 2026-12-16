@@ -36,3 +36,22 @@
   (is (null (clonsol::norwegian-description 'car)))
   (is (null (clonsol::norwegian-description 'clonsol::msg)))
   (is (search "Visker ut" (clonsol::norwegian-description 'clonsol:cls))))
+
+;;; MSG looks texts up in a table made from *MESSAGES*.
+
+(test msg-formats-its-text
+  (is (string= "clonsol 1.2" (clonsol::msg :welcome-title "1.2")))
+  (is (string= "; ingen verdier" (clonsol::msg :no-values)))
+  (is (string= "[no-such-message]" (clonsol::msg :no-such-message))))
+
+(test a-plain-text-is-a-new-string-each-time
+  (let ((text (clonsol::msg :no-values)))
+    (is (not (eq text (clonsol::msg :no-values))) "so changing one changes no other")
+    (is (not (eq text (getf clonsol::*messages* :no-values))) "and not the table")))
+
+(test msg-follows-the-message-table
+  (let ((clonsol::*messages* '(:greeting "hei ~A" :tilde "100 ~~" :greeting "never")))
+    (is (string= "hei du" (clonsol::msg :greeting "du")) "the first text of a key, as GETF")
+    (is (string= "100 ~" (clonsol::msg :tilde)) "a directive is formatted without arguments too")
+    (is (string= "[no-values]" (clonsol::msg :no-values))))
+  (is (string= "; ingen verdier" (clonsol::msg :no-values)) "and the table of before is back"))

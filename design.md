@@ -2757,7 +2757,9 @@ watchdog interrupts or Slynk.
   explanations, the welcome screen, the tutorial and the user guide.
 - **One message table.** All user-visible text lives in `messages.lisp`,
   keyed by keyword, so wording can be reviewed in one place and an English
-  table could be added later.
+  table could be added later. `msg` reads it through a hash table made
+  from `*messages*`, made again when the variable holds another list; a
+  text is changed by defining the variable again, not the list in place.
 - **The API's descriptions** (item 040) live next to it in `messages.lisp`:
   `*descriptions*` holds one Norwegian line for each exported symbol of
   `clonsol` and `clonsol-toolkit`, in the wording of `docs/funksjoner.md`,

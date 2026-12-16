@@ -110,7 +110,7 @@
         (dotimes (i 10) (clonsol::draw-editor editor 0 30 1200 770))
         (let ((seconds (/ (- (get-internal-real-time) start) internal-time-units-per-second)))
           (format t "~&  400 edits and 10 redraws of a 4000-line file in ~D ms~%" (round (* 1000 seconds)))
-          (is (< seconds 1)))))))
+          (is-in-time (< seconds 1)))))))
 
 (test buffers-are-the-carts-code-files
   (with-cart-home

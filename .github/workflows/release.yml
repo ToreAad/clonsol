@@ -55,10 +55,13 @@ jobs:
       - name: Set up
         run: linux/clonsol.sh setup
 
+      # With the time limits checked (design.md, "Testing"): the runner
+      # builds nothing else meanwhile, unlike nix flake check.
       - name: Unit tests
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
+          CLONSOL_TIMING_TESTS: '1'
         run: linux/clonsol.sh test
 
       - name: Package
@@ -131,6 +134,7 @@ jobs:
           MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
+          CLONSOL_TIMING_TESTS: '1'
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: ./windows/clonsol.ps1 test

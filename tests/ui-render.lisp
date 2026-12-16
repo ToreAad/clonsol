@@ -176,4 +176,4 @@ the background, and settings in a temporary directory."
         (format t "~&  ~D rows of code redrawn in ~,1F ms~%" rows (* 1000 seconds))
         (is (>= rows 40))
         ;; One frame at 30 fps is 33 ms; allow for a busy test machine.
-        (is (< seconds 1/20) "one redraw took ~,1F ms" (* 1000 seconds))))))
+        (is-in-time (< seconds 1/20) "one redraw took ~,1F ms" (* 1000 seconds))))))

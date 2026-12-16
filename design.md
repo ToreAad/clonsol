@@ -2887,7 +2887,8 @@ as the run's artifacts only) and attaches to the release:
 - `clonsol-<version>-windows-x64.zip`, from `windows/clonsol.ps1` on
   `windows-latest` (see "Windows").
 
-Each package is unit-tested, then started alone with `--selftest` on SDL's
+Each package is unit-tested, with the tests' time limits checked
+(`CLONSOL_TIMING_TESTS=1`), then started alone with `--selftest` on SDL's
 dummy drivers (`linux/check-package.sh` for Linux, also in Debian and
 Fedora containers); only when both pass are they attached.
 
@@ -2916,6 +2917,15 @@ freely with that file; nothing GPL is linked in (`cl+ssl` is left out by
   as carts), font glyphs, input state from synthetic events, synth output
   (frequency by zero crossings, amplitude, no clicks), sequencer timing,
   cart round trips, editor commands driven by synthetic input.
+- **Time limits** (a redraw within a frame, synth rendering much faster
+  than real time, the frame loop's rate) are checked only with
+  `CLONSOL_TIMING_TESTS=1`, and are skips otherwise: on a machine busy
+  with other work, as when `nix flake check` builds several checks at
+  once, they fail for no fault of the code. The rest of those tests runs
+  either way, as do bounds that load can only help to meet (the frame
+  loop takes at least as long as its frames, and drops at least the
+  frames a slow one costs). `task test-timing` checks the limits, and
+  the release workflow's unit tests do (see "Release builds").
 - **UI rendering tests** draw editor and panel screens with
   `SDL_CreateSoftwareRenderer` onto an in-memory surface, which needs no
   window, and check layout properties (text positions, clipping, scaling)

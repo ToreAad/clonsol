@@ -250,7 +250,7 @@ leaving the indentation to the editor."
       (clonsol::line-start-states buffer 3000))
     (let ((seconds (/ (- (get-internal-real-time) start) internal-time-units-per-second 20)))
       (format t "~&  carrying the scan through 3000 lines: ~,1F ms~%" (* 1000 seconds))
-      (is (< seconds 1/60) "within a frame"))
+      (is-in-time (< seconds 1/60) "within a frame"))
     (clonsol::set-line-text buffer 0 "(defun g \"")
     (is (equal '(1 :string 0) (aref (clonsol::line-start-states buffer 3000) 2999))
         "the string opened on line 1 turns every later line inside out")))

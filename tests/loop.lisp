@@ -114,8 +114,14 @@
         (let ((elapsed (/ (- (get-internal-real-time) start) internal-time-units-per-second)))
           (is (= 15 frames))
           ;; 15 frames at 30 fps is 0.5 s; the slow frame drops about 5 more.
-          (is (<= 0.6 elapsed 1.0) "took ~,2F s" elapsed)
-          (is (<= 4 (getf (clonsol::frame-report) :dropped) 7)))))))
+          ;; A busy machine only makes the loop slower and drop more, so the
+          ;; lower bounds hold on any machine and only the upper ones wait
+          ;; for CLONSOL_TIMING_TESTS.
+          (let ((dropped (getf (clonsol::frame-report) :dropped)))
+            (is (<= 0.6 elapsed) "took ~,2F s" elapsed)
+            (is (<= 4 dropped) "dropped ~D frames" dropped)
+            (is-in-time (<= elapsed 1.0) "took ~,2F s" elapsed)
+            (is-in-time (<= dropped 7) "dropped ~D frames" dropped)))))))
 
 (test a-game-sets-the-pace-while-it-runs-and-the-ui-otherwise
   (with-test-loop

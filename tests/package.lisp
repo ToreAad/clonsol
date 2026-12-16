@@ -36,6 +36,20 @@
 (defun update-golden-p ()
   (equal (uiop:getenv "CLONSOL_UPDATE_GOLDEN") "1"))
 
+;;; Time limits: a test that checks how long something took against the
+;;; clock fails when the machine is busy with other work, so the limit is
+;;; checked only with CLONSOL_TIMING_TESTS=1, and is a skip otherwise. The
+;;; rest of the test runs either way.
+
+(defun timing-tests-p ()
+  (equal (uiop:getenv "CLONSOL_TIMING_TESTS") "1"))
+
+(defmacro is-in-time (test &rest reason-args)
+  "(IS TEST . REASON-ARGS) with CLONSOL_TIMING_TESTS=1, else a skip."
+  `(if (timing-tests-p)
+       (is ,test ,@reason-args)
+       (skip "Time limit not checked; set CLONSOL_TIMING_TESTS=1 to check it.")))
+
 (defun matches-golden-p (name &optional (rows (clonsol::screen-hex-rows)))
   "True if ROWS (by default the game screen) equal the golden image NAME."
   (when (update-golden-p)

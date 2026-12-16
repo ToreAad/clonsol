@@ -96,7 +96,7 @@ BODY can read to see what was copied."
           (circular (eval-in-console "(let ((x (list 1 2 3))) (setf (cdr (last x)) x) x)"))
           (long (eval-in-console "(make-list 100000 :initial-element 'x)"))
           (deep (eval-in-console "(let ((x nil)) (dotimes (i 1000 x) (setf x (list x))))")))
-      (is (< (- (get-internal-real-time) start) internal-time-units-per-second))
+      (is-in-time (< (- (get-internal-real-time) start) internal-time-units-per-second))
       (is (search "#1=" (first circular)))
       (is (search "..." (car (last long))))
       (is (< (reduce #'+ long :key #'length) 300))

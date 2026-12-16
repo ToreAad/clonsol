@@ -17,6 +17,7 @@ Inside `nix develop`:
 
 - `task dev` (`sbcl --load dev.lisp`): clonsol's window and frame loop from source, with Slynk on `CLONSOL_SLYNK_PORT` (default 4005). Attach from Emacs/SLY, or use `spectacl --port <port> ...` from the shell; requests run on the main thread between frames. Closing the window ends the image; `(clonsol::restart-loop)` restarts the loop with new definitions.
 - `task test` (`sbcl --load test.lisp`): FiveAM unit tests.
+- `task test-timing`: the same with the tests' time limits checked (`CLONSOL_TIMING_TESTS=1`); run it on an idle machine.
 - `task lint` (`clint --fail-on error src`): readability lint.
 - `task run -- <args>`: run `clonsol:main` from source.
 - `sbcl --non-interactive --load scripts/ui-shots.lisp --load <scenario.lisp>`: drive an off-screen clonsol with keys, typed text and the pointer, and write PNG pictures of what it draws (to `shots/`, or `$CLONSOL_SHOTS_DIR`), for looking at the UI without a display. The script's header shows a scenario; it keeps carts and settings in a temporary directory.
@@ -31,7 +32,7 @@ Only `platform.lisp` and `ui-render.lisp` may call SDL. Everything else (graphic
 
 ## Testing Guidelines
 
-Tests live in `tests/`, one file per source file, in suites under `clonsol-suite`, and run in `nix flake check`. Test pure subsystems directly (golden framebuffers stored as hex text, rendered audio samples). Anything that needs SDL runs headless with `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy` (the Nix checks set both), or draws onto an in-memory surface with SDL's software renderer.
+Tests live in `tests/`, one file per source file, in suites under `clonsol-suite`, and run in `nix flake check`. Test pure subsystems directly (golden framebuffers stored as hex text, rendered audio samples). Time limits in tests are checked only with `CLONSOL_TIMING_TESTS=1` (`task test-timing`), as a busy machine fails them; the release workflow checks them, and you should too when a change could make something slower. Anything that needs SDL runs headless with `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy` (the Nix checks set both), or draws onto an in-memory surface with SDL's software renderer.
 
 ## Commit & Pull Request Guidelines
 

@@ -117,7 +117,7 @@
       (clonsol::render-voices voices buffer))
     (let ((seconds (/ (- (get-internal-real-time) start) internal-time-units-per-second)))
       (format t "~&  one second of four voices rendered in ~,1F ms~%" (* 1000 seconds))
-      (is (< seconds 0.1)))))
+      (is-in-time (< seconds 0.1)))))
 
 ;;; Item 167: RENDER-VOICE keeps the voice in locals and CLIP-SAMPLE rounds
 ;;; without ROUND, for ECL; the samples must be what the plain model gives.

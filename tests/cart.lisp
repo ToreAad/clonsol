@@ -322,6 +322,47 @@
       (clonsol:new-cart "test-other")
       (is (equal '(nil nil nil nil) (playing-sfx)) "and so does opening another cart"))))
 
+;;; Ctrl-R runs the code as it stands: what was typed since the code was
+;;; last loaded is compiled first, without Ctrl-Enter, and code that did not
+;;; change is not compiled again.
+
+(test running-loads-the-code-as-it-stands
+  (with-cart-home
+    (clonsol:new-cart "test-run")
+    (main-code "(defun draw () (cls 3))")
+    (clonsol::run-open-cart)
+    (clonsol::frame-step)
+    (is (= 3 (clonsol:pget 0 0)) "the edited DRAW runs")
+    (is (= 0 (count-calls '(clonsol::load-cart-code) #'clonsol::run-open-cart))
+        "unchanged code is not compiled again")
+    (main-code "(defun draw () (cls 4))")
+    (clonsol:run-cart)
+    (clonsol::frame-step)
+    (is (= 4 (clonsol:pget 0 0)) "and RUN-CART in the console does the same")))
+
+(test running-code-that-cannot-be-read-says-why-in-the-console
+  (with-cart-home
+    (let* ((console (clonsol::make-console))
+           (clonsol::*console* console)
+           (panels 0)
+           (clonsol::*panel-chooser* (lambda (panel) (incf panels) (funcall (choose-named 'abort) panel))))
+      (clonsol:new-cart "test-run")
+      (main-code "(defun draw () (cls 3)")
+      (clonsol::run-open-cart)
+      (is (eq :idle clonsol::*mode*) "the game does not start")
+      (is (= 0 panels) "no panel")
+      (is (some (lambda (line) (search "Klarte ikke å lese main.lisp" line)) (console-texts console))))))
+
+(test an-error-while-running-loads-the-code-opens-the-panel
+  (with-cart-home
+    (let* ((panels 0)
+           (clonsol::*panel-chooser* (lambda (panel) (incf panels) (funcall (choose-named 'abort) panel))))
+      (clonsol:new-cart "test-run")
+      (main-code "(defun draw () (cls 3)) (error \"boom\")")
+      (clonsol::run-open-cart)
+      (is (= 1 panels))
+      (is (eq :idle clonsol::*mode*) "giving up leaves the game stopped"))))
+
 ;;; Item 153: a game's frames touch no files and write no cart out; a save
 ;;; or an autosave writes the cart out once and only the files that changed.
 

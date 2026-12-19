@@ -83,16 +83,28 @@ when a form could not be read, the reader's error and its line."
 (defun load-cart-code (cart)
   "Compile and load CART's code files in order, in its package, as one
 compilation unit, so a call of a function in a later file is no warning.
-What the compiler notes is said afterwards, with each file's name (item 133)."
-  (prog1 (say-compiler-notes
-          (nth-value 1 (call-noting-compiler
-                        (lambda ()
-                          (with-compilation-unit (:policy (cart-policy cart) :override t)
-                            (loop for (file . text) in (cart-code cart)
-                                  do (load-code-file cart file text))))
-                        :package (ensure-cart-package (cart-name cart)))))
-    ;; The compiler's garbage goes now, not in a frame of the game (session.lisp).
-    (collect-garbage-early)))
+What the compiler notes is said afterwards, with each file's name (item 133).
+Once every file is loaded, the code is noted as CART's loaded code."
+  (let ((code (copy-alist (cart-code cart))))
+    (prog1 (say-compiler-notes
+            (nth-value 1 (call-noting-compiler
+                          (lambda ()
+                            (with-compilation-unit (:policy (cart-policy cart) :override t)
+                              (loop for (file . text) in code
+                                    do (load-code-file cart file text))))
+                          :package (ensure-cart-package (cart-name cart)))))
+      (setf (cart-loaded-code cart) code)
+      ;; The compiler's garbage goes now, not in a frame of the game (session.lisp).
+      (collect-garbage-early))))
+
+(defun load-changed-code (cart)
+  "Compile and load CART's code if its text, as typed, is not what was last
+loaded, so running the cart runs the code as it stands (an edit in the code
+editor, a file changed on disk); unchanged code is not compiled again.
+True if it was loaded."
+  (unless (equal (cart-code cart) (cart-loaded-code cart))
+    (load-cart-code cart)
+    t))
 
 (defun disk-text (cart file)
   "The text of FILE in CART's directory, or nil if there is none."

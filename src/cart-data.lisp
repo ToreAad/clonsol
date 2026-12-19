@@ -23,6 +23,7 @@
   directory
   (metadata '() :type list)              ; the plist in cart.lisp
   (stored-code '() :type list)           ; (file . text) for each code file; read it with CART-CODE
+  (loaded-code '() :type list)           ; (file . text) as last compiled and loaded
   (code-writer nil)                      ; a function that writes code still being edited into it
   (sheet (make-sheet) :type sheet)
   (flags (make-sprite-flags) :type sprite-flags)

@@ -703,6 +703,13 @@ for getting work back (item 070) `restore-autosave`, `list-backups`,
 `restore-cart`, `delete-cart`, `rename-cart`. The first ones have a key or
 menu entry as well: `load-cart` and `new-cart` through the list of games
 (item 126), `save-cart` Ctrl-S, `run-cart` Ctrl-R, `stop-cart` Esc.
+`run-cart` (Ctrl-R, ▶ Kjør) runs the code as it stands: when the cart's code,
+as typed, is not what was last compiled and loaded (`cart-loaded-code`), it
+is compiled and loaded first (`load-changed-code`), so an edit in the code
+editor or a file changed on disk runs without Ctrl-Enter; code that did not
+change is not compiled again. From Ctrl-R, code that cannot be read is told
+in the console; another error while loading opens the restart panel, and
+giving it up leaves the game stopped.
 However a cart is opened (the console, the list of games, Slynk),
 `open-cart` moves the console into its package (`console-follows-cart`,
 item 168), so what is typed next is read in the game that is open. `(help)` prints a Norwegian summary of the keys and
@@ -1039,7 +1046,8 @@ Details settled in item 010 (`src/scrollback.lisp`, `src/console.lisp`, `src/str
 - Esc stops a running game, and its sound effects and music, and shows the
   console; Esc in the console goes back to the stopped game where it was
   (without `init`; its sounds do not come back). Ctrl-R runs the open cart
-  from the start, from silence. Opening another cart (`load-cart`,
+  from the start, from silence, its changed code loaded first (see "Console
+  commands"). Opening another cart (`load-cart`,
   `new-cart`), `reset-cart` and closing a cart forget the stopped game, so
   Esc never runs one cart's code on another's data, nor a deleted package
   (item 072).

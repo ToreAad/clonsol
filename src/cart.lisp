@@ -123,22 +123,34 @@ An example cart is copied to your own carts the first time."
       (ignore-errors (funcall function)))))
 
 (defun run-cart ()
-  "Run the open cart from the start: fresh sprites and map, INIT, then UPDATE and DRAW every frame."
+  "Run the open cart from the start: its code loaded again if it changed since
+it was last loaded, fresh sprites and map, INIT, then UPDATE and DRAW every frame."
   (let ((cart (current-cart)))
+    (load-changed-code cart)
     (copy-cart-data-to-runtime cart)
     (start-game (ensure-cart-package (cart-name cart)) :fps (cart-fps cart))
     (cart-name cart)))
 
+(defun say-run-problem (condition)
+  "Stop the game and tell CONDITION, a problem with the cart, in the console."
+  (stop-game)
+  (if *console*
+      (console-say *console* :error "~A" condition)
+      (format *error-output* "~&~A~%" condition)))
+
 (defun run-open-cart ()
-  "Ctrl-R: run the open cart, if there is one. A problem with the cart is
-told in the console, since no evaluation is there to show it."
+  "Ctrl-R: run the open cart, if there is one, its changed code loaded first.
+An error in the code opens the restart panel; giving it up leaves the game
+stopped. A problem with the cart, such as code that cannot be read, is told
+in the console, since no evaluation is there to show it."
   (when *cart*
-    (handler-case (run-cart)
-      (cart-error (condition)
-        (stop-game)
-        (if *console*
-            (console-say *console* :error "~A" condition)
-            (format *error-output* "~&~A~%" condition))))))
+    (when (eq :abort (block run
+                       (with-eval-restarts (run)
+                         (with-debugger
+                           (handler-case (run-cart)
+                             (cart-error (condition)
+                               (say-run-problem condition)))))))
+      (stop-game))))
 
 (defun stop-cart ()
   "Stop the running cart; its variables keep their values."

@@ -46,7 +46,7 @@
            #:+sheet-size+ #:+steps-per-whole+ #:+ticks-per-second+ #:a #:apply-audio-command
            #:audio-command #:audio-mixer #:audio-paused #:bar-cells
            #:bar-pattern #:bars #:bars-per-pattern #:buffer #:button #:c #:call-callback #:cart
-           #:cart-autosaved #:cart-code #:cart-code-writer #:cart-directory #:cart-dirty #:cart-error #:cart-flags
+           #:cart-autosaved #:cart-code #:cart-code-writer #:cart-loaded-code #:cart-directory #:cart-dirty #:cart-error #:cart-flags
            #:cart-fps #:cart-last-autosave #:cart-metadata #:cart-music #:cart-name #:cart-open-p
            #:cart-package #:cart-package-name #:cart-saved #:cart-scores #:cart-sfx #:cart-sheet #:cart-stored-code
            #:cart-tile-map #:change-bar #:change-part #:chord-p #:clamp #:code-files #:color-rgb

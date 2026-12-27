@@ -2,9 +2,13 @@
 
 ;;; Exporting a finished game as a web page (design.md, "Games in a
 ;;; browser"; backlog item 101). The player is built once by Nix and
-;;; installed with clonsol (CLONSOL_WEB_PLAYER_DIR); exporting copies it and
-;;; fills in the page: the cart's title and author, the cart itself, and in
-;;; the single-file form the player too, so nothing but clonsol is needed.
+;;; installed with clonsol (CLONSOL_WEB_PLAYER_DIR), as a page with its files
+;;; beside it and as a page that has them all inside; exporting copies one of
+;;; them and fills in the cart's title and author and the cart itself, so
+;;; nothing but clonsol is needed.
+
+(defparameter *web-player-files* '("raclette.js" "raclette-web.js" "raclette-web.wasm")
+  "The files beside the page, which plays the game with them.")
 
 (defun web-player-directory ()
   "The installed player's directory, or a CART-ERROR saying it is missing."
@@ -53,20 +57,29 @@
                (#\" (write-string "&quot;" out))
                (t (write-char c out))))))
 
-(defun fill-template (template pairs)
-  "TEMPLATE with each {{KEY}} replaced by its text from PAIRS, (key . text)."
-  (let ((text template))
-    (loop for (key . value) in pairs
-          for mark = (format nil "{{~A}}" key)
-          do (loop for start = (search mark text)
-                   while start
-                   do (setf text (concatenate 'string (subseq text 0 start) value
-                                              (subseq text (+ start (length mark)))))))
-    text))
+(defun mark-at-p (key template start)
+  "True if {{KEY}} stands at START in TEMPLATE."
+  (let* ((mark (format nil "{{~A}}" key)) (end (+ start (length mark))))
+    (and (<= end (length template)) (string= mark template :start2 start :end2 end))))
 
-(defun game-page (cart template &key module)
-  "The game's page: TEMPLATE filled in for CART, with MODULE (the player's
-JavaScript, wasm inlined) in the page when given."
+(defun fill-template (template pairs)
+  "TEMPLATE with each {{KEY}} replaced by its text from PAIRS, (key . text).
+It is gone through once: a page with the player inside has some 17 million characters."
+  (declare (type simple-string template))
+  (with-output-to-string (out)
+    (loop with start = 0
+          for open = (position #\{ template :start start)
+          for pair = (and open (find-if (lambda (pair) (mark-at-p (car pair) template open)) pairs))
+          while open
+          do (write-string template out :start start :end open)
+             (cond (pair (write-string (cdr pair) out)
+                         (setf start (+ open 4 (length (car pair)))))
+                   (t (write-char #\{ out)
+                      (setf start (1+ open))))
+          finally (write-string template out :start start))))
+
+(defun game-page (cart template)
+  "The game's page: TEMPLATE filled in for CART."
   (let ((title (or (getf (cart-metadata cart) :name) (cart-name cart)))
         (author (getf (cart-metadata cart) :author "")))
     (fill-template
@@ -76,12 +89,7 @@ JavaScript, wasm inlined) in the page when given."
                         (html-escape (msg :web-export-byline author))
                         ""))
        ("LOADING" . ,(html-escape (msg :web-export-loading)))
-       ("START" . ,(html-escape (msg :web-export-start)))
-       ("CART" . ,(utf-8-base64 (bundle-text cart)))
-       ("MODULE" . ,(if module
-                        (format nil "<script type=\"text/plain\" id=\"clonsol-module\">~A</script>"
-                                (base64 module))
-                        ""))))))
+       ("CART" . ,(utf-8-base64 (bundle-text cart)))))))
 
 (defun saved-cart (cart)
   "CART as it is saved on disk: what an export carries."
@@ -120,29 +128,28 @@ taken from the home directory. Never among the carts' own files."
 
 (defun export-web (&key path single-file)
   "Write the open cart, as saved, as a web page that plays it in any browser:
-by default a folder <cart>-web in your home directory (index.html,
-clonsol.js, clonsol.wasm, the cart and LISENSER.txt) for putting on a web
-site; with :SINGLE-FILE T one <cart>.html that also opens straight from the
-disk. Returns the path."
+by default a folder <cart>-web in your home directory (index.html, the
+player's files, the cart and LISENSER.txt) for putting on a web site; with
+:SINGLE-FILE T one <cart>.html that also opens straight from the disk.
+Returns the path."
   (let* ((open (current-cart))
          (cart (saved-cart open))
          (player (web-player-directory))
-         (template (file-text (merge-pathnames "index.html" player)))
+         (template (file-text (merge-pathnames (if single-file "single/index.html" "index.html") player)))
          (notices (file-text (merge-pathnames "LISENSER.txt" player)))
          (target (export-web-path path (cart-name cart) single-file)))
     (when (and (cart-directory open) (changed-files open))
       (format t "~&~A~%" (msg :web-export-unsaved)))
     (cond (single-file
-           (write-cart-file target (game-page cart template
-                                             :module (file-octets (merge-pathnames "single/clonsol.js" player))))
+           (write-cart-file target (game-page cart template))
            (write-cart-file (make-pathname :name (format nil "~A-LISENSER" (pathname-name target)) :type "txt"
                                            :defaults target)
                             notices))
           (t
            (ensure-directories-exist target)
            (write-cart-file (merge-pathnames "index.html" target) (game-page cart template))
-           (copy-binary (merge-pathnames "clonsol.js" player) (merge-pathnames "clonsol.js" target))
-           (copy-binary (merge-pathnames "clonsol.wasm" player) (merge-pathnames "clonsol.wasm" target))
+           (dolist (file *web-player-files*)
+             (copy-binary (merge-pathnames file player) (merge-pathnames file target)))
            (write-cart-file (merge-pathnames (format nil "~A.cart" (cart-name cart)) target) (bundle-text cart))
            (write-cart-file (merge-pathnames "LISENSER.txt" target) notices)))
     (format t "~&~A~%" (msg :web-exported (namestring target)))

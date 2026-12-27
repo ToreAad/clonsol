@@ -2661,9 +2661,11 @@ screen the 94 columns left a font of 7. Now:
 
 ## Games in a browser
 
-Epic "Play finished games in a browser" (items 096–103). The SBCL image
+Epic "Play finished games in a browser" (items 096–103 and 203). The SBCL image
 stays the console; a finished game is exported as a web page that plays it
-with ECL compiled to WebAssembly.
+with ECL compiled to WebAssembly. The page's window, drawing, input and
+sound are raclette's (item 203), the Common Lisp library of windows and
+drawing that also builds the page.
 
 - **What runs in the browser.** Only what a game needs: `clonsol/player`, a
   second ASDF system of the pure-Lisp files (package, compat, state,
@@ -2677,63 +2679,62 @@ with ECL compiled to WebAssembly.
 - **The player** (`player.lisp`, item 098) is called from outside once a
   frame: `player-load` takes a `.cart` bundle's text, `player-frame` runs
   UPDATE and DRAW once and renders exactly that frame's samples (22050 a
-  second at 30 and 60 fps, the remainder carried), `player-pixels` gives
+  second at 30 and 60 fps, the remainder carried; the page asks for none,
+  since raclette takes the sound as it is played), `player-pixels` gives
   RGBA, `player-key` and `player-pad` take input. An error stops the game
   and shows its text in Norwegian; there is no restart panel. A new cart
   starts with no key held. It runs in SBCL too, which is what the checks
   compare with.
-- **ECL for the browser** (`nix/ecl-wasm.nix`, item 096): nixpkgs' ECL
-  source, with nixpkgs' ECL as host and Emscripten from nixpkgs, configured
-  as ECL's `INSTALL` says (`--with-cmp=no`, `--with-tcp=no`, static). GMP
-  needs `CC_FOR_BUILD`; the garbage collector needs Binaryen's
-  `--spill-pointers`, which works only when the link keeps function names
-  (`--profiling-funcs`). Fixnums are 30 bits (`most-positive-fixnum`
-  536870911).
-- **Compiled ahead of time** (`web/cross-compile.lisp`, item 103). As
-  bytecode a frame took 80 ms; compiled it takes 3–6 ms (plattform 15 ms).
-  The host ECL compiles each player file for wasm32 with `:target` from
-  ecl-wasm's `target-info.lsp` and loads it for the next file's macros;
-  `player.c` defines `mp:remcas`, which the host's DEFSTRUCT expansions
-  call and ECL without threads lacks. Cart code is loaded from its text as
-  bytecode when the page starts.
-- **The page** (`web/index.html`, `web/player.c`, `web/player-boot.lisp`,
-  item 100): a canvas scaled by whole numbers; frames at the cart's rate
-  from `requestAnimationFrame`. Drawing is what takes time, so a page that
-  has fallen behind catches up with up to four frames that are not drawn
-  (`player-frame` without DRAW: the buttons, UPDATE and the sound move on,
-  the screen is left) and draws only the last, so the picture gets jerkier
-  but the game keeps its speed; further behind than that it slows down
-  (item 125). A cart should therefore change its state in `update`, not in
-  `draw`. Keys
-  named as SDL names them, the Gamepad API's standard mapping, touch
-  buttons on a phone. Sound: an `AudioContext` at 22050 Hz, each frame's
-  samples scheduled right after the last (as in item 094), so the page
-  needs no threads, AudioWorklet or special headers. The schedule starts
-  60 ms ahead of the clock; each time a slow frame uses that up, which is
-  heard as a hole, it starts again 30 ms further ahead, up to 300 ms, so a
+- **Built by raclette.** raclette is a flake input; its `lib.webPage` takes
+  the ASDF system `clonsol/page` (`clonsol/player` and `web/page.lisp`)
+  and gives a page, with its files beside it or as one HTML file
+  (`nix/web-player.nix`). It has what items 096 and 103 worked out here: ECL
+  and GMP built for wasm32 with Emscripten, the garbage collector's
+  `--spill-pointers`, and every Lisp file compiled ahead of time by the
+  host's ECL. As bytecode a frame took 80 ms; compiled it takes 3–6 ms.
+  Fixnums are 30 bits (`most-positive-fixnum` 536870911). Cart code is
+  loaded from its text as bytecode when the page starts.
+- **The page** (`web/page.lisp`, `web/index.html`, items 100 and 203). A
+  raclette program: each frame of the screen it hands the keys, the mouse
+  and the first two controllers (with their left sticks) to the player, runs
+  the game's frames that are due, copies the screen to an image and draws
+  it scaled by whole numbers of the screen's pixels. Drawing is what takes
+  time, so a page that has fallen behind catches up with up to four frames
+  that are not drawn (`player-frame` without DRAW: the buttons and UPDATE
+  move on, the screen is left) and draws only the last, so the picture gets
+  jerkier but the game keeps its speed; further behind than that it slows
+  down (item 125). A cart should therefore change its state in `update`,
+  not in `draw`. The game waits for the first key or touch, since a browser
+  plays no sound before it. Sound: a raclette sound stream takes blocks from
+  `render-safely` as they are needed; 60 ms wait to be heard, and each frame
+  that takes longer than what waits makes it 30 ms more, up to 300 ms, so a
   slow machine soon has a head start that covers its slowest frames
-  (item 125). The page exposes its
-  player as `window.clonsol` for checks. Strings cross between JavaScript
-  and Lisp as UTF-8 bytes, decoded in Lisp by hand: ECL's
-  `ext:octets-to-string` fails on long texts in this build.
+  (item 125). An error is written over the page by raclette. The HTML around
+  the canvas has the title, the author, the cart as base64 and a phone's
+  touch buttons, which press keys. The page exposes raclette's handle as
+  `window.clonsol` for checks; `evaluate` runs Lisp in it.
 - **Export** (`export-web.lisp`, item 101). The player is built once by
   Nix (`packages.web-player`) and the wrapper sets `CLONSOL_WEB_PLAYER_DIR`;
   `(export-web)` fills the page with the cart's title, author and saved
-  bundle (base64) and writes a folder (`index.html`, `clonsol.js`,
-  `clonsol.wasm`, the cart, `LISENSER.txt`) for a web site; `:path` names
+  bundle (base64) and writes a folder (`index.html`, `raclette.js`,
+  `raclette-web.js`, `raclette-web.wasm`, the cart, `LISENSER.txt`) for a web site; `:path` names
   that folder, with or without a slash at the end (item 157);
   `(export-web :single-file t)` writes one `.html` with the player inlined,
   which also opens from the disk; given a folder (a slash at the end, or
   one that exists) as `:path`, it writes `<cart>.html` inside it. A folder does not open from `file://`:
-  browsers refuse to fetch the `.wasm` beside such a page. Sizes: 6.9 MB of
-  wasm (2.4 MB gzipped); the single file 10.8 MB (3.3 MB gzipped).
-- **Same game** (item 099). `checks.web-player` replays every example cart
-  for 300 frames with a key script in SBCL and in the wasm player under
-  Node and compares the screens; `web/browser-check.mjs` does the same in
-  headless Chromium for exported pages, from `file://` and from a local
-  server, with every other request refused. Carts that call `cl:random`
-  differ, since SBCL and ECL give different sequences, until clonsol has a
-  generator of its own.
+  browsers refuse to fetch the `.wasm` beside such a page. Sizes: 10.5 MB of
+  wasm (3.3 MB gzipped); the single file 16.1 MB (4.8 MB gzipped). Before
+  raclette, whose fonts and drawing are most of the difference, they were
+  6.9 MB (2.4) and 10.8 MB (3.3).
+- **Same game** (item 099). `checks.web-player` plays every example cart in
+  SBCL for 300 frames with a key script, writes its page as `(export-web)`
+  does (`web/replay-sbcl.lisp`), and plays the same in headless Chromium
+  (`web/browser-check.mjs`): the screens must be the same, the canvas must
+  show them, and then the page must run by itself at the cart's rate with
+  its sound, with every request but its own files refused. A single file is
+  opened from `file://`, and the touch buttons, two controllers and an error
+  are tried. Carts that call `cl:random` differ, since SBCL and ECL give
+  different sequences, until clonsol has a generator of its own.
 - **What costs time** (measured with `reveild`, item 123, under Node and
   in headless Chromium). The player is built without optimisation, so
   drawing is slow next to SBCL: an 8x8 sprite or map tile that is drawn
@@ -2745,7 +2746,7 @@ with ECL compiled to WebAssembly.
   the map for the cave's light it takes 20 to 26 ms, and its recorded play
   of 3446 frames averages 22 ms in Chromium, 4 % of the frames over 33 ms.
 - **Where a frame goes** (items 151 and 152). `(player-timing t)` through
-  `player_eval` makes each frame add the time of UPDATE, DRAW, the sound
+  `window.clonsol.evaluate` makes each frame add the time of UPDATE, DRAW, the sound
   and `player-pixels`; `(player-timing)` gives the milliseconds a frame.
   Measured in headless Chromium with Chromium's profiler as well, the
   cart's bytecode was the smaller share: in `reveild` a fifth of the time,
@@ -2771,11 +2772,23 @@ with ECL compiled to WebAssembly.
   same, so SBCL and the player give the same samples and pixels as before.
   After it a frame of `reveild` took 6 ms and one of `plattform` 0.5 ms,
   and `reveild` spends most of it in the cart's own code.
+- **What raclette costs** (item 203). The same carts in the same Chromium,
+  with clonsol's own player and with raclette, in milliseconds of script a
+  second: `arkade` 44 and 55, `plattform` 32 and 51, `reveild` 260 to 330
+  and 140. A light cart pays for a frame of raclette's at each of the
+  screen's 60 a second. A heavy one gains more, since raclette builds ECL
+  with WebAssembly's own exceptions: before, each call that might meet a
+  `longjmp` went through JavaScript, 40 % of the time of `reveild`. A
+  browser has to know them (Chrome 95, Firefox 100, Safari 15.2). A
+  colour is a bignum on wasm32 whenever it is not in a variable of its
+  type, which `copy-screen` sees to.
 - **Licences** (item 102). ECL (LGPL-2.1-or-later) and GMP
   (LGPL-3.0-or-later or GPL-2.0-or-later) are linked statically, so every
   export carries `LISENSER.txt`: their notices and where to get what is
   needed to rebuild the player with a changed ECL or GMP (ECL's release and
-  its hash, the player's sources and Nix expressions). The garbage
+  its hash, the player's sources and Nix expressions, raclette's revision).
+  raclette is MIT and its two typefaces are under the OFL, whose text
+  `LISENSER.txt` ends with. The garbage
   collector and Emscripten's libraries are permissive and are named there.
   The game's own code and data stay the author's. clonsol itself is under
   the MIT licence (`LICENSE`), whose text `LISENSER.txt` also carries.
@@ -2818,8 +2831,8 @@ The flake mirrors spectacl and clint:
 | `packages.default` | the `clonsol` executable, built with `save-lisp-and-die` (`dontStrip`), wrapped with `makeWrapper` so SDL2, SDL2_ttf, OpenSSL (cl+ssl, through Hunchentoot) and libffi are on `LD_LIBRARY_PATH` when the saved core reloads its foreign libraries (by soname: without them a distribution's own `libssl.so.3` is opened and the image faults at start), and so `CLONSOL_FONT_DIR` points at the JetBrains Mono package; example carts in `share/clonsol/carts`; a desktop entry and icon |
 | `apps.default` | runs the executable |
 | `devShells.default` | SBCL from `sbcl.withPackages` with `sdl2`, `sdl2-ttf`, `slynk`, `dissect`, `fiveam`; `jetbrains-mono`; `spectacl` and `clint` from their flakes; `go-task` |
-| `packages.ecl-wasm`, `packages.web-player` | ECL compiled to WebAssembly; the game player built from it, which `(export-web)` copies (see "Games in a browser") |
-| `checks` | build, unit tests, headless smoke tests with `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`, clint on `src/`, and the wasm player replaying the example carts (`web-player`) |
+| `packages.web-player` | the page that plays a game, built by raclette's `lib.webPage`, which `(export-web)` copies (see "Games in a browser") |
+| `checks` | build, unit tests, headless smoke tests with `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`, clint on `src/`, and the example carts' pages played in headless Chromium (`web-player`) |
 
 `sb-concurrency` and `sb-gray` are SBCL contribs and need no packaging.
 Libraries missing from nixpkgs are packaged under `nix/` with

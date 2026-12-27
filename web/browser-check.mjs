@@ -1,93 +1,156 @@
-// browser-check.mjs — play exported games in headless Chromium (backlog
-// items 100 and 101). For each page: every request but the page's own files
-// is refused; 300 frames are stepped with a fixed key script and the screen
-// compared with the checksum SBCL's player gives; the canvas is checked to
-// show that screen; then a real key press starts the game, which must run on
-// its own without an error.
+// browser-check.mjs — play the example carts in headless Chromium (backlog
+// items 099, 100, 101 and 203). web/replay-sbcl.lisp has written a page for
+// each as (export-web) does. On each page 300 frames are stepped with a fixed
+// key script: the screen must be the one SBCL's player gives, with 22050 samples
+// a second and no error, and the canvas must show it. Then a real key starts
+// the game, which must run on its own. Every request but the page's own
+// files is refused.
 //
-// node browser-check.mjs EXPECTED.json PAGE...
-//   EXPECTED.json maps a cart name to its checksum after 300 frames.
-//   A PAGE is a single-file .html (opened from file://) or a folder with
-//   index.html (served from a local web server, as a web site would).
-import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright');
-import { createServer } from 'node:http';
-import { readFileSync, statSync } from 'node:fs';
-import { join, basename, extname } from 'node:path';
-import { pathToFileURL } from 'node:url';
+// node browser-check.mjs DIR      where checks.web-player in flake.nix sets PLAYWRIGHT_MODULE
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+import { createServer } from "node:http";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, extname, basename, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
-const [expectedPath, ...pages] = process.argv.slice(2);
-const expected = JSON.parse(readFileSync(expectedPath, 'utf8'));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const dir = resolve(process.argv[2]);
+const expected = JSON.parse(readFileSync(join(dir, "expected.json"), "utf8"));
+// Carts that call CL:RANDOM: SBCL and ECL give different sequences, so their
+// screens differ until clonsol has a generator of its own (item 099).
+const random = ["fang-3", "fang-4", "fang-5", "romskyting"];
 
-function serve(dir) {
-  return new Promise((resolve) => {
-    const server = createServer((req, res) => {
-      const file = join(dir, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/$/, '/index.html'));
-      try {
-        const body = readFileSync(file);
-        res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
-        res.end(body);
-      } catch { res.writeHead(404); res.end(); }
-    });
-    server.listen(0, '127.0.0.1', () => resolve(server));
-  });
-}
+const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
+const server = createServer((req, res) => {
+  const file = join(dir, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  try {
+    const body = readFileSync(file);
+    res.writeHead(200, { "content-type": types[extname(file)] || "application/octet-stream" });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const site = `http://127.0.0.1:${server.address().port}`;
 
-const browser = await chromium.launch();
+// Mesa draws, on the processor.
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist"] });
 let failed = 0;
-for (const page of pages) {
-  const folder = statSync(page).isDirectory();
-  const server = folder ? await serve(page) : null;
-  const url = folder ? `http://127.0.0.1:${server.address().port}/` : pathToFileURL(page).href;
-  const origin = folder ? new URL(url).origin : 'file://';
-  const name = folder ? basename(page).replace(/-web$/, '') : basename(page, '.html');
-  const tab = await browser.newPage();
-  const refused = [];
-  await tab.route('**/*', (route) => {
+const report = (ok, what, details) => { if (!ok) failed++; console.log(`${ok ? "ok  " : "FAIL"} ${what}: ${JSON.stringify(details)}`); };
+
+async function openPage(url, options = {}) {
+  const tab = await browser.newPage({ viewport: { width: 560, height: 420 }, ...options });
+  const refused = [], problems = [];
+  await tab.route("**/*", (route) => {
     const u = route.request().url();
-    if (u.startsWith(origin) || u.startsWith('blob:') || u.startsWith('data:')) return route.continue();
+    if (u.startsWith(url.startsWith("file:") ? "file:" : site) || u.startsWith("blob:") || u.startsWith("data:")) return route.continue();
     refused.push(u);
     return route.abort();
   });
-  const problems = [];
-  tab.on('pageerror', (e) => problems.push(e.message));
-  const t0 = Date.now();
+  // Count the seconds of sound the page plays.
+  await tab.addInitScript(() => {
+    window.soundSeconds = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...when) { window.soundSeconds += this.buffer.duration; return start.apply(this, when); };
+  });
+  tab.on("pageerror", (e) => problems.push(e.message));
+  const start = Date.now();
   await tab.goto(url);
   await tab.waitForFunction(() => window.clonsol, null, { timeout: 60000 });
-  const readyMs = Date.now() - t0;
-  const result = await tab.evaluate(() => {
-    const { api, module: m, present } = window.clonsol;
-    const t = performance.now();
-    for (let f = 0; f < 300; f++) {
-      if (f === 30) api.key('right', 1);
-      if (f === 60) api.key('z', 1);
-      if (f === 70) api.key('z', 0);
-      api.frame();
-    }
-    const frameMs = (performance.now() - t) / 300;
-    api.key('right', 0);
-    const p = api.pixels();
-    let h = 0;
-    for (let i = 0; i < 128 * 128 * 4; i++) h = (h * 31 + m.HEAPU8[p + i] + i + 1) % 1000000007;
-    present();
-    const shown = document.getElementById('screen').getContext('2d').getImageData(0, 0, 128, 128).data;
-    let same = true;
-    for (let i = 0; i < shown.length; i++) if (shown[i] !== m.HEAPU8[p + i]) { same = false; break; }
-    return { sum: h, canvasShowsScreen: same, frameMs: +frameMs.toFixed(1), error: api.error() };
-  });
-  const before = await tab.evaluate(() => window.clonsol.frames());
-  await tab.keyboard.press('ArrowLeft');
-  await tab.waitForTimeout(1000);
-  const after = await tab.evaluate(() => window.clonsol.frames());
-  const noticeHidden = await tab.evaluate(() => document.getElementById('notice').hidden);
-  const ok = result.sum === expected[name] && result.canvasShowsScreen && !result.error &&
-             after - before >= 20 && noticeHidden && refused.length === 0 && problems.length === 0;
-  if (!ok) failed++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${folder ? 'folder' : 'single'} ${name}: ` + JSON.stringify({
-    ...result, expected: expected[name], readyMs, framesInOneSecond: after - before, noticeHidden, refused, problems }));
-  await tab.close();
-  server?.close();
+  const lisp = (form) => tab.evaluate((text) => window.clonsol.evaluate(text), form);
+  return { tab, refused, problems, lisp, readyMs: Date.now() - start };
 }
+
+const replay = `(let ((samples 0))
+  (clonsol::player-load (clonsol.page::read-text "/game.cart"))
+  (dotimes (f 300)
+    (case f (30 (clonsol::player-key :right t)) (60 (clonsol::player-key :z t)) (70 (clonsol::player-key :z nil)))
+    (incf samples (clonsol::player-frame)))
+  (clonsol::player-key :right nil)
+  (setf clonsol::*player-running* nil clonsol.page::*begun* t)
+  (clonsol.page::copy-screen)
+  samples)`;
+
+async function checkPage(url, name) {
+  const { tab, refused, problems, lisp, readyMs } = await openPage(url);
+  const samples = Number(await lisp(replay));
+  const error = await lisp("(clonsol::player-error)");
+  const screen = JSON.parse(await lisp('(map (quote string) (lambda (c) (char "0123456789abcdef" c)) clonsol::*screen*)'));
+  const palette = (await lisp("(loop for i below 16 collect (clonsol::color-rgb i))")).slice(1, -1).split(" ").map(Number);
+  let sum = 0;
+  for (let i = 0; i < screen.length; i++) {
+    const rgb = palette[parseInt(screen[i], 16)];
+    [rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255].forEach((byte, j) => { sum = (sum * 31 + byte + 4 * i + j + 1) % 1000000007; });
+  }
+  // What the canvas shows, at the middle of each of the game's pixels.
+  await tab.waitForTimeout(200);
+  const picture = (await tab.screenshot({ clip: { x: 88, y: 18, width: 384, height: 384 } })).toString("base64");
+  const wrong = await tab.evaluate(async ([picture, screen, palette]) => {
+    const image = await createImageBitmap(await (await fetch("data:image/png;base64," + picture)).blob());
+    const context = new OffscreenCanvas(384, 384).getContext("2d");
+    context.drawImage(image, 0, 0);
+    const shown = context.getImageData(0, 0, 384, 384).data;
+    let wrong = 0;
+    for (let i = 0; i < 128 * 128; i++) {
+      const at = 4 * (384 * (3 * (i >> 7) + 1) + 3 * (i & 127) + 1), rgb = palette[parseInt(screen[i], 16)];
+      if (shown[at] !== rgb >> 16 || shown[at + 1] !== ((rgb >> 8) & 255) || shown[at + 2] !== (rgb & 255)) wrong++;
+    }
+    return wrong;
+  }, [picture, screen, palette]);
+
+  await lisp('(progn (clonsol::player-load (clonsol.page::read-text "/game.cart")) (setf clonsol.page::*begun* nil))');
+  await tab.waitForTimeout(200);
+  const waiting = Number(await lisp("clonsol::*cart-frames*"));
+  await tab.keyboard.press("ArrowLeft");
+  await tab.waitForTimeout(300);
+  const before = Number(await lisp("clonsol::*cart-frames*")), soundBefore = await tab.evaluate(() => window.soundSeconds);
+  await tab.waitForTimeout(2000);
+  const framesInTwoSeconds = Number(await lisp("clonsol::*cart-frames*")) - before;
+  const sound = await tab.evaluate((before) => window.soundSeconds - before, soundBefore);
+  const after = await lisp("(clonsol::player-error)");
+  const same = sum === expected[name];
+  // The byline may cover a few of the lowest pixels.
+  report((same || random.includes(name)) && samples === 220500 && error === "NIL" && after === "NIL" && wrong < 100 && waiting === 0 &&
+         framesInTwoSeconds >= 50 && sound > 1.7 && !refused.length && !problems.length,
+         (url.startsWith("file:") ? "single " : "") + name,
+         { sum, expected: expected[name], samples, error, after, wrong, waiting, framesInTwoSeconds, sound, readyMs, refused, problems });
+  await tab.close();
+}
+
+for (const file of readdirSync(dir).filter((f) => f.endsWith(".html"))) await checkPage(`${site}/${file}`, basename(file, ".html"));
+await checkPage(pathToFileURL(join(dir, "single", "plattform.html")).href, "plattform");
+
+// A phone's buttons, a game controller and an error, on one cart.
+{
+  const { tab, lisp } = await openPage(site + "/hei.html", { hasTouch: true, isMobile: true });
+  const held = (player, button) =>
+    lisp(`(plusp (aref (clonsol::in-frames clonsol::*input*) ${player} (clonsol::button-index :${button})))`);
+  const button = await tab.locator('#pad button[data-key="right"]').boundingBox();
+  await tab.locator('#pad button[data-key="right"]').dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true })
+    .catch(() => {});
+  await tab.waitForTimeout(300);
+  const touched = await held(0, "right");
+  await tab.locator('#pad button[data-key="right"]').dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true });
+  await tab.waitForTimeout(300);
+  const released = await held(0, "right");
+  report(button && touched === "T" && released === "NIL", "a phone's button", { seen: !!button, touched, released });
+
+  await tab.evaluate(() => {
+    const pad = (index, pressed, axes) => ({ index, mapping: "standard", axes,
+      buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === pressed, value: 0 })) });
+    navigator.getGamepads = () => [pad(0, 0, [0, 0, 0, 0]), pad(1, -1, [-0.9, 0, 0, 0])];
+  });
+  await tab.waitForTimeout(300);
+  const pads = [await held(0, "a"), await held(1, "left"), await held(1, "a"), await held(0, "left")];
+  report(pads.join() === "T,T,NIL,NIL", "two game controllers", pads);
+
+  await lisp('(eval (read-from-string "(defun cart.hei::update () (car 1))"))');
+  await tab.waitForTimeout(300);
+  const error = await lisp("(clonsol::player-error)");
+  report(error.includes("Feil i update:"), "an error stops the game and is shown", error);
+  if (process.env.CLONSOL_SHOTS_DIR) await tab.screenshot({ path: join(process.env.CLONSOL_SHOTS_DIR, "error.png") });
+  await tab.close();
+}
+
 await browser.close();
+server.close();
 process.exit(failed ? 1 : 0);

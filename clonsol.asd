@@ -113,6 +113,11 @@
                (:file "src/player")
                (:file "src/internal-names")))
 
+(asdf:defsystem "clonsol/page"
+  :description "A page that plays a cart in a browser, compiled by raclette's lib.webPage"
+  :depends-on ("raclette" "clonsol/player")
+  :components ((:file "web/page")))
+
 (asdf:defsystem "clonsol/tests"
   :depends-on ("clonsol" "fiveam")
   :serial t

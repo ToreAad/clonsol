@@ -436,7 +436,8 @@ også på en telefon, uten clonsol:
   dobbeltklikk. Ved siden av ligger `mitt-spill-LISENSER.txt`, som forteller
   hva spillerprogrammet inne i filen er laget av.
 - `(export-web)` lager mappen `mitt-spill-web` med `index.html`,
-  `clonsol.js`, `clonsol.wasm`, spillet som `.cart`-fil og `LISENSER.txt`.
+  `raclette.js`, `raclette-web.js`, `raclette-web.wasm`, spillet som
+  `.cart`-fil og `LISENSER.txt`.
   Mappen er mindre og ment for å legges ut på en nettside (for eksempel
   itch.io); fra disken vil nettlesere ikke åpne den.
 

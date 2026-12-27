@@ -177,19 +177,21 @@ COUNT samples (more than a second's only at less than a frame a second)."
     (setf *player-pending-count* (- have count))
     out))
 
-(defun player-frame (&optional (draw t))
+(defun player-frame (&optional (draw t) (sound t))
   "Run one frame of the game: the buttons move on, UPDATE and DRAW run once,
 and this frame's samples are rendered. Returns the number of samples, which
 PLAYER-SAMPLES gives; after an error, the game stands still and gives none.
 Without DRAW the screen is left as it was: a page that has fallen behind
-catches up with such frames, which cost much less, and draws only the last."
+catches up with such frames, which cost much less, and draws only the last.
+Without SOUND no samples are rendered: the page takes them from the audio
+state itself, as they are played."
   (cond (*player-running*
          (step-input *input*)
          (when (and (timed (:update) (run-player-callback "UPDATE")) draw)
            (timed (:draw) (run-player-callback "DRAW")))
          (incf *cart-frames*)
          (when *player-timing* (incf (aref *player-timing* 4)))
-         (if *player-running*
+         (if (and *player-running* sound)
              (length (timed (:sound) (render-player-samples (frame-sample-count))))
              (setf (fill-pointer *player-samples*) 0)))
         (t (setf (fill-pointer *player-samples*) 0)

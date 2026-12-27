@@ -79,7 +79,8 @@ run `./clonsol-linux-x64/clonsol`; it brings its own SDL and needs glibc
 The flake takes [spectacl](https://github.com/ToreAad/spectacl), a
 command-line client for a running image, and
 [clint](https://github.com/ToreAad/clint), the Lisp linter behind the code
-editor's hints, from GitHub.
+editor's hints, from GitHub. The page that plays an exported game is built
+with [raclette](https://github.com/ToreAad/raclette).
 
 See `AGENTS.md` for the project layout and conventions.
 

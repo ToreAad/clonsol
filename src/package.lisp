@@ -82,7 +82,9 @@
            #:view-y #:wheel #:with-key #:with-tie #:word-breaks #:wrap-words
            #:write-file-atomically #:written-lengths #:fsync-path #:rename-path #:win32-errno
            ;; Where the sound is, for the editors (item 164)
-           #:playing-pattern #:playing-position)
+           #:playing-pattern #:playing-position
+           ;; For the page that plays a cart (web/page.lisp, item 203)
+           #:framebuffer #:player-error #:player-frame #:player-key #:player-load #:player-pad)
   (:documentation "The game runtime, which the browser's player loads alone: drawing, font, input, sprites, sound, music, carts as data, the player (src/package.lisp to src/player.lisp)."))
 
 (defpackage #:clonsol.console

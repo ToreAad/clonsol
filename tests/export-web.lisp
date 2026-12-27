@@ -10,10 +10,10 @@
   "A directory laid out as the installed player, with small stand-in files."
   (let ((dir (uiop:subpathname root "player/")))
     (write-text (merge-pathnames "index.html" dir)
-                (format nil "<title>{{TITLE}}</title>{{BYLINE}}|{{LOADING}}|{{START}}~%<cart>{{CART}}</cart>~%{{MODULE}}"))
-    (write-text (merge-pathnames "clonsol.js" dir) "export default 1;")
-    (write-text (merge-pathnames "clonsol.wasm" dir) "wasm")
-    (write-text (merge-pathnames "single/clonsol.js" dir) "inlined player")
+                (format nil "<title>{{TITLE}}</title>{{BYLINE}}|{{LOADING}}~%<cart>{{CART}}</cart>~%{{ANNET}} {"))
+    (dolist (file clonsol::*web-player-files*)
+      (write-text (merge-pathnames file dir) "player"))
+    (write-text (merge-pathnames "single/index.html" dir) "<title>{{TITLE}}</title>inlined player<cart>{{CART}}</cart>")
     (write-text (merge-pathnames "LISENSER.txt" dir) "Lisenser")
     dir))
 
@@ -53,13 +53,17 @@
     (let* ((dir (clonsol:export-web))
            (page (clonsol::file-text (merge-pathnames "index.html" dir))))
       (is (equal (merge-pathnames "test-web-web/" (user-homedir-pathname)) dir))
-      (dolist (file '("index.html" "clonsol.js" "clonsol.wasm" "test-web.cart" "LISENSER.txt"))
+      (dolist (file '("index.html" "raclette.js" "raclette-web.js" "raclette-web.wasm" "test-web.cart" "LISENSER.txt"))
         (is (probe-file (merge-pathnames file dir)) "~A is missing" file))
-      (is (search "<title>Mitt &lt;spill&gt;</title>av Ada|Laster …|Trykk" page))
+      (is (search "<title>Mitt &lt;spill&gt;</title>av Ada|Laster …" page))
+      (is (search "{{ANNET}} {" page) "what is not a place to fill in is left as it is")
       (is (equal (clonsol::bundle-text (clonsol::read-cart "test-web"))
                  (flexi-streams:octets-to-string (base64-decode (between page "<cart>" "</cart>"))
                                                  :external-format :utf-8)))
-      (is (null (search "clonsol-module" page)) "the folder's page loads clonsol.js beside it"))))
+      (is (null (search "inlined player" page)) "the folder's page loads the files beside it"))))
+
+(test a-title-that-looks-like-a-place-is-only-a-title
+  (is (equal "a {{B}} 2" (clonsol::fill-template "a {{A}} {{B}}" '(("A" . "{{B}}") ("B" . "2"))))))
 
 (test export-web-takes-what-is-saved
   (with-web-player (player)
@@ -76,9 +80,7 @@
     (let* ((path (clonsol:export-web :single-file t))
            (page (clonsol::file-text path)))
       (is (equal (merge-pathnames "test-web.html" (user-homedir-pathname)) path))
-      (is (equal "inlined player"
-                 (flexi-streams:octets-to-string
-                  (base64-decode (between page "id=\"clonsol-module\">" "</script>")))))
+      (is (search "<title>test-web</title>inlined player<cart>" page))
       (is (probe-file (merge-pathnames "test-web-LISENSER.txt" (user-homedir-pathname)))))))
 
 (test export-web-refuses-the-carts-own-files-and-a-missing-player
@@ -98,7 +100,7 @@
            (before (funcall entries))
            (dir (clonsol:export-web :path "spillet")))
       (is (equal (merge-pathnames "spillet/" home) dir))
-      (dolist (file '("index.html" "clonsol.js" "clonsol.wasm" "test-web.cart" "LISENSER.txt"))
+      (dolist (file '("index.html" "raclette.js" "raclette-web.js" "raclette-web.wasm" "test-web.cart" "LISENSER.txt"))
         (is (probe-file (merge-pathnames file dir)) "~A is missing" file)
         (is (not (probe-file (merge-pathnames file home))) "~A was written beside the folder" file))
       (is (equal (sort (cons (namestring (merge-pathnames "spillet/" home)) before) #'string<)

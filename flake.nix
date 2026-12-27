@@ -13,9 +13,17 @@
       url = "github:ToreAad/clint";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # The window, input and sound of a game in a browser (backlog item 203).
+    raclette = {
+      url = "github:ToreAad/raclette";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.spectacl.follows = "spectacl";
+      inputs.clint.follows = "clint";
+    };
   };
 
-  outputs = { self, nixpkgs, spectacl, clint }:
+  outputs = { self, nixpkgs, spectacl, clint, raclette }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
@@ -65,10 +73,10 @@
         };
         default = clonsol;
         # The game player in a browser, which (export-web) copies (backlog
-        # items 096-101).
-        ecl-wasm = pkgs.callPackage ./nix/ecl-wasm.nix { };
+        # items 096-101 and 203).
         web-player = pkgs.callPackage ./nix/web-player.nix {
-          inherit ecl-wasm;
+          webPage = raclette.lib.webPage pkgs;
+          raclette-revision = raclette.rev or "unknown";
           version = asdVersion;
         };
       });
@@ -167,11 +175,17 @@
             touch $out
           '';
 
-          # The game player in WebAssembly plays every example cart as SBCL
-          # does (backlog items 098-100).
+          # The pages (export-web) writes play every example cart in Chromium as
+          # SBCL does (backlog items 098-101 and 203). Mesa draws, on the processor.
           web-player = lispCheck pkgs "web-player" ''
-            export PATH=${pkgs.nodejs}/bin:$PATH
-            bash web/replay-check.sh ${self.packages.${system}.web-player}/share/clonsol/web/clonsol.js $TMPDIR/replay
+            export CLONSOL_WEB_PLAYER_DIR=${self.packages.${system}.web-player}/share/clonsol/web
+            CLONSOL_REPLAY_OUT=$TMPDIR/replay sbcl --noinform --non-interactive --no-userinit --load web/replay-sbcl.lisp
+            export PLAYWRIGHT_MODULE=${pkgs.playwright-driver}
+            export PLAYWRIGHT_BROWSERS_PATH=${pkgs.playwright-driver.browsers}
+            export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath [ pkgs.libglvnd pkgs.mesa ]}
+            export LIBGL_ALWAYS_SOFTWARE=1
+            export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
+            ${pkgs.nodejs}/bin/node web/browser-check.mjs $TMPDIR/replay
           '';
 
           lint = pkgs.runCommand "clonsol-lint" { nativeBuildInputs = [ clint.packages.${system}.default ]; } ''

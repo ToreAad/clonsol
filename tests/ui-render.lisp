@@ -1,26 +1,21 @@
 (in-package #:clonsol-tests)
 
-;;; The UI layer, drawn with SDL's software renderer onto an in-memory
-;;; surface. These check layout properties, not exact antialiased pixels.
+;;; The UI layer, drawn on an image in memory without a graphics card. These check layout properties, not exact antialiased pixels.
 
 (def-suite ui-render-suite :in clonsol-suite)
 (in-suite ui-render-suite)
 
 (defmacro with-surface-ui ((&key (width 320) (height 200) (size 16)) &body body)
-  "Run BODY with *UI* drawing on a fresh WIDTH by HEIGHT surface, cleared to
+  "Run BODY with *UI* drawing on a fresh WIDTH by HEIGHT image, cleared to
 the background, and settings in a temporary directory."
   `(let ((old-config (uiop:getenv "XDG_CONFIG_HOME"))
          (config (temporary-directory)))
-     (setf (uiop:getenv "SDL_VIDEODRIVER") "dummy"
-           (uiop:getenv "XDG_CONFIG_HOME") (namestring config))
-     (clonsol::with-sdl (sdl2:init* '(:video)))
-     (multiple-value-bind (ui target) (clonsol::make-surface-ui ,width ,height :size ,size)
-       (let ((clonsol::*ui* ui)
-             (clonsol::*settings* :unloaded))
-         (unwind-protect (progn (clonsol::ui-clear :background) ,@body)
-           (clonsol::free-surface-ui ui target)
-           (setf (uiop:getenv "XDG_CONFIG_HOME") (or old-config ""))
-           (uiop:delete-directory-tree config :validate t))))))
+     (setf (uiop:getenv "XDG_CONFIG_HOME") (namestring config))
+     (let ((clonsol::*ui* (clonsol::make-memory-ui ,width ,height :size ,size))
+           (clonsol::*settings* :unloaded))
+       (unwind-protect (progn (clonsol::ui-clear :background) ,@body)
+         (setf (uiop:getenv "XDG_CONFIG_HOME") (or old-config ""))
+         (uiop:delete-directory-tree config :validate t)))))
 
 (defun ui-pixel (pixels x y)
   (logand #xffffff (aref pixels (+ x (* y (clonsol::ui-width clonsol::*ui*))))))
@@ -57,16 +52,15 @@ the background, and settings in a temporary directory."
           (is (<= y y0))
           (is (< y1 (+ y (clonsol::ui-line-height clonsol::*ui*)))))))))
 
-(test every-atlas-character-draws
+(test every-character-draws
   (with-surface-ui (:width 1200 :height 100)
-    (let ((ui clonsol::*ui*))
-      (dolist (char (coerce "()[]{}\"'`,;æøåÆØÅ" 'list))
-        (is (gethash char (clonsol::atlas-slots (getf (clonsol::ui-atlases ui) :regular)))
-            "~C missing from the atlas" char))
-      (finishes (clonsol::ui-text "λ→✓☃" 0 0))
-      (is (eq :none (gethash (cons :regular (code-char #x1F600))
-                             (progn (clonsol::ui-text (string (code-char #x1F600)) 0 30)
-                                    (clonsol::ui-extra-glyphs ui))))))))
+    (dolist (char (coerce "()[]{}\"'`,;æøåÆØÅ–…•→√λ" 'list))
+      (clonsol::ui-clear :background)
+      (clonsol::ui-text (string char) 0 0)
+      (is (not (null (inked-box))) "~C draws nothing" char))
+    (is (string= "a?æ?" (clonsol::drawable-text (coerce (list #\a (code-char #x1F600) #\æ #\Newline) 'string)
+                                                (clonsol::open-ui-font :regular)))
+        "what the font lacks is a question mark")))
 
 (test text-colours-and-styles
   (with-surface-ui ()
@@ -84,42 +78,45 @@ the background, and settings in a temporary directory."
     (clonsol::ui-fill-rect 300 190 5 5 :ok)
     (is (equal '(10 10 304 194) (inked-box)) "the clip is gone afterwards")))
 
-(test each-ui-draws-an-owners-canvas-with-its-own-renderer
-  ;; The phone's UI (item 093) has a renderer of its own; a canvas made by the
-  ;; window's renderer drew nothing there, so the sprite editor stayed black.
+(test each-ui-has-its-own-canvas-of-an-owner
+  ;; The window and the phone (item 093) may show an owner differently.
   (with-surface-ui ()
-    (multiple-value-bind (other target) (clonsol::make-surface-ui 64 64 :size 16)
-      (unwind-protect
-           (let* ((owner (list :editor))
-                  (indexed (make-array 4 :element-type '(unsigned-byte 8) :initial-contents '(8 8 8 8)))
-                  (mine (clonsol::ui-canvas owner 2 2)))
-             (is (eq mine (clonsol::ui-canvas owner 2 2)) "made once for each UI")
-             (let ((theirs (clonsol::ui-canvas owner 2 2 other)))
-               (is (not (eq mine theirs)))
-               (let ((clonsol::*ui* other))
-                 (clonsol::ui-clear :background)
-                 (clonsol::draw-canvas (clonsol::update-canvas theirs indexed) 4 4 :zoom 2)
-                 (is (= (clonsol::color-rgb 8) (ui-pixel (clonsol::read-ui-pixels) 4 4))
-                     "the other UI draws the owner's canvas"))))
-        (clonsol::free-surface-ui other target)
-        (is (zerop (hash-table-count (clonsol::ui-canvases other))) "closing a UI destroys its canvases")))))
+    (let* ((other (clonsol::make-memory-ui 64 64))
+           (owner (list :editor))
+           (indexed (make-array 4 :element-type '(unsigned-byte 8) :initial-contents '(8 8 8 8)))
+           (mine (clonsol::ui-canvas owner 2 2))
+           (theirs (clonsol::ui-canvas owner 2 2 other)))
+      (is (eq mine (clonsol::ui-canvas owner 2 2)) "made once for each UI")
+      (is (not (eq mine theirs)))
+      (let ((clonsol::*ui* other))
+        (clonsol::ui-clear :background)
+        (clonsol::draw-canvas (clonsol::update-canvas theirs indexed) 4 4 :zoom 2)
+        (is (= (clonsol::color-rgb 8) (ui-pixel (clonsol::read-ui-pixels) 4 4))
+            "the other UI draws the owner's canvas")))))
 
 (test canvases-scale-with-nearest-neighbour
   (with-surface-ui ()
     (let ((canvas (clonsol::make-ui-canvas 2 2))
           (indexed (make-array 4 :element-type '(unsigned-byte 8) :initial-contents '(8 11 12 10))))
-      (unwind-protect
-           (progn
-             (clonsol::update-canvas canvas indexed)
-             (clonsol::draw-canvas canvas 20 30 :zoom 4)
-             (let ((pixels (clonsol::read-ui-pixels)))
-               (is (= (clonsol::color-rgb 8) (ui-pixel pixels 20 30)))
-               (is (= (clonsol::color-rgb 8) (ui-pixel pixels 23 33)))
-               (is (= (clonsol::color-rgb 11) (ui-pixel pixels 24 30)))
-               (is (= (clonsol::color-rgb 12) (ui-pixel pixels 20 34)))
-               (is (= (clonsol::color-rgb 10) (ui-pixel pixels 27 37))))
-             (is (equal '(20 30 27 37) (inked-box))))
-        (clonsol::destroy-canvas canvas)))))
+      (clonsol::update-canvas canvas indexed)
+      (clonsol::draw-canvas canvas 20 30 :zoom 4)
+      (let ((pixels (clonsol::read-ui-pixels)))
+        (is (= (clonsol::color-rgb 8) (ui-pixel pixels 20 30)))
+        (is (= (clonsol::color-rgb 8) (ui-pixel pixels 23 33)))
+        (is (= (clonsol::color-rgb 11) (ui-pixel pixels 24 30)))
+        (is (= (clonsol::color-rgb 12) (ui-pixel pixels 20 34)))
+        (is (= (clonsol::color-rgb 10) (ui-pixel pixels 27 37))))
+      (is (equal '(20 30 27 37) (inked-box))))))
+
+(test lines-have-their-ends
+  (with-surface-ui ()
+    (clonsol::ui-line 10 20 30 20 :error)
+    (is (equal '(10 20 30 20) (inked-box)))
+    (clonsol::ui-clear :background)
+    (clonsol::ui-rect 5 6 7 8 :error)
+    (is (equal '(5 6 11 13) (inked-box)))
+    (let ((pixels (clonsol::read-ui-pixels)))
+      (is (= (clonsol::color-rgb 1) (ui-pixel pixels 6 7)) "not filled"))))
 
 (test font-size-changes-reflow
   (with-surface-ui (:size 16)
@@ -171,7 +168,8 @@ the background, and settings in a temporary directory."
         (clonsol::ui-clear :background)
         (loop for runs in lines
               for row from 0
-              do (clonsol::ui-text-runs runs 0 (* row (clonsol::ui-line-height clonsol::*ui*)))))
+              do (clonsol::ui-text-runs runs 0 (* row (clonsol::ui-line-height clonsol::*ui*))))
+        (clonsol::read-ui-pixels))
       (let ((seconds (/ (- (get-internal-real-time) start) internal-time-units-per-second 10.0)))
         (format t "~&  ~D rows of code redrawn in ~,1F ms~%" rows (* 1000 seconds))
         (is (>= rows 40))

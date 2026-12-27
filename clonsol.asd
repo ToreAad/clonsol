@@ -2,7 +2,7 @@
   :description "A fantasy console written in and programmed in Common Lisp"
   :version "0.1.1"
   :serial t
-  :depends-on ("sdl2" "sdl2-ttf" "slynk" "dissect" "hunchentoot" "hunchensocket" "zpng" "flexi-streams"
+  :depends-on ("raclette" "slynk" "dissect" "hunchentoot" "hunchensocket" "zpng" "flexi-streams"
                (:require "sb-posix") (:require "sb-concurrency") (:require "sb-bsd-sockets"))
   :in-order-to ((asdf:test-op (asdf:test-op "clonsol/tests")))
   :components ((:file "src/package")

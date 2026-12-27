@@ -51,18 +51,17 @@ example carts and the tutorial course.
 
 ## Windows
 
-Without Nix, in PowerShell, with SBCL on `PATH` and MSYS2 (`C:\msys64`, or
-`MSYS2_ROOT`) with `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-libffi`:
+Without Nix, in PowerShell, with SBCL on `PATH`:
 
 ```powershell
-windows/clonsol.ps1 setup    # SDL2, SDL2_ttf, the font and Quicklisp into .windows/
+windows/clonsol.ps1 setup    # SDL3, raclette, the font and Quicklisp into .windows/
 windows/clonsol.ps1 run      # open clonsol from source, with Slynk on 4005
 windows/clonsol.ps1 dev      # the development image (dev.lisp)
 windows/clonsol.ps1 test     # unit tests
 windows/clonsol.ps1 package  # dist/clonsol-<version>-windows-x64.zip
 ```
 
-The zip holds `clonsol.exe` with its DLLs, font, example carts and guides,
+The zip holds `clonsol.exe` with `SDL3.dll`, font, example carts and guides,
 and runs on its own once unpacked.
 
 ## Releases

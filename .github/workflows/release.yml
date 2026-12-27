@@ -25,8 +25,8 @@ env:
 jobs:
   # Built on the oldest Ubuntu GitHub offers, so the package runs on any
   # distribution with its glibc (2.35) or a newer one. linux/clonsol.sh
-  # builds SBCL (Windows' version), SDL2 and SDL2_ttf; the libraries come
-  # with the package, and SDL opens the system's X11 or Wayland, GPU driver
+  # builds SBCL (Windows' version) and SDL3, which comes with the
+  # package and opens the system's X11 or Wayland, GPU driver
   # and sound server when it starts.
   linux:
     runs-on: ubuntu-22.04
@@ -37,20 +37,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake pkg-config libffi-dev \
+            cmake pkg-config \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
-            libxss-dev libxinerama-dev libxkbcommon-dev \
+            libxss-dev libxtst-dev libxkbcommon-dev \
             libwayland-dev wayland-protocols libdecor-0-dev \
             libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
             libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev libibus-1.0-dev
 
-      # SBCL, SDL2 and SDL2_ttf are built from source the first time, and
-      # kept until linux/clonsol.sh (which pins their versions) changes.
+      # SBCL and SDL3 are built from source the first time, and kept until
+      # linux/clonsol.sh (which pins their versions) or flake.lock (which
+      # pins raclette's) changes.
       - name: Cache SBCL, SDL, Quicklisp and downloads
         uses: actions/cache@v6
         with:
           path: .linux
-          key: linux-${{ hashFiles('linux/clonsol.sh') }}
+          key: linux-${{ hashFiles('linux/clonsol.sh', 'flake.lock') }}
 
       - name: Set up
         run: linux/clonsol.sh setup
@@ -96,15 +97,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # gcc and libffi: cffi-libffi (which sdl2-ttf uses) compiles a small C
-      # program when it is built, and libffi-8.dll is shipped with clonsol.exe.
-      - uses: msys2/setup-msys2@v2
-        id: msys2
-        with:
-          msystem: MINGW64
-          update: false
-          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-libffi
-
       - name: Install SBCL
         run: |
           $msi = "$env:RUNNER_TEMP\sbcl.msi"
@@ -118,11 +110,9 @@ jobs:
           path: |
             .windows/quicklisp
             .windows/downloads
-          key: windows-${{ env.SBCL_VERSION }}-${{ hashFiles('windows/clonsol.ps1') }}
+          key: windows-${{ env.SBCL_VERSION }}-${{ hashFiles('windows/clonsol.ps1', 'flake.lock') }}
 
       - name: Set up
-        env:
-          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
         run: ./windows/clonsol.ps1 setup
 
       # TEMP on the runner is an 8.3 short name on C: (C:\Users\RUNNER~1\...),
@@ -131,7 +121,6 @@ jobs:
       # path on the checkout's drive.
       - name: Unit tests
         env:
-          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
           CLONSOL_TIMING_TESTS: '1'
@@ -140,8 +129,6 @@ jobs:
         run: ./windows/clonsol.ps1 test
 
       - name: Package
-        env:
-          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
         run: ./windows/clonsol.ps1 package
 
       # The zip alone, with nothing else on PATH, starts, draws and plays on
@@ -164,10 +151,9 @@ jobs:
           if (-not ($report -match '^video driver: dummy')) { throw 'no video' }
           if (-not ($report -match '^audio driver: dummy at 22050 Hz')) { throw 'no audio' }
           if (-not ($report -match '^UI font: .*JetBrainsMono-Regular\.ttf')) { throw 'no font' }
-          # The licences: clonsol's, the DLLs' (with FreeType and HarfBuzz) and the Lisp libraries'.
+          # The licences: clonsol's, SBCL's, SDL's, the fonts' and the Lisp libraries'.
           $licences = Get-Content -Raw -Encoding utf8 "$env:RUNNER_TEMP\check\clonsol-windows-x64\LISENSER.txt"
-          foreach ($part in @('MIT License', 'SBCL ', 'SDL2_ttf ', 'The FreeType Project', 'HarfBuzz',
-                              'libffi', 'JetBrains Mono', 'hunchentoot', 'cl-sdl2')) {
+          foreach ($part in @('MIT License', 'SBCL ', 'SDL3 ', 'JetBrains Mono', 'raclette', 'Dear ImGui', 'hunchentoot')) {
             if (-not $licences.Contains($part)) { throw "LISENSER.txt says nothing of $part" }
           }
 

@@ -119,13 +119,14 @@ the TOP, where a phone's buttons do not cover a long text."
 (defun run-owed-frames ()
   "Run the game's frames that are due. Drawing is what takes time, so when the
 page has fallen behind it catches up by up to four frames that are not drawn:
-the picture gets jerkier, but the game keeps its speed (item 125)."
+the picture gets jerkier, but the game keeps its speed (item 125). True if any ran."
   (setf *owed* (min 5 (+ *owed* (* (rl:frame-time) *frame-rate*))))
   (when (>= *owed* 1)
     (loop while (>= *owed* 1)
           do (decf *owed*)
              (player-frame (< *owed* 1) nil))
-    (copy-screen)))
+    (copy-screen)
+    t))
 
 (defun keep-sound-whole ()
   "Have more sound wait after a frame that took longer than what waited, which was
@@ -134,14 +135,24 @@ close to the picture (item 125)."
   (when (> (rl:frame-time) rl:*sound-ahead*)
     (setf rl:*sound-ahead* (min 0.3 (+ rl:*sound-ahead* 0.03)))))
 
+(defvar *look* nil "What the picture shown depends on, besides the game's screen.")
+
 (defun frame ()
-  "One frame of the page."
+  "One frame of the page. A screen shows two of them or more for each of a game's, and
+a picture with nothing new in it is not drawn again."
   (read-events)
   (read-pads)
+  (when *begun* (keep-sound-whole))
+  (let ((new (and *begun* (run-owed-frames)))
+        (look (list *begun* (player-error) (rl:window-width) (rl:window-height) (rl:window-density))))
+    (cond ((or new (not (equal look *look*)))
+           (setf *look* look)
+           (draw-page))
+          (t (rl:keep-picture)))))
+
+(defun draw-page ()
+  "Draw the game, or what is wrong with it."
   (rl:clear rl:+black+)
-  (when *begun*
-    (keep-sound-whole)
-    (run-owed-frames))
   ;; The game's screen has the error too, cut to fit; the page shows all of it.
   (cond ((player-error) (draw-notice (game-title) (player-error) #xF5C9A0FF :top t))
         (t (draw-screen)

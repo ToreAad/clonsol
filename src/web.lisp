@@ -165,8 +165,8 @@ upper half block, or a full block."
 
 (defun free-web-ui (web)
   (when (web-ui web)
-    (free-surface-ui (web-ui web) (web-target web))
-    (setf (web-ui web) nil (web-target web) nil (web-free web) nil)))
+    (close-ui (web-ui web))
+    (setf (web-ui web) nil (web-free web) nil)))
 
 (defun forget-web-client (web)
   "Let the browser go: stop its sender, release what it held, free its UI
@@ -224,12 +224,11 @@ and tell the page the text size it got."
     (unless (and (web-ui web) (= width (ui-width (web-ui web))) (= height (ui-height (web-ui web)))
                  (= size (ui-size (web-ui web))))
       (free-web-ui web)
-      (multiple-value-bind (ui target) (make-surface-ui width height :size size)
-        (let ((free (sb-concurrency:make-mailbox :name "clonsol web pixels")))
-          (dotimes (i 2)
-            (sb-concurrency:send-message
-             free (make-array (* width height) :element-type '(unsigned-byte 32))))
-          (setf (web-ui web) ui (web-target web) target (web-free web) free))))
+      (let ((free (sb-concurrency:make-mailbox :name "clonsol web pixels")))
+        (dotimes (i 2)
+          (sb-concurrency:send-message
+           free (make-array (* width height) :element-type '(unsigned-byte 32))))
+        (setf (web-ui web) (make-memory-ui width height :size size) (web-free web) free)))
     (setf (seat-touch-row (web-seat web)) (round (* *web-touch-points* dpr) 100))
     (when (web-outbox web)
       (sb-concurrency:send-message (web-outbox web) (list (zoom-message (web-zoom-given size dpr))))))

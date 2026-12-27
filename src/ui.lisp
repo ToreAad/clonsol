@@ -940,8 +940,7 @@ uploaded again only when the sheet is not as it was then (item 148)."
   (let ((canvas (ui-canvas (if see-through :see-through-sheet :sheet) +sheet-size+ +sheet-size+))
         (sheet (shown-sheet)))
     (unless (same-cells-p sheet (canvas-kept canvas))
-      (update-canvas canvas sheet (if see-through *see-through-palette* *argb-palette*))
-      (when see-through (see-through-canvas canvas))
+      (update-canvas canvas sheet (if see-through *see-through-palette* *color-palette*))
       (setf (canvas-kept canvas) (copy-seq sheet)))
     canvas))
 

@@ -53,7 +53,7 @@ reached none since the last time, interrupt it."
       (sb-thread:join-thread thread :default nil))))
 
 (defun escape-pressed-p ()
-  "Read SDL's events here, on the busy main thread, and look for Esc. Other
+  "Read the window's events here, on the busy main thread, and look for Esc. Other
 keys stay queued for the console and editors."
   (when *platform*
     (poll-events)

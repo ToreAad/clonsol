@@ -1,7 +1,7 @@
 (in-package #:clonsol.console)
 
 ;;; The frame loop (design.md, "Threading model"): one place where everything
-;;; runs. Each frame it reads SDL events, runs queued work and Slynk
+;;; runs. Each frame it reads the window's events, runs queued work and Slynk
 ;;; requests, then the console's parts: its keys, the phone, the cart's
 ;;; callbacks, the screen, autosave. Those parts load after the loop
 ;;; (screens.lisp), so they are given to it in *FRAME-PARTS* and

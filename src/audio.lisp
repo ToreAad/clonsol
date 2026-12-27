@@ -1,7 +1,7 @@
 (in-package #:clonsol.console)
 
-;;; The audio thread (design.md, "Audio model", "Output"). It keeps SDL's
-;;; audio queue between 2048 and 4096 samples, rendering blocks of 512 from
+;;; The audio thread (design.md, "Audio model", "Output"). It keeps the
+;;; device's queue between 2048 and 4096 samples, rendering blocks of 512 from
 ;;; the sound effect bank. It reads data only and never calls user code;
 ;;; the main thread sends it commands through a mailbox.
 
@@ -55,11 +55,11 @@ must not keep the thread rendering (item 067)."
 
 (defun start-audio (&optional (platform *platform*))
   "Start the audio thread for PLATFORM's audio device, if it has one."
-  (when (and platform (platform-audio-device platform) (null *audio-thread*))
+  (when (and platform (platform-audio-output platform) (null *audio-thread*))
     (let ((state *audio-state*))
       (setf *audio-running* t
             *audio-send* #'send-to-audio-thread
-            *audio-thread* (sb-thread:make-thread (lambda () (with-sdl (audio-loop state platform)))
+            *audio-thread* (sb-thread:make-thread (lambda () (audio-loop state platform))
                                                   :name "clonsol audio")))))
 
 (defun stop-audio ()
@@ -80,6 +80,6 @@ plays carries on, since the audio state is kept."
   (start-audio platform))
 
 (defun restart-audio-if-needed (&optional (platform *platform*))
-  "Restart the audio when an audio device came or went (item 067)."
+  "Restart the audio when a device came and none was open (item 067)."
   (when (and platform (platform-audio-stale platform))
     (restart-audio platform)))

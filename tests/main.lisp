@@ -65,12 +65,6 @@
       (is (string= "" stdout))
       (is (search "--web-owner needs --web-url" stderr)))))
 
-(test sdl-libraries-are-loaded
-  ;; The image must have libSDL2 and libSDL2_ttf open: the executable
-  ;; reopens them at startup, which is what nix/package.nix wraps for.
-  (is (cffi:foreign-library-loaded-p 'sdl2::libsdl2))
-  (is (cffi:foreign-library-loaded-p 'sdl2-ttf::libsdl2-ttf)))
-
 (test no-function-is-defined-twice
   ;; Every source file is in the one package, so a second DEFUN of a name
   ;; quietly replaces the first.

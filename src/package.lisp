@@ -100,11 +100,11 @@
            #:draw-canvas-region #:draw-checker #:draw-faded-canvas-region #:draw-console #:draw-game-screen #:draw-inspector #:draw-watches
            #:failure-reason #:fallback-restart #:first-start-p #:frame-finish #:frame-info-args
            #:frame-info-call #:frame-info-file #:frame-info-line #:frame-info-locals #:frame-info-name #:frame-period
-           #:frame-restart-problem #:frame-start #:free-surface-ui #:function-name-symbol #:game-of-open-cart-p
+           #:frame-restart-problem #:frame-start #:function-name-symbol #:game-of-open-cart-p
            #:handle-console-keys #:hidden-frame-count #:hover #:hover-shown #:hover-since #:hover-widget #:inspect-value
-           #:install-example-carts #:item-index #:key-name-keyword #:lisp-runs #:nested-frames #:make-console
+           #:install-example-carts #:item-index #:key-keyword #:lisp-runs #:nested-frames #:make-console
            #:make-frame-stats #:make-greeting-console #:make-hover #:make-pending-press #:make-seat
-           #:clamp-font-size #:font-cell-size #:font-cell-width #:make-surface-ui #:make-ui-canvas #:mark #:maybe-autosave #:maybe-check-unsaved
+           #:clamp-font-size #:font-cell-size #:font-cell-width #:make-memory-ui #:mark #:maybe-autosave #:maybe-check-unsaved
            #:mouse-state-button #:mouse-state-down #:mouse-state-x #:mouse-state-y #:newline #:notice #:number-token-p
            #:open-platform #:open-window-ui #:operator-before #:own-restart-p #:panel #:panel-choice
            #:panel-all-frames #:panel-condition #:panel-expanded #:panel-focus #:panel-frames #:panel-item
@@ -126,7 +126,7 @@
            #:struct-redefinition #:symbol-chars-p #:symbol-hint #:take-disk-changes #:ui
            #:ui-canvas #:ui-cell-width #:ui-clear #:ui-columns #:ui-dirty #:ui-fill-rect #:ui-font-path
            #:ui-height #:ui-line #:ui-line-height #:ui-rect #:ui-rows #:ui-size #:ui-text
-           #:ui-faint-line #:ui-text-runs #:ui-width #:*see-through-palette* #:canvas-kept #:update-canvas-region #:see-through-canvas #:update-canvas #:update-watches #:user-frame-p #:user-package #:valid-cart-name-p
+           #:ui-faint-line #:ui-text-runs #:ui-width #:*see-through-palette* #:*color-palette* #:canvas-kept #:update-canvas-region #:update-canvas #:update-watches #:user-frame-p #:user-package #:valid-cart-name-p
            #:wait-for-frame #:watch-click #:watch-strip-height #:widget #:with-cart-output
            #:with-console-io #:with-debugger #:with-eval-restarts #:with-seat #:with-ui-clip
            ;; For the list of games (item 168)

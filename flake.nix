@@ -14,7 +14,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # The window, input and sound of a game in a browser (backlog item 203).
+    # The window, drawing, input and sound, on the desktop and in a browser.
     raclette = {
       url = "github:ToreAad/raclette";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -30,10 +30,13 @@
 
       extraLisp = pkgs: pkgs.callPackage ./nix/lisp-packages.nix { };
 
+      # raclette for that SBCL, and SDL3, the library it opens.
+      racletteLisp = pkgs: raclette.packages.${pkgs.stdenv.hostPlatform.system}.raclette;
+      sdl = pkgs: "${nixpkgs.lib.getLib pkgs.sdl3}/lib/${if pkgs.stdenv.hostPlatform.isDarwin then "libSDL3.0.dylib" else "libSDL3.so.0"}";
+
       # SBCL with everything dev.lisp, test.lisp and build.lisp need.
       devSbcl = pkgs: pkgs.sbcl.withPackages (ps: [
-        ps.sdl2
-        ps.sdl2-ttf
+        (racletteLisp pkgs)
         ps.slynk
         ps.dissect
         ps.fiveam
@@ -56,6 +59,7 @@
         } ''
           export HOME=$TMPDIR
           export CLONSOL_FONT_DIR=${fontDir pkgs}
+          export RACLETTE_SDL3=${sdl pkgs}
           export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           cp -r ${self} src
           chmod -R u+w src
@@ -69,6 +73,8 @@
       packages = forAllSystems (pkgs: rec {
         clonsol = pkgs.callPackage ./nix/package.nix {
           clint = clint.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          raclette = racletteLisp pkgs;
+          sdl = sdl pkgs;
           inherit web-player;
         };
         default = clonsol;
@@ -84,6 +90,8 @@
       overlays.default = final: _prev: {
         clonsol = final.callPackage ./nix/package.nix {
           clint = clint.packages.${final.stdenv.hostPlatform.system}.default;
+          raclette = racletteLisp final;
+          sdl = sdl final;
         };
       };
 
@@ -108,6 +116,7 @@
             shellHook = ''
               export CL_SOURCE_REGISTRY="$PWD//"
               export CLONSOL_FONT_DIR=${fontDir pkgs}
+              export RACLETTE_SDL3=${sdl pkgs}
               ${pkgs.callPackage ./nix/gl-fallback.nix { }}
             '';
           };
@@ -123,7 +132,7 @@
           tests = lispCheck pkgs "tests"
             "sbcl --noinform --non-interactive --no-userinit --load test.lisp";
 
-          # The installed executable starts: its wrapper finds SDL2 and SDL2_ttf.
+          # The installed executable starts: its wrapper has what the image opens.
           executable = pkgs.runCommand "clonsol-executable" { nativeBuildInputs = [ pkgs.desktop-file-utils ]; } ''
             export HOME=$TMPDIR
             ${clonsol}/bin/clonsol --version | grep -qx 'clonsol ${clonsol.version}'

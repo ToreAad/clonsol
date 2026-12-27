@@ -18,7 +18,7 @@
 
 (defvar *in-critical-section* nil
   "True while the main thread is in clonsol's own code that an interrupt must
-not enter: SDL calls, input, the work queue, the audio mailbox, drawing the UI.")
+not enter: calls to raclette, input, the work queue, the audio mailbox, drawing the UI.")
 
 (defmacro critical-section (&body body)
   "Run BODY where the watchdog's interrupt leaves the main thread alone."

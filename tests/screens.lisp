@@ -114,8 +114,8 @@
 (test a-font-that-does-not-open-leaves-the-ui-as-it-was
   (with-surface-ui (:size 16)
     (sb-int:encapsulate 'clonsol::open-ui-font 'fail
-                        (lambda (function size &optional (style :regular))
-                          (if (eq style :bold) (error "no font") (funcall function size style))))
+                        (lambda (function style)
+                          (if (eq style :bold) (error "no font") (funcall function style))))
     (unwind-protect
          (signals error (clonsol::load-fonts clonsol::*ui* 20))
       (sb-int:unencapsulate 'clonsol::open-ui-font 'fail))

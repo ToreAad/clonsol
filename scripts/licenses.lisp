@@ -7,7 +7,7 @@
 ;;;;   (write-licenses "dist/.../LISENSER.txt" ".linux/licenses/")
 ;;;;
 ;;;; It writes clonsol's licence, then each file in the native directory
-;;;; (SBCL, SDL, FreeType, libffi, the font, the Quicklisp client: whatever
+;;;; (SBCL, SDL, the fonts, the Quicklisp client: whatever
 ;;;; the platform's script gathered there, named "<what>.txt"), then the
 ;;;; licence of every Lisp library the executable holds, read from the
 ;;;; library's own source: its licence files, or else the licence section
@@ -15,7 +15,7 @@
 ;;;; the licence its system definition names. A library with none of these
 ;;;; stops the build, so no package goes out without its notice.
 
-(defparameter *licence-file-names* '("licence" "license" "copying" "copyright" "unlicense"))
+(defparameter *licence-file-names* '("licence" "license" "copying" "copyright" "unlicense" "notice"))
 
 (defun licence-file-p (path)
   (let ((name (string-downcase (pathname-name path))))
@@ -26,11 +26,12 @@
                      (uiop:read-file-string path :external-format :utf-8)))
 
 (defun project-root (system)
-  "The directory under Quicklisp's software/ holding SYSTEM, or nil for a
-system that is not from Quicklisp (SBCL's contribs, ASDF, clonsol)."
+  "The directory under Quicklisp's software/ or local-projects/ (raclette)
+holding SYSTEM, or nil for one that is in neither (SBCL's contribs, ASDF, clonsol)."
   (let* ((source (asdf:system-source-directory system))
          (directory (and source (pathname-directory source)))
-         (at (position "software" directory :test #'equal)))
+         (at (position-if (lambda (name) (member name '("software" "local-projects") :test #'equal))
+                          directory)))
     (when (and at (> (length directory) (1+ at)))
       (make-pathname :directory (subseq directory 0 (+ at 2))
                      :name nil :type nil :defaults source))))

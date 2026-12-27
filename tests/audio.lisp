@@ -149,40 +149,26 @@
         (sb-ext:timeout () nil))
       (is (eq :returned result)))))
 
-(defun push-audio-device-event (type which &key (capture 0))
-  "Put an SDL audio device added or removed event into SDL's event queue."
-  (clonsol::with-sdl
-    (sdl2:with-sdl-event (event type)
-      (setf (plus-c:c-ref event sdl2-ffi:sdl-event :adevice :which) which
-            (plus-c:c-ref event sdl2-ffi:sdl-event :adevice :iscapture) capture)
-      (sdl2:push-event event))))
-
 (defun audio-events-step ()
-  "Read SDL's events and restart the audio if a device came or went, as a frame does."
+  "Read the window's events and restart the audio if a device came, as a frame does."
   (clonsol::poll-events)
   (clonsol::restart-audio-if-needed))
 
-(test sound-comes-back-when-the-audio-device-is-removed
+(test an-open-device-is-kept-when-another-comes
+  ;; raclette's output follows the user to another device by itself (item 067).
   (with-headless-platform ()
     (with-test-audio
       (clonsol::start-audio)
       (unwind-protect
-           (let ((device (clonsol::platform-audio-device clonsol::*platform*)))
-             (push-audio-device-event :audiodeviceadded 0)
-             (push-audio-device-event :audiodeviceremoved (1+ device))
-             (push-audio-device-event :audiodeviceremoved device :capture 1)
-             (clonsol::poll-events)
-             (is (not (clonsol::platform-audio-stale clonsol::*platform*))
-                 "another device, or a microphone, changes nothing")
-             (push-audio-device-event :audiodeviceremoved device)
-             (clonsol::poll-events)
-             (is (clonsol::platform-audio-stale clonsol::*platform*) "the open device went")
-             (clonsol::restart-audio-if-needed)
-             (is (not (clonsol::platform-audio-stale clonsol::*platform*)))
-             (is (clonsol::platform-audio-device clonsol::*platform*) "reopened")
+           (let ((output (clonsol::platform-audio-output clonsol::*platform*)))
+             (post-events '(:sound-device-added))
+             (audio-events-step)
+             (is (eq output (clonsol::platform-audio-output clonsol::*platform*)))
+             (clonsol::restart-audio)
+             (is (not (eq output (clonsol::platform-audio-output clonsol::*platform*))) "opened again")
              (is (sb-thread:thread-alive-p clonsol::*audio-thread*))
              (sleep 0.1)
-             (is (plusp (clonsol::queued-audio-samples)) "the new device is fed"))
+             (is (plusp (clonsol::queued-audio-samples)) "the new output is fed"))
         (clonsol::stop-audio)))))
 
 (test sound-starts-when-a-device-comes-after-start
@@ -194,17 +180,17 @@
       (is (null clonsol::*audio-thread*))
       (unwind-protect
            (progn
-             (push-audio-device-event :audiodeviceadded 0)
+             (post-events '(:sound-device-added))
              (audio-events-step)
-             (is (clonsol::platform-audio-device clonsol::*platform*))
+             (is (clonsol::platform-audio-output clonsol::*platform*))
              (is (sb-thread:thread-alive-p clonsol::*audio-thread*)))
         (clonsol::stop-audio)))))
 
 (test a-platform-without-sound-opens-no-device
   (with-headless-platform (:audio nil)
-    (push-audio-device-event :audiodeviceadded 0)
+    (post-events '(:sound-device-added))
     (audio-events-step)
-    (is (null (clonsol::platform-audio-device clonsol::*platform*)))))
+    (is (null (clonsol::platform-audio-output clonsol::*platform*)))))
 
 ;;; Item 073: bad sound data never stops the other channels.
 

@@ -1,12 +1,13 @@
 # The clonsol executable, built with SBCL from nixpkgs (no Quicklisp or Qlot).
-{ lib, stdenv, callPackage, makeWrapper, sbcl, SDL2, SDL2_ttf, openssl, libffi, jetbrains-mono,
+# RACLETTE is the Lisp library, and SDL the path of SDL3, which it opens.
+{ lib, stdenv, callPackage, makeWrapper, sbcl, raclette, sdl, openssl, jetbrains-mono,
   clint ? null,
   web-player ? null }:
 let
   extraLisp = callPackage ./lisp-packages.nix { inherit sbcl; };
   glFallback = callPackage ./gl-fallback.nix { };
   lisp = sbcl.withPackages (ps:
-    [ ps.sdl2 ps.sdl2-ttf ps.slynk ps.dissect ps.hunchentoot ps.hunchensocket ps.zpng
+    [ raclette ps.slynk ps.dissect ps.hunchentoot ps.hunchensocket ps.zpng
       ps.flexi-streams ] ++ lib.filter lib.isDerivation (lib.attrValues extraLisp));
 in
 stdenv.mkDerivation {
@@ -32,9 +33,9 @@ stdenv.mkDerivation {
     runHook postBuild
   '';
 
-  # The saved core reopens libSDL2, libSDL2_ttf, and cl+ssl's libssl and
-  # libcrypto (Hunchentoot's) and CFFI's libffi by soname when it starts, so
-  # they must be on LD_LIBRARY_PATH at run time, not only at build time.
+  # raclette opens SDL3 with the first window, from RACLETTE_SDL3. The saved
+  # core reopens cl+ssl's libssl and libcrypto (Hunchentoot's) by soname when it
+  # starts, so they must be on LD_LIBRARY_PATH at run time, not only at build time.
   # Without nixpkgs' OpenSSL there, a distribution's own libssl.so.3 is
   # opened, and the image faults before its toplevel runs.
   # The example carts are installed read-only and copied when first opened.
@@ -50,7 +51,8 @@ stdenv.mkDerivation {
     # The Norwegian user guide, function reference and music guide, for reading offline.
     install -Dm644 -t $out/share/doc/clonsol docs/brukerveiledning.md docs/funksjoner.md docs/musikk.md
     makeWrapper $out/libexec/clonsol $out/bin/clonsol \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ SDL2 SDL2_ttf openssl libffi ]} \
+      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ openssl ]} \
+      --set-default RACLETTE_SDL3 ${sdl} \
       --set-default CLONSOL_FONT_DIR ${jetbrains-mono}/share/fonts/truetype \
       --set-default CLONSOL_EXAMPLES_DIR $out/share/clonsol/carts \
       ${lib.optionalString (glFallback != "") "--run ${lib.escapeShellArg glFallback}"} \

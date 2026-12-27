@@ -48,15 +48,15 @@ export of finished games was a non-goal until 2026-11-28 and is now planned
 
 | Decision | Choice | Decided |
 |---|---|---|
-| Platform library | SDL2 through `cl-sdl2` from nixpkgs (nixpkgs has no SBCL raylib bindings) | 2026-11-22, verified loading under Nix |
+| Platform library | [raclette](https://github.com/ToreAad/raclette), the author's Common Lisp library of windows and drawing, over SDL3 and OpenGL; the browser's player uses it too. Until 2026-12-27 SDL2 through `cl-sdl2` | 2026-12-27, by the user |
 | API names | English, short, PICO-8-style (`spr`, `btn`, `sfx`) | 2026-11-22, by the user |
 | User interface text | Norwegian (bokmål) | 2026-11-22 |
 | Game resolution | 128×128, 16 colours; PICO-8-like limits on sprites, map and sound | 2026-11-22, by the user |
 | Editors, console and panels | drawn at full window resolution with a readable antialiased monospace font, not on a pixel screen | 2026-11-22, by the user |
-| UI font | JetBrains Mono from nixpkgs (OFL), through SDL2_ttf; size adjustable | 2026-11-22, verified rendering æøå under Nix |
+| UI font | JetBrains Mono from nixpkgs (OFL), drawn by raclette; size adjustable | 2026-11-22; raclette 2026-12-27 |
 | Frame rate | 30 fps default, 60 fps per cart; the console and the editors at 60 | 2026-11-22; the UI's rate 2026-12-16 |
 | Cart format | a directory of readable Lisp files, with a single-file bundle for sharing | 2026-11-22 |
-| Audio | 22050 Hz mono synth, 4 channels, pushed with `SDL_QueueAudio` from a data-only audio thread | 2026-11-22, `SDL_QueueAudio` verified available |
+| Audio | 22050 Hz mono synth, 4 channels, queued from a data-only audio thread (raclette's `queue-samples`) | 2026-11-22; raclette 2026-12-27 |
 | Build and dependencies | Nix flake, dependencies from nixpkgs | 2026-11-22, by the user |
 
 ## Architecture
@@ -69,11 +69,11 @@ One SBCL image holds everything:
 |  main thread                                       audio thread            |
 |  +--------------------------------------------+    +--------------------+  |
 |  | frame loop                                 |    | sequencer + synth  |  |
-|  |  - SDL events -> input state               |    | reads sfx/music    |  |
+|  |  - window events -> input state            |    | reads sfx/music    |  |
 |  |  - work queue (REPL, editors, Slynk)       |    | data only          |  |
-|  |  - cart update/draw  (user code)           |--->| SDL_QueueAudio     |  |
+|  |  - cart update/draw  (user code)           |--->| queue-samples      |  |
 |  |  - editors and console (drawn in Lisp)     | commands (mailbox)      |  |
-|  |  - present framebuffer (SDL, software)     |    +--------------------+  |
+|  |  - present framebuffer (raclette)          |    +--------------------+  |
 |  +--------------------------------------------+                            |
 |        ^                                           watchdog thread         |
 |        | queued requests                           +--------------------+  |
@@ -106,8 +106,8 @@ Flat `src/` directory in serial load order, as in spectacl and clint:
 | `audio-mix.lisp` | the audio state with its commands and the game's sound API |
 | `game.lisp`, `cart-data.lisp`, `player.lisp` | the game's clock and callbacks; what a cart holds, read from text; the player that runs a cart a frame at a time (items 097, 098) |
 | `places.lisp` | where clonsol keeps files: the data directory, carts, backups, examples, the user's own files (item 110) |
-| `platform.lisp` | window, events, renderer, presentation, audio device (with `ui-render.lisp`, the only code that calls SDL) |
-| `ui-render.lisp` | the UI layer: window-resolution drawing, TTF glyph atlas, themes, scaling of pixel canvases |
+| `platform.lisp` | window, events, presentation, audio device (with `ui-render.lisp`, the only code of the console that calls raclette) |
+| `ui-render.lisp` | the UI layer: window-resolution drawing, text in cells, themes, scaling of pixel canvases |
 | `audio.lisp` | the audio thread |
 | `seat.lisp` | the shell's state per screen and pointer: the window's and the phone's seats (item 108) |
 | `scrollback.lisp` | the console's model and writing lines into its scrollback (`console-say`), for everything that tells the user something (item 110) |
@@ -148,8 +148,10 @@ console's parts), `*enter-seat-hook*` (entering a seat lays out the
 editors).
 
 Pure-Lisp subsystems (graphics, font, input model, synth, sequencer, cart
-I/O, editor models) never call SDL, so they are tested without a display or
-a sound card. Only `platform.lisp` and `ui-render.lisp` call SDL.
+I/O, editor models) never call raclette, so they are tested without a display or
+a sound card. Only `platform.lisp` and `ui-render.lisp` call
+raclette, by its nickname `rl`, and the page that plays a game in a browser
+(`web/page.lisp`).
 
 ### Packages
 
@@ -204,11 +206,11 @@ Nix check `help` drives a headless clonsol with spectacl.
 
 ## Threading model
 
-**The main thread runs all user code.** It initialises SDL, polls events,
+**The main thread runs all user code.** It opens the window, polls events,
 runs the frame loop, and runs every evaluation: cart callbacks, REPL input,
 Ctrl-Enter in the code editor, and Slynk requests. User code therefore
-never races with the game, and SDL video calls always come from the thread
-that initialised SDL.
+never races with the game, and only the thread that opened the window
+draws in it.
 
 **Work queue.** Other threads hand work to the main thread through a queue
 (mutex and condition variable). `(call-in-main-thread fn)` enqueues `fn`,
@@ -239,7 +241,7 @@ and an `slynk:*eval-for-emacs-wrappers*` function hands each evaluation,
 with the bindings Slynk made for it, to the main thread with
 `call-in-main-thread`; requests still run between frames.
 
-**Frame loop** (`loop.lisp`). Each frame: SDL events into the input model,
+**Frame loop** (`loop.lisp`). Each frame: the window's events into the input model,
 the input frame step, the work queue, Slynk, then the console's parts in
 `*frame-parts*` (keys, the phone, the cart's `update` and `draw`) and
 `*finish-parts*` (the screen and its presentation, autosave, the check for
@@ -289,7 +291,7 @@ its picture, which follows what changes; what it presses and types is
 dropped while the window waits, and its status row says why. A closed
 window ends a nested loop as it ends the frame loop.
 
-**Audio thread.** A Lisp thread keeps the SDL audio queue topped up. It reads
+**Audio thread.** A Lisp thread keeps the audio queue topped up. It reads
 sound effect and music data and never calls user code (see "Audio model").
 
 **Watchdog thread.** Watches for a main thread that has not finished a
@@ -314,9 +316,9 @@ panel, the inspector, menus and tooltips draw here.
 
 - **Resolution:** the window's own resolution, at any size, following the
   window as it is resized.
-- **Text:** JetBrains Mono (regular and bold) rendered with SDL2_ttf,
-  antialiased, through a glyph atlas built once per font size so drawing a
-  screen of code is a series of texture copies. It has clearly distinct
+- **Text:** JetBrains Mono (regular and bold) drawn by raclette,
+  antialiased, from an atlas each glyph is put in the first time it is used, so
+  drawing a screen of code is one batch of small rectangles. It has clearly distinct
   parentheses, brackets and quotes, and covers æ, ø and å. The default size
   is chosen from the window height (about 45 lines of code on a 1080-pixel
   window); Ctrl-+ and Ctrl-- change it, and the choice is saved in
@@ -346,11 +348,13 @@ panel, the inspector, menus and tooltips draw here.
   note in F6, the sixteenth in F7 (`editor-update`, item 144).
 
 Details settled in item 034 (`src/ui-render.lisp`):
-- A `ui` context holds the renderer, its size in pixels, the regular and
-  bold fonts and an atlas texture for each. The atlas holds ASCII, Latin-1
-  (with æ, ø, å) and some punctuation, drawn white, so coloured text is a
-  colour-modulated copy; other characters get a texture of their own the
-  first time, and characters the font lacks are drawn as `?`.
+- A `ui` context holds the window it draws in (raclette's, on the desktop or
+  in memory), its size in pixels, its clip, and the regular and bold fonts with
+  the size of a cell: the width is six tenths of the font size, rounded, and the
+  line 1.32 times it, rounded up, as they were with SDL2_ttf. Text is drawn a
+  cell at a time, so a line of code keeps its columns at every size, and
+  characters the font lacks are drawn as `?`. `ui-clear` begins a new picture;
+  what is drawn after it is added on top until the picture is presented.
 - Layout is in text cells: `ui-cell-width`, `ui-line-height`,
   `text-cell-position` and `pixel-text-cell` map between cells and pixels.
 - The default font size is the window height / 45 / (4/3) pixels (18 on a
@@ -365,24 +369,25 @@ Details settled in item 034 (`src/ui-render.lisp`):
   8, `:warning` 9, `:ok` 11, `:comment` 6, `:string` 11, `:number` 14,
   `:keyword` 13, `:definition` 12, and `:parens` (12 11 10 9 14 13) for
   rainbow parentheses.
-- Canvases are streaming textures with nearest-neighbour scaling, drawn at
+- Canvases are raclette images with nearest-neighbour scaling, drawn at
   an integer zoom (`fit-zoom`) or stretched.
 - When no game runs, the frame loop draws the UI only when it is marked
   dirty (`request-redraw`, a resize, stopping a game); a running game is
   presented every frame. Esc stops a running game.
-- Tests draw on an in-memory surface with `make-surface-ui`. Verified
-  2026-11-22: a full 1920×1080 screen of coloured code (45 lines) redraws in
-  about 20 ms with the software renderer in the build container.
+- Tests draw on a window in memory with `make-memory-ui`, and the phone's
+  picture is such a window too; raclette draws both on the processor.
+- Measured 2026-12-27 on the development machine (Intel UHD 620, Wayland, a
+  1280×800 window), drawing a tab and presenting it: the console 0.2 ms, the map
+  0.6 ms, a screen of code 0.7 ms, about as with SDL2. In memory, with the picture read
+  back: from 3.5 to 8.5 ms, and the phone's from 9 to 16 ms.
 
 **Presentation.** The game framebuffer is converted from palette indices to
-RGBA in Lisp and uploaded to a streaming texture. clonsol first tries SDL's
-accelerated renderer and falls back to the **software renderer** if that
-fails. On non-NixOS hosts such as Fedora the dev shell and the
-executable's wrapper point EGL at Mesa from nixpkgs (see "Platform
-findings"), since under Wayland neither renderer works without it. A
+RGBA in Lisp and uploaded as an image. raclette draws with OpenGL 3.3, and
+where there is none it draws on the processor and SDL shows the picture. On
+non-NixOS hosts such as Fedora the dev shell and the executable's wrapper point
+EGL at Mesa from nixpkgs (see "Platform findings"). A
 running game is shown full-window at the
-largest integer scale that fits, letterboxed. Item 003 verifies both
-renderers on the development machine and records the drivers used.
+largest integer scale that fits, letterboxed.
 
 **Default window:** 1280×800, resizable, fullscreen toggle with F11. The
 window has no minimum size: every tab and the restart panel draw at any
@@ -391,17 +396,20 @@ clamped to zero), so shrinking the window never stops the UI drawing.
 
 ### Platform findings (item 003)
 
-- SDL is initialised with `sdl2:init*`, not `sdl2:init`: the latter starts a
-  thread of cl-sdl2's own and routes calls through it, while clonsol's main
-  thread must be SDL's thread. Every SDL call runs inside `with-sdl`, which
-  masks float traps (as C libraries expect) and sets the flag the interrupt
-  handler checks.
-- Renderer: `SDL_CreateRenderer` with `SDL_RENDERER_ACCELERATED` first, then
-  the software renderer; `CLONSOL_RENDERER=software` forces the software
-  renderer. The game texture uses nearest-neighbour scaling.
-- Audio: the default device opened at 22050 Hz, S16, mono, 512-sample
-  buffers, no callback, fed with `SDL_QueueAudio`. If it cannot be opened,
-  clonsol runs without sound.
+- The window, the events and the sound are raclette's (`src/own-loop.lisp` in
+  its source): clonsol keeps its own frame loop, asks for events with
+  `window-events`, draws with `with-drawing` and shows with `show-window`. Every
+  such call is in a `critical-section`, so the interrupt handler never lands
+  inside raclette, SDL or the graphics driver. raclette masks float traps
+  around C itself.
+- raclette opens SDL3 when the first window opens, not when the image starts:
+  from `RACLETTE_SDL3`, else beside the executable, else by its soname.
+- The window counts in pixels (`:in-pixels`), as clonsol's layout does.
+- Renderer: OpenGL 3.3, then raclette's own; `CLONSOL_RENDERER=software`
+  forces the latter.
+- Audio: the default device opened at 22050 Hz, S16, mono, no callback, fed with
+  `queue-samples`. SDL3 moves it to another device by itself when the user
+  does. If it cannot be opened, clonsol runs without sound.
 - `clonsol --selftest` opens the window, shows a test pattern with a line of
   UI text, plays a 440 Hz square wave for two seconds and prints the video
   driver, renderer, audio driver and font in use.
@@ -415,50 +423,43 @@ clamped to zero), so shrinking the window never stops the UI drawing.
 - Verified 2026-11-22 headless with SDL's dummy drivers (video `dummy`,
   renderer `software`, audio `dummy` at 22050 Hz), in `nix flake check`
   (check `selftest`) and in the unit tests, which read the presented window
-  back with `SDL_RenderReadPixels`.
-- nixpkgs' SDL2 is `sdl2-compat` over SDL3. Under Wayland SDL3 builds every
-  renderer on EGL, the software one included, and libglvnd from the store
-  looks for EGL vendors only under `/run/opengl-driver`, which exists only
-  on NixOS. On Fedora every `SDL_CreateRenderer` therefore failed with
-  "Parameter 'renderer' is invalid". `nix/gl-fallback.nix` sets
+  back.
+- Under Wayland a window needs EGL, and libglvnd from the store looks for EGL
+  vendors only under `/run/opengl-driver`, which exists only on NixOS.
+  `nix/gl-fallback.nix` sets
   `__EGL_VENDOR_LIBRARY_FILENAMES` to Mesa's vendor file from nixpkgs when
-  `/run/opengl-driver` is missing and no vendor is set; the dev shell and
+  `/run/opengl-driver` is missing and no vendor is set, and
+  `SDL_VIDEO_FORCE_EGL`, since SDL uses GLX under X11 if it may; the dev shell and
   the wrapper of `bin/clonsol` both run it. It covers Intel and AMD GPUs;
   the proprietary NVIDIA driver still needs nixGL.
-- Verified 2026-11-24 on the development machine (Fedora, Wayland, Intel
-  UHD 620) with `clonsol --selftest`: video `wayland`, renderer `opengl`
-  (accelerated), audio `pipewire` at 22050 Hz; with
-  `CLONSOL_RENDERER=software` the software renderer works too. Under X11
-  (Xwayland, `SDL_VIDEODRIVER=x11`): renderer `opengles2` (accelerated);
-  without the Mesa fallback X11 still gets the software renderer, since SDL
-  has a real framebuffer there. X11 needs `XAUTHORITY` (GNOME sets it in
-  the session; without it SDL reports "x11 not available"). The
-  selftest's tone is audible.
-- Resizing (item 047). The UI takes the renderer's output size whenever SDL
-  reports a resized, size-changed or exposed window event, and also on any
-  frame where the output size differs from the UI's, so a missed event
+- Verified 2026-12-27 on the development machine (Fedora, Wayland, Intel
+  UHD 620), from code: a window opens under Wayland and X11, is drawn with
+  OpenGL, and follows a new size and fullscreen; the audio queue is played through
+  PipeWire at its pace. Not yet tried since the change to raclette: use by hand,
+  a controller, and a real desktop on Windows. X11 needs `XAUTHORITY` (GNOME sets it in the session).
+- Resizing (item 047). The UI takes the window's size in pixels whenever it
+  gets a resized or exposed event, and also on any
+  frame where the window's size differs from the UI's, so a missed event
   cannot leave the drawing in the old size. Checked 2026-11-25 headless with
-  the `dummy` and `offscreen` drivers: `SDL_SetWindowSize` and F11
-  fullscreen deliver a resize event on the next poll, and the UI, the
-  renderer's viewport and the output size all follow (test
+  the `dummy` and `offscreen` drivers: a new size from code and F11
+  fullscreen deliver a resize event on the next poll, and the UI
+  follows (test
   `the-ui-follows-the-window-size`). The UI pass of 2026-11-24 saw the
   drawing stay at 960 pixels after resizing from code, which these drivers
   do not reproduce. Not yet checked on the development machine: dragging,
   maximising and F11 under Wayland, in the console and each of F2-F6.
 - AltGr (item 061). To see which modifiers a keyboard gives, press the keys
   in the console and evaluate `(clonsol::recent-keys)`: the last 16 keys
-  that went down, each with its key, SDL's modifier bits and the modifiers
-  clonsol made of them (`#x4000` is MODE, shown as `:altgr`; `#x0200` is
-  Right Alt, shown as `:alt`). Not yet checked on the development machine:
+  that went down, each with its key and its modifiers (`:altgr` is SDL's MODE
+  bit; Right Alt is shown as `:alt`). Not yet checked on the development machine:
   AltGr+2, AltGr+7 and AltGr+E under Wayland.
-- Audio devices (item 067). Removing the open device and adding one when
-  none is open reopen the default device; checked headless with events
-  pushed to SDL's dummy driver. Not yet checked on the development machine:
+- Audio devices (item 067). SDL3 moves the sound when its device goes away;
+  adding one when none is open opens it, checked headless with events
+  posted to the window. Not yet checked on the development machine:
   unplugging and replugging headphones while music plays, a Bluetooth
   headset connecting, starting with no output device, and sleep and resume.
 - Clipboard (item 081). `platform-clipboard-text` and
-  `set-platform-clipboard-text` call `SDL_GetClipboardText` (freeing its
-  copy with `SDL_free`) and `SDL_SetClipboardText`; the editors and the
+  `set-platform-clipboard-text` use raclette's `clipboard`; the editors and the
   console use `clipboard-text` and `set-clipboard-text`, which go through
   `*system-clipboard*` (a fake in tests) and fall back to clonsol's own
   `*clipboard*` without a window. Checked 2026-11-28 headless: SDL's dummy
@@ -593,7 +594,7 @@ Buttons are `:left :right :up :down :a :b`.
 
 Default keys: player 0 uses the arrow keys with Z and X; player 1 uses
 E/S/D/F with Q and W (letters chosen to exist on a Norwegian layout).
-Gamepads map through SDL's game controller API: the d-pad gives the
+Gamepads map through SDL's gamepad API: the d-pad gives the
 directions, A and Y give `:a`, B and X give `:b`; the first two controllers
 are players 0 and 1. A controller unplugged (or out of battery) is closed,
 its buttons are released and its player slot is freed; the next controller
@@ -613,8 +614,7 @@ takes a click from that latch too.
 
 The input model also keeps what last moved or pressed the pointer
 (`pointer-kind`: `:mouse`, `:pen` or `:touch`; item 092). The platform
-layer gives `:touch` for mouse events SDL makes from a touch screen (mouse
-id `SDL_TOUCH_MOUSEID`), and the browser view (item 093) gives the pen or
+layer gives `:touch` for mouse events made from a touch screen, and the browser view (item 093) gives the pen or
 finger it gets. With a pen or a finger the shell holds a press back until
 it knows what it is: lifted at once it is a click, moved more than a third
 of a line it presses where it began and drags, and held still for the
@@ -641,10 +641,10 @@ sends both directions ("wheel N SIDEWAYS"), moving what is under the
 fingers with them; editors get it through `editor-sideways-wheel`, which
 gives it to the widget under the pointer (`widget-sideways-wheel`).
 
-The input model (`input.lisp`) is pure Lisp. The platform layer turns SDL
-events into calls on it, naming keys by keywords from SDL's key names for
+The input model (`input.lisp`) is pure Lisp. The platform layer turns the
+window's events into calls on it, naming keys by keywords from their names in
 the current layout (`:left`, `:z`, `:return`, `:f1`, `:ø`), so tests drive
-it with synthetic events. Typed text comes from SDL text input events,
+it with synthetic events. Typed text comes from text input events,
 already composed by the system, so dead keys and æ, ø, å work on a
 Norwegian layout (verified 2026-11-24 in the console on the development
 machine). The console and editors read key events with their
@@ -1399,18 +1399,18 @@ this mode.
 
 ### Interrupts and runaway code
 
-SDL events are only read on the main thread, so a main thread stuck in an
+The window's events are only read on the main thread, so a main thread stuck in an
 infinite loop cannot see the Esc key by itself. Instead:
 
 - the **watchdog thread** notices when the main thread has spent more than
   one second without finishing a frame or an evaluation, and from then on
   calls `sb-thread:interrupt-thread` on the main thread every 250 ms;
-- the interrupt function, now running on the main thread, pumps SDL events,
+- the interrupt function, now running on the main thread, reads the window's events,
   draws a small "Arbeider … trykk Esc for å stoppe" overlay, and if Esc was
   pressed signals a `user-interrupt` condition, which opens the restart
   panel at the point where the code was running;
-- a flag set around every SDL call makes the interrupt function return
-  immediately if the main thread was interrupted inside SDL itself.
+- a flag set around every call to raclette makes the interrupt function return
+  immediately if the main thread was interrupted inside it.
 
 **Safe points and critical sections** (item 038). When the main thread is
 stuck, the watchdog first sets `*stop-requested*`; the runtime API that
@@ -1419,7 +1419,7 @@ games call all the time (drawing through the camera, `cls`, `btn`, `btnp`,
 looks for Esc there, so a busy game loop is stopped in a known place. Only
 when no safe point was reached by the next watchdog tick does it use
 `interrupt-thread`. That interrupt does nothing inside a `critical-section`:
-SDL calls, the input model and the frame's event step, the work queue's
+calls to raclette, the input model and the frame's event step, the work queue's
 lock, the audio mailbox, console output and drawing the screen. Looking for
 Esc takes the Esc events out and leaves the other keys queued. The
 interrupt function enables interrupts again before opening the panel, so
@@ -1447,7 +1447,7 @@ before; its key repeat is still ignored (item 058).
 Details settled in item 012:
 - The main thread "beats" each frame and in each nested loop (the restart
   panel, a read from the console); the watchdog interrupts it after one
-  second without a beat. The interrupt does nothing inside SDL or outside
+  second without a beat. The interrupt does nothing inside raclette or outside
   clonsol's debugger (so a long request from Emacs is left alone, where
   SLY has its own interrupt). The `user-interrupt` panel adds "Fortsett å
   kjøre", which carries on where the code was.
@@ -1530,9 +1530,9 @@ installs any, and `sfx-stop` checks its channel as `sfx` does. Editor
 previews (a piano key in F5, a note in F7) are marked, so an edit refreshing
 the edited sound effect never swaps the whole one into a preview's channel.
 
-**Output.** The audio thread opens the SDL audio device at 22050 Hz S16 mono
-and wakes every 10 ms. It renders in blocks of 512 samples and keeps between
-2048 and 4096 samples queued with `SDL_QueueAudio` (93–186 ms), enough to
+**Output.** The audio device is opened at 22050 Hz S16 mono; the audio thread
+wakes every 10 ms. It renders in blocks of 512 samples and keeps between
+2048 and 4096 samples queued (93–186 ms), enough to
 cover garbage collection pauses. It queues at most eight blocks per wake, so a
 lost device that reports nothing queued cannot keep it rendering. SBCL
 stops every thread while it collects, this one too. Most collections take
@@ -1547,12 +1547,11 @@ next collection, and the collections in its frames are short (5 ms for
 the slowest frame of a game that makes 400 KB of garbage a frame, where it
 was 109 ms). The measurement also says the queue cannot be shorter: with
 1024 to 2048 samples a full collection ran it dry.
-When SDL
-reports that the open output device was removed, or an output device was
-added while none is open (none at start, or the last one went), the frame
-loop stops the audio thread, opens the default device again and restarts the
-thread; the audio state is kept, so music plays on (item 067). Devices SDL
-lists at start, and microphones, change nothing.
+When the
+output device the sound plays on goes away, SDL3 moves the sound to the one the
+system chooses next, without clonsol noticing. When a device is added and
+none is open (none at start), the frame loop opens the default device and
+starts the thread; the audio state is kept, so music plays on (item 067).
 
 **A second output** (item 094). While a browser shows the editors (see
 "Editors in a browser"), the audio thread gives a copy of each block it
@@ -2520,15 +2519,15 @@ shell drawn here, and it sends its pointer and keys back.
   keeps per screen is a slot of the seat in `*seat*`, never a special of
   its own. The window's seat (`*window-seat*`) uses `*ui*` and `*input*`
   as the platform sets them; the phone's seat has its own UI surface at its
-  size (from `make-surface-ui`) and input model, and `with-seat` makes it
+  size (from `make-memory-ui`) and input model, and `with-seat` makes it
   current around the phone's share of each frame. The tab, editors and
   undo are shared, so the window and the phone edit the same thing; a
   notice shows only on the seat that caused it. Its UI font is 18 CSS
   pixels at the phone's pixel ratio times the text size the phone chose,
   and no larger than leaves 48 columns and 24 lines (item 190, see "Text
   and targets on the phone"); the size is worked out from the cell of one
-  opened font (checked on one or two more, without atlases) and the fonts
-  are loaded once for a size (item 150). The seat is laid out for a finger
+  opened font (checked on one or two more) and the fonts
+  are loaded once (item 150). The seat is laid out for a finger
   from the start (its input's pointer begins as `:touch`), so the first tap
   meets the widgets where the first frame showed them.
   Entering a seat lays the current editor out for it and leaving lays it
@@ -2704,7 +2703,10 @@ drawing that also builds the page.
   move on, the screen is left) and draws only the last, so the picture gets
   jerkier but the game keeps its speed; further behind than that it slows
   down (item 125). A cart should therefore change its state in `update`,
-  not in `draw`. The game waits for the first key or touch, since a browser
+  not in `draw`. A frame of the screen with no new frame of the game, every other one
+  at 30 a second, is not drawn at all (`keep-picture`): a second of `arkade` or
+  `plattform` then takes about 35 ms of script where it took 55, and of
+  `reveild` 107 where it took 140 (headless Chromium, 2026-12-27). The game waits for the first key or touch, since a browser
   plays no sound before it. Sound: a raclette sound stream takes blocks from
   `render-safely` as they are needed; 60 ms wait to be heard, and each frame
   that takes longer than what waits makes it 30 ms more, up to 300 ms, so a
@@ -2828,9 +2830,9 @@ The flake mirrors spectacl and clint:
 
 | Output | Contents |
 |---|---|
-| `packages.default` | the `clonsol` executable, built with `save-lisp-and-die` (`dontStrip`), wrapped with `makeWrapper` so SDL2, SDL2_ttf, OpenSSL (cl+ssl, through Hunchentoot) and libffi are on `LD_LIBRARY_PATH` when the saved core reloads its foreign libraries (by soname: without them a distribution's own `libssl.so.3` is opened and the image faults at start), and so `CLONSOL_FONT_DIR` points at the JetBrains Mono package; example carts in `share/clonsol/carts`; a desktop entry and icon |
+| `packages.default` | the `clonsol` executable, built with `save-lisp-and-die` (`dontStrip`), wrapped with `makeWrapper` so OpenSSL (cl+ssl, through Hunchentoot) is on `LD_LIBRARY_PATH` when the saved core reloads its foreign libraries (by soname: without it a distribution's own `libssl.so.3` is opened and the image faults at start), so `RACLETTE_SDL3` names nixpkgs' SDL3, and so `CLONSOL_FONT_DIR` points at the JetBrains Mono package; example carts in `share/clonsol/carts`; a desktop entry and icon |
 | `apps.default` | runs the executable |
-| `devShells.default` | SBCL from `sbcl.withPackages` with `sdl2`, `sdl2-ttf`, `slynk`, `dissect`, `fiveam`; `jetbrains-mono`; `spectacl` and `clint` from their flakes; `go-task` |
+| `devShells.default` | SBCL from `sbcl.withPackages` with `raclette` (from its flake), `slynk`, `dissect`, `fiveam`; `jetbrains-mono`; `spectacl` and `clint` from their flakes; `go-task` |
 | `packages.web-player` | the page that plays a game, built by raclette's `lib.webPage`, which `(export-web)` copies (see "Games in a browser") |
 | `checks` | build, unit tests, headless smoke tests with `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`, clint on `src/`, and the example carts' pages played in headless Chromium (`web-player`) |
 
@@ -2860,17 +2862,16 @@ says welcome; `(help)` prints a Norwegian summary of keys and commands, and
 ## Windows
 
 There is no Nix on Windows, so `windows/clonsol.ps1` stands in for the
-flake: `setup` fetches the official SDL2 and SDL2_ttf release DLLs,
+flake: `setup` fetches SDL's official release DLL, the raclette that
+`flake.lock` names (as a local project of Quicklisp),
 JetBrains Mono and a Quicklisp pinned to one dist into `.windows/`
 (ignored by git), and compiles the dependencies; `test`, `dev`, `run` and
 `build` load `windows/init.lisp` (that Quicklisp, the source tree, and
 `:hunchentoot-no-ssl`, since clonsol serves only plain HTTP) before the
 usual `test.lisp`, `dev.lisp` or `build.lisp`; `package` puts
-`clonsol.exe`, its DLLs, `fonts/`, the example carts and the guides in
-`dist/clonsol-windows-x64/` and zips it. MSYS2's mingw64 `gcc` and `libffi`
-are needed: `cffi-libffi` (through `sdl2-ttf`) compiles a small C program
-when it is built, and `libffi-8.dll` ships with the executable. Windows
-finds the DLLs beside `clonsol.exe`, and with no wrapper to set
+`clonsol.exe`, `SDL3.dll`, `fonts/`, the example carts and the guides in
+`dist/clonsol-windows-x64/` and zips it. No C compiler is needed. raclette
+finds `SDL3.dll` beside `clonsol.exe`, and with no wrapper to set
 `CLONSOL_FONT_DIR` and `CLONSOL_EXAMPLES_DIR`, `fonts/` and `carts/` beside
 the executable are used when they exist. `.gitattributes` checks every
 text file out with LF line ends, also on Windows: a CR before a newline
@@ -2897,12 +2898,11 @@ as the run's artifacts only) and attaches to the release:
   setup|test|package` on Ubuntu 22.04, so it runs on any distribution with
   glibc 2.35 or newer. As on Windows, SBCL and a pinned Quicklisp build it
   (`linux/init.lisp`, with `:hunchentoot-no-ssl`), not Nix. `setup`
-  builds SDL2 and SDL2_ttf (with its own FreeType) from their release
-  sources into `.linux/` (ignored by git), with the headers of every
+  builds SDL3 from its release
+  source into `.linux/` (ignored by git), and fetches raclette as on Windows, with the headers of every
   video and audio back end SDL has, which SDL opens only when it starts,
   so the package uses whatever X11 or Wayland, GPU driver and sound server
-  the system has. The package holds `lib/` (the executable, SDL2,
-  SDL2_ttf and libffi), `fonts/`, the example carts, the guides, and a
+  the system has. The package holds `lib/` (the executable and SDL3), `fonts/`, the example carts, the guides, and a
   launcher script `clonsol` that puts `lib/` on `LD_LIBRARY_PATH` and
   sets `CLONSOL_FONT_DIR` and `CLONSOL_EXAMPLES_DIR`.
 - `clonsol-<version>-windows-x64.zip`, from `windows/clonsol.ps1` on
@@ -2918,11 +2918,8 @@ since the executable holds SBCL and every Lisp library clonsol loads, and
 the libraries beside it hold more. `scripts/licenses.lisp` writes it after
 the build, in an image that loads clonsol as `build.lisp` does: a
 Norwegian preface, clonsol's `LICENSE`, the native components' licences
-the platform script gathered (SBCL's `COPYING`, SDL2, SDL2_ttf, FreeType
-with the credit its licence asks for and the BDF and PCF drivers' notices,
-HarfBuzz on Windows where the official `SDL2_ttf.dll` holds it, libffi,
-JetBrains Mono's OFL, the Quicklisp client that `init.lisp` loads), ASDF's,
-and then every loaded Quicklisp library's: its licence files, else its
+the platform script gathered (SBCL's `COPYING`, SDL3's, JetBrains Mono's OFL, the OFL of the fonts in raclette, the Quicklisp client that `init.lisp` loads), ASDF's,
+and then every loaded library's, raclette's with the notices of what it is ported from: its licence files, else its
 README's licence section and the notice at the top of its sources, else the
 licence its `.asd` names. A library with none of these stops the build.
 The native texts come from the same source releases the libraries were
@@ -2947,9 +2944,8 @@ freely with that file; nothing GPL is linked in (`cl+ssl` is left out by
   loop takes at least as long as its frames, and drops at least the
   frames a slow one costs). `task test-timing` checks the limits, and
   the release workflow's unit tests do (see "Release builds").
-- **UI rendering tests** draw editor and panel screens with
-  `SDL_CreateSoftwareRenderer` onto an in-memory surface, which needs no
-  window, and check layout properties (text positions, clipping, scaling)
+- **UI rendering tests** draw editor and panel screens on a raclette window
+  in memory, which needs neither SDL nor a display, and check layout properties (text positions, clipping, scaling)
   rather than exact antialiased pixels.
 - **Headless smoke tests** run the real frame loop with SDL's dummy drivers:
   start, run example carts for some frames, trigger errors and restarts,

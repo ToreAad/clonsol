@@ -503,14 +503,14 @@ editors' tests count them through this, since only ui.lisp reads the stack
         (is (eq :map clonsol::*tab*) "a tapped tab")))))
 
 (test altgr-keys-are-no-plain-key-shortcuts
-  ;; Item 061: with AltGr as SDL's MODE modifier, AltGr+7 types { and
+  ;; Item 061: with AltGr as a modifier of its own, AltGr+7 types { and
   ;; AltGr+E types EUR, and neither is the plain key's shortcut.
   (with-shell
     (flet ((altgr (tab key)
              (clonsol::show-tab tab)
              (clonsol::draw-shell)
              (clonsol::editor-key (clonsol::tab-editor tab)
-                                  (key key (clonsol::modifier-keywords sdl2-ffi:+kmod-mode+)))))
+                                  (key key '(:altgr)))))
       (let ((sfx (clonsol::tab-editor :sfx)))
         (setf (clonsol::sfx-view sfx) :tracker (clonsol::sfx-field sfx) 2)
         (dolist (k '(:|7| :|2| :e :f :p :s :space))
@@ -857,9 +857,14 @@ the pointer last used being KIND."
         (clonsol::handle-shell-input '())
         (is (clonsol::hover-shown (clonsol::seat-hover clonsol::*seat*)) "a pen hovering shows it, as a mouse does")))))
 
-(test touch-made-mouse-events-are-a-finger
-  (is (eq :touch (clonsol::pointer-kind-of #xFFFFFFFF)) "SDL_TOUCH_MOUSEID")
-  (is (eq :mouse (clonsol::pointer-kind-of 0))))
+(test a-touch-screen-is-a-finger
+  (let ((clonsol::*input* (clonsol::make-input)))
+    (flet ((kind-after (&rest event)
+             (clonsol::handle-event (clonsol::make-platform) clonsol::*input* event)
+             (clonsol::in-pointer clonsol::*input*)))
+      (is (eq :touch (kind-after :mouse-move 5 6 0 0 :touch)))
+      (is (eq :mouse (kind-after :mouse-move 7 8 2 2 :mouse)))
+      (is (eq :touch (kind-after :mouse-down :left 1 :touch))))))
 
 ;;; Number fields (item 134).
 

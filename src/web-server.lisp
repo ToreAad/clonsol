@@ -42,7 +42,6 @@ visitor needs (design.md, \"Security\").")
   ;; finger until a pointer says what it is, so the first tap meets the
   ;; widgets where the first frame showed them (item 190).
   (seat (make-seat :input (make-input :pointer :touch) :hidden (cons :run *web-forbidden-tabs*)))
-  target                                ; the surface the phone's UI draws on
   (dropped nil)                         ; a press the phone may not make, until it is lifted
   (button 1)                            ; the button of the press under way (item 138)
   free                                  ; mailbox of pixel buffers the sender is done with
@@ -121,7 +120,7 @@ visitor needs (design.md, \"Security\").")
   "The input model's key for the browser's key NAME: a named key, or a letter
 or sign as the platform names it (\"c\" is :c)."
   (or (cdr (assoc name *web-key-names* :test #'string=))
-      (and (= (length name) 1) (key-name-keyword name))))
+      (and (= (length name) 1) (key-keyword nil (char name 0)))))
 
 (defun web-modifiers (flags)
   (loop for (flag . modifier) in '((#\c . :ctrl) (#\s . :shift) (#\a . :alt))

@@ -1,6 +1,8 @@
 (in-package #:clonsol-tests)
 
-;;; The platform layer, run headless with SDL's dummy drivers.
+;;; The platform layer, run headless with SDL's dummy drivers and raclette's
+;;; drawing without a graphics card. Events are posted to the window as raclette
+;;; gives them, docs/testing.md there has the list.
 
 (def-suite platform-suite :in clonsol-suite)
 (in-suite platform-suite)
@@ -11,22 +13,22 @@
   (is (equal '(0 64 2) (multiple-value-list (clonsol::game-viewport 256 384))))
   (is (= 1 (nth-value 2 (clonsol::game-viewport 100 50))) "never below 1"))
 
-(test key-names-become-keywords
-  (is (eq :left (clonsol::key-name-keyword "Left")))
-  (is (eq :z (clonsol::key-name-keyword "Z")))
-  (is (eq :keypad-4 (clonsol::key-name-keyword "Keypad 4")))
-  (is (eq (intern "Ø" :keyword) (clonsol::key-name-keyword "ø")))
-  (is (null (clonsol::key-name-keyword ""))))
+(test keys-become-keywords
+  (is (eq :left (clonsol::key-keyword :left nil)))
+  (is (eq :z (clonsol::key-keyword :z #\z)))
+  (is (eq :keypad-4 (clonsol::key-keyword :keypad-4 nil)))
+  (is (eq :pageup (clonsol::key-keyword :page-up nil)))
+  (is (eq (intern "Ø" :keyword) (clonsol::key-keyword :ø #\ø)))
+  (is (eq (intern "+" :keyword) (clonsol::key-keyword :minus #\+)) "where - is on another keyboard"))
 
 (test altgr-is-its-own-modifier
-  ;; Item 061: SDL's MODE bit is AltGr on some layouts and drivers.
-  (is (equal '(:altgr) (clonsol::modifier-keywords sdl2-ffi:+kmod-mode+)))
-  (is (equal '(:alt) (clonsol::modifier-keywords sdl2-ffi:+kmod-ralt+)))
-  (is (equal '(:altgr :shift)
-             (sort (clonsol::modifier-keywords
-                    (logior sdl2-ffi:+kmod-mode+ sdl2-ffi:+kmod-lshift+))
-                   #'string<)))
-  (is (null (clonsol::modifier-keywords 0))))
+  ;; Item 061: some layouts and drivers have AltGr as a modifier of its own.
+  (is (equal '(:altgr) (clonsol::modifier-keywords '(:altgr))))
+  (is (equal '(:shift :gui) (clonsol::modifier-keywords '(:shift :super)))))
+
+(defun post-events (&rest events)
+  "Have EVENTS happen in the window."
+  (dolist (event events) (clonsol::post-window-event event)))
 
 (defmacro with-headless-platform ((&rest options) &body body)
   "Run BODY with a platform opened on SDL's dummy video and audio drivers."
@@ -89,20 +91,12 @@
   (with-headless-platform (:audio nil)
     (let ((clonsol::*loop-state* :running)
           (clonsol::*mode* :idle))
-      (clonsol::with-sdl (sdl2:push-quit-event))
+      (post-events '(:close))
       (clonsol::frame-step)
       (is (eq :stopping clonsol::*loop-state*)))))
 
-(defun push-escape-key ()
-  "Put an Esc key press into SDL's event queue."
-  (clonsol::with-sdl
-    (sdl2:with-sdl-event (event :keydown)
-      (setf (plus-c:c-ref event sdl2-ffi:sdl-event :key :keysym :sym) sdl2-ffi:+sdlk-escape+
-            (plus-c:c-ref event sdl2-ffi:sdl-event :key :state) 1)
-      (sdl2:push-event event))))
-
-(test esc-from-sdl-interrupts-a-busy-main-thread
-  ;; The watchdog interrupts the busy thread, which reads SDL's events itself
+(test esc-interrupts-a-busy-main-thread
+  ;; The watchdog interrupts the busy thread, which reads the window's events itself
   ;; and finds the Esc key.
   (with-headless-platform (:audio nil)
     (let* ((clonsol::*ui* nil)
@@ -112,73 +106,60 @@
                                        (find 'abort (clonsol::panel-restarts panel)
                                              :key #'restart-name)))
            (console (clonsol::make-console)))
-      (push-escape-key)
+      (post-events '(:key-down :escape))
       (with-fast-watchdog (:check 'clonsol::escape-pressed-p)
         (type-line console "(loop)"))
       (is (typep condition 'clonsol::user-interrupt)))))
 
 ;;; Key repeat (item 058).
 
-(defun push-key-down (sym &key (repeat 0) (mod 0))
-  "Put a key press, or with REPEAT the system's key repeat, into SDL's event queue."
-  (clonsol::with-sdl
-    (sdl2:with-sdl-event (event :keydown)
-      (setf (plus-c:c-ref event sdl2-ffi:sdl-event :key :keysym :sym) sym
-            (plus-c:c-ref event sdl2-ffi:sdl-event :key :keysym :mod) mod
-            (plus-c:c-ref event sdl2-ffi:sdl-event :key :repeat) repeat
-            (plus-c:c-ref event sdl2-ffi:sdl-event :key :state) 1)
-      (sdl2:push-event event))))
-
 (test held-f11-toggles-fullscreen-once
   (with-headless-platform (:audio nil)
     (let ((states '()))
-      (dolist (repeat '(0 1 1))
-        (push-key-down sdl2-ffi:+sdlk-f11+ :repeat repeat)
+      (dolist (repeat '(nil t t))
+        (post-events (list :key-down :f11 repeat))
         (clonsol::poll-events)
-        (push (clonsol::platform-fullscreen clonsol::*platform*) states))
+        (push (clonsol::window-fullscreen-p) states))
       (is (equal '(t t t) (reverse states))))))
 
-(test recent-keys-show-the-modifier-bits
+(test recent-keys-show-the-modifiers
   (with-headless-platform (:audio nil)
     (let ((clonsol::*recent-keys* '()))
-      (push-key-down sdl2-ffi:+sdlk-7+ :mod sdl2-ffi:+kmod-mode+)
-      (push-key-down sdl2-ffi:+sdlk-7+ :mod sdl2-ffi:+kmod-mode+ :repeat 1)
+      (post-events '(:key-down :7 nil #\7 (:altgr)) '(:key-down :7 t #\7 (:altgr)))
       (clonsol::poll-events)
-      (is (equal '((:|7| "#x4000" (:altgr))) (clonsol::recent-keys)) "repeats are left out")
-      (is (equal '(:altgr) (clonsol::key-event-modifiers (first (clonsol::take-key-events))))))))
+      (is (equal '((:|7| (:altgr))) (clonsol::recent-keys)) "repeats are left out")
+      (is (equal '(:altgr) (clonsol::key-event-modifiers (first (clonsol::take-key-events)))))
+      (is (clonsol::key-held-p :|7|))
+      (post-events '(:key-up :7))
+      (clonsol::poll-events)
+      (is (not (clonsol::key-held-p :|7|)) "a key comes up under the name it went down with"))))
 
-;;; Game controllers plugged in and out (item 060), with SDL's virtual joysticks.
+(test the-wheel-turns-in-whole-steps
+  (with-headless-platform (:audio nil)
+    (dotimes (i 5) (post-events '(:wheel 0.0 0.25)))
+    (clonsol::poll-events)
+    (is (= 1 (clonsol::in-wheel clonsol::*input*)) "five quarters of a step")
+    (dotimes (i 3) (post-events '(:wheel 0.0 0.25)))
+    (clonsol::poll-events)
+    (is (= 2 (clonsol::in-wheel clonsol::*input*)))))
+
+;;; Game controllers plugged in and out (item 060).
+
+(defvar *pads-made* 0)
 
 (defun attach-pad ()
-  "Plug in a virtual game controller; return its instance id once the platform has it."
-  (let* ((index (clonsol::with-sdl
-                  (cffi:foreign-funcall "SDL_JoystickAttachVirtual"
-                                        :int 1 :int 6 :int 15 :int 1 :int)))
-         (id (clonsol::with-sdl
-               (cffi:foreign-funcall "SDL_JoystickGetDeviceInstanceID" :int index :int))))
-    (clonsol::poll-events)
-    id))
+  "Plug in a game controller; return its id once the platform has it."
+  (post-events (list :gamepad-added (incf *pads-made*)))
+  (clonsol::poll-events)
+  *pads-made*)
 
 (defun detach-pad (id)
-  "Unplug the virtual game controller with instance id ID."
-  (clonsol::with-sdl
-    (let ((index (loop for i below (sdl2-ffi.functions:sdl-num-joysticks)
-                       when (= id (cffi:foreign-funcall "SDL_JoystickGetDeviceInstanceID"
-                                                        :int i :int))
-                         return i)))
-      (cffi:foreign-funcall "SDL_JoystickDetachVirtual" :int index :int)))
+  (post-events (list :gamepad-removed id))
   (clonsol::poll-events))
 
 (defun press-pad (id down)
-  "Press or release button A of the virtual game controller ID."
-  (let ((controller (clonsol::find-controller clonsol::*platform* id)))
-    (clonsol::with-sdl
-      (cffi:foreign-funcall "SDL_JoystickSetVirtualButton"
-                            :pointer (cffi:foreign-funcall "SDL_GameControllerGetJoystick"
-                                                           :pointer (autowrap:ptr controller)
-                                                           :pointer)
-                            :int 0 :uint8 (if down 1 0) :int)
-      (sdl2-ffi.functions:sdl-game-controller-update)))
+  "Press or release button A of the game controller ID."
+  (post-events (list (if down :gamepad-down :gamepad-up) id :south))
   (clonsol::poll-events))
 
 (defun pad-a-held (player)
@@ -194,7 +175,7 @@
       (press-pad id t)
       (is (pad-a-held 0))
       (detach-pad id)
-      (is (null (clonsol::platform-controllers clonsol::*platform*)) "closed")
+      (is (null (clonsol::platform-controllers clonsol::*platform*)) "forgotten")
       (is (not (pad-a-held 0)) "a button held while unplugging is released")
       (dotimes (i 2)
         (let ((again (attach-pad)))
@@ -223,10 +204,10 @@
 (test the-ui-follows-the-window-size
   (with-headless-platform (:audio nil :size '(960 1011))
     (let* ((clonsol::*settings* (list :font-size 16))
-           (clonsol::*ui* (clonsol::open-ui (clonsol::platform-renderer clonsol::*platform*) 960 1011)))
+           (clonsol::*ui* (clonsol::open-ui (clonsol::platform-window clonsol::*platform*) 960 1011)))
       (unwind-protect
            (flet ((ui-size () (list (clonsol::ui-width clonsol::*ui*) (clonsol::ui-height clonsol::*ui*))))
-             (clonsol::with-sdl (sdl2:set-window-size (clonsol::platform-window clonsol::*platform*) 700 600))
+             (clonsol::resize-window 700 600)
              (clonsol::handle-platform-events)
              (is (equal '(700 600) (ui-size)) "a smaller window")
              (clonsol::toggle-fullscreen)
@@ -248,7 +229,7 @@
 running an UPDATE that asks for a name and keeps the answer in ANSWER."
   `(with-headless-platform (:audio nil)
      (let* ((clonsol::*settings* (list :font-size 16))
-            (clonsol::*ui* (clonsol::open-ui (clonsol::platform-renderer clonsol::*platform*) 640 480))
+            (clonsol::*ui* (clonsol::open-ui (clonsol::platform-window clonsol::*platform*) 640 480))
             (clonsol::*console* (clonsol::make-console))
             (clonsol::*tab* :code)
             (clonsol::*panel* nil)
@@ -320,7 +301,7 @@ the console has been drawn the first time."
     (is (equal "Kari" answer))
     (is (eq :game clonsol::*mode*))))
 
-(test the-clipboard-goes-through-sdl
+(test the-clipboard-goes-through-the-system
   ;; SDL's dummy video driver keeps its own clipboard, so the round trip can
   ;; be checked headless; under Wayland and X11 it is the desktop's.
   (let ((clonsol::*clipboard* "")

@@ -60,15 +60,10 @@
 (setf (uiop:getenv "CLONSOL_EXAMPLES_DIR")
       (namestring (asdf:system-relative-pathname "clonsol" "carts/")))
 
-(defvar *target* nil "The surface the UI is drawn on.")
-
 (defun open-ui (width height &optional size)
-  "Draw on a surface WIDTH by HEIGHT from now on, with the font a window of
+  "Draw on an image WIDTH by HEIGHT from now on, with the font a window of
 that height gets, or SIZE."
-  (when clonsol::*ui* (clonsol::free-surface-ui clonsol::*ui* *target*))
-  (multiple-value-bind (ui target)
-      (clonsol::make-surface-ui width height :size (or size (clonsol::default-font-size height)))
-    (setf clonsol::*ui* ui *target* target))
+  (setf clonsol::*ui* (clonsol::make-memory-ui width height :size (or size (clonsol::default-font-size height))))
   (clonsol::request-redraw))
 
 (defun draw ()
@@ -207,7 +202,6 @@ makes there is taken; with none made, the panel's fallback (stop the game)."
 
 ;;; Start: no window, no sound, no Slynk; the console as it greets a first start.
 
-(clonsol::with-sdl (sdl2:init* '(:video)))
 (setf clonsol::*main-thread* sb-thread:*current-thread*
       clonsol::*frame-stats* (clonsol::make-frame-stats)
       clonsol::*input* (clonsol::make-input))

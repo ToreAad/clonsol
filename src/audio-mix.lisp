@@ -2,7 +2,7 @@
 
 ;;; The audio state and its commands, rendering, and the game's sound API
 ;;; (design.md, "Audio model"). Pure Lisp: the console's audio thread
-;;; (audio.lisp) renders from it into SDL's queue, and the browser's player
+;;; (audio.lisp) renders from it into the audio device's queue, and the browser's player
 ;;; renders one frame's samples at a time from it.
 
 (defparameter *audio-block* 512 "Samples rendered at a time; the audio state's buffers have this length.")

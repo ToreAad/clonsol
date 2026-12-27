@@ -2,9 +2,9 @@
 
 ;;; The UI layer (design.md, "Display"): drawing at the window's own
 ;;; resolution for the console, the editors and the panels. Text is
-;;; JetBrains Mono through SDL2_ttf, drawn from a glyph atlas built once per
-;;; font size, so a screen of code is a series of texture copies. With
-;;; platform.lisp, the only code that calls SDL.
+;;; JetBrains Mono, in cells of whole pixels. What is drawn is gathered by
+;;; raclette and reaches the screen when the window is presented. With
+;;; platform.lisp, the only code that calls raclette.
 
 ;;; Fonts.
 
@@ -27,34 +27,34 @@ the executable."
     (when dir
       (probe-file (merge-pathnames (getf *ui-font-files* style) dir)))))
 
-(defun open-ui-font (size &optional (style :regular))
-  "Open the UI font at SIZE pixels, initialising SDL2_ttf if needed."
+(defvar *open-fonts* (make-hash-table :test #'equal) "The font files read so far, by path. A font has no size.")
+
+(defun open-ui-font (style)
+  "The UI font in STYLE, :regular or :bold."
   (let ((path (or (ui-font-path style)
                   (error "The UI font ~A was not found; set CLONSOL_FONT_DIR."
                          (getf *ui-font-files* style)))))
-    (with-sdl
-      (when (zerop (sdl2-ttf:was-init)) (sdl2-ttf:init))
-      (sdl2-ttf:open-font (namestring path) size))))
+    (or (gethash path *open-fonts*)
+        (setf (gethash path *open-fonts*) (rl:load-font path)))))
 
-(defun close-ui-font (font)
-  (with-sdl (sdl2-ttf:close-font font)))
-
-(defun font-cell-width (size)
-  "The cell width of the UI font at SIZE pixels, measured on the opened font
-without building its atlases."
-  (let ((font (open-ui-font (clamp-font-size size))))
-    (unwind-protect (with-sdl (values (font-metrics font)))
-      (close-ui-font font))))
+(defun font-metrics (font size)
+  "The cell width and the line height of the monospace FONT at SIZE pixels, and
+how far down in its line text goes to be in the middle of it."
+  (let* ((height (rl:line-height :font font :size size))
+         (line-height (ceiling (- height 1/100)))) ; a sum of floats may be a little over
+    (values (max 1 (round (rl:text-width "M" :font font :size size)))
+            line-height
+            (/ (- line-height height) 2))))
 
 (defun font-cell-size (size)
   "The cell width and the line height of the UI font at SIZE pixels, as a UI
-has them, measured on the opened font without building its atlases."
-  (let ((font (open-ui-font (clamp-font-size size))))
-    (unwind-protect
-         (with-sdl
-           (multiple-value-bind (width height line-height) (font-metrics font)
-             (values width (max height line-height))))
-      (close-ui-font font))))
+has them."
+  (multiple-value-bind (width line-height) (font-metrics (open-ui-font :regular) (clamp-font-size size))
+    (values width line-height)))
+
+(defun font-cell-width (size)
+  "The cell width of the UI font at SIZE pixels."
+  (values (font-cell-size size)))
 
 (defun clamp-font-size (size)
   (destructuring-bind (low high) *ui-font-size-range*
@@ -77,35 +77,18 @@ has them, measured on the opened font without building its atlases."
 
 ;;; The UI context: a renderer, its size, the fonts and their atlases.
 
-(defstruct atlas
-  texture
-  (columns 32)
-  (slots (make-hash-table) :type hash-table))     ; character -> slot number
-
 (defstruct ui
-  renderer
+  window                                           ; of raclette: the platform's, or one in memory
   (width 0) (height 0)
   (size 0)
-  (fonts '())                                      ; style -> TTF font
-  (atlases '())                                    ; style -> atlas
-  (extra-glyphs (make-hash-table :test #'equal))   ; (style . char) -> texture or :none
-  (cell-width 0) (cell-height 0) (line-height 0) (ascent 0)
+  (fonts '())                                      ; style -> font of raclette
+  (cell-width 0) (line-height 0) (text-top 0)
   (theme *default-theme*)
   (dirty t)
-  (source-rect (sdl2:make-rect 0 0 0 0))
-  (dest-rect (sdl2:make-rect 0 0 0 0))
-  (clip-rect (sdl2:make-rect 0 0 0 0))                ; the clip, set again for each call (item 166)
-  (canvases (make-hash-table :test #'eq)))           ; owner -> canvas made with this renderer
+  (clip nil)                                       ; (x y width height) that drawing is limited to, or nil
+  (canvases (make-hash-table :test #'eq)))         ; owner -> canvas shown in this UI
 
 (defvar *ui* nil "The UI context drawn on.")
-
-(defparameter *atlas-characters*
-  (coerce (append (loop for code from 32 to 126 collect (code-char code))
-                  (loop for code from 160 to 255 collect (code-char code))
-                  (coerce "–—‘’“”…•→←↑↓√≤≥≠λ" 'list))
-          'string)
-  "Characters drawn into the atlas: ASCII, Latin-1 (with æ, ø, å) and some punctuation.
-Other characters get a texture of their own the first time they are drawn.")
 
 (defun ui-color-rgb (designator &optional (ui *ui*))
   "The 24-bit colour for DESIGNATOR: a theme role keyword or a palette index."
@@ -114,129 +97,44 @@ Other characters get a texture of their own the first time they are drawn.")
                    designator)))
     (color-rgb (if (integerp value) (logand value 15) 7))))
 
-;;; Glyphs: each is rendered white, so drawing it in a colour is a colour
-;;; modulation of the texture copy.
-
-(defun render-glyph-surface (font char)
-  "A new surface with CHAR drawn white on transparent; the caller frees it."
-  (let ((surface (sdl2-ttf:render-utf8-blended font (string char) 255 255 255 255)))
-    ;; SDL2_ttf frees its surfaces when they are garbage collected; this one
-    ;; is freed by hand, so the finalizer must not free it again.
-    (autowrap:autocollect-cancel surface)
-    surface))
-
-(defun font-metrics (font)
-  "Cell width, glyph height, line height and ascent of the monospace FONT."
-  (values (sdl2-ttf:size-utf8 font "M")
-          (sdl2-ffi.functions:ttf-font-height font)
-          (sdl2-ffi.functions:ttf-font-line-skip font)
-          (sdl2-ffi.functions:ttf-font-ascent font)))
-
-(defun glyph-provided-p (font char)
-  (let ((code (char-code char)))
-    (and (< code 65536) (plusp (sdl2-ffi.functions:ttf-glyph-is-provided font code)))))
-
-(defun blit-glyph (font char atlas-surface x y width height)
-  "Draw CHAR into ATLAS-SURFACE with its cell at X, Y."
-  (let ((glyph (render-glyph-surface font char)))
-    (unwind-protect
-         (progn
-           (sdl2-ffi.functions:sdl-set-surface-blend-mode glyph 0)
-           (sdl2:blit-surface glyph (sdl2:make-rect 0 0 width height)
-                              atlas-surface (sdl2:make-rect x y width height)))
-      (sdl2:free-surface glyph))))
-
-(defun new-atlas-surface (columns rows cell-width cell-height)
-  (sdl2-ffi.functions:sdl-create-rgb-surface-with-format
-   0 (* columns cell-width) (* rows cell-height) 32 sdl2-ffi:+sdl-pixelformat-argb8888+))
-
-(defun fill-atlas (atlas font chars surface width height)
-  "Draw CHARS into SURFACE, cell by cell, recording their slots in ATLAS.
-Characters that draw nothing (spaces, the soft hyphen) get no slot."
-  (loop for char across chars
-        for slot from 0
-        do (multiple-value-bind (row column) (floor slot (atlas-columns atlas))
-             (when (ignore-errors
-                    (blit-glyph font char surface (* column width) (* row height) width height)
-                    t)
-               (setf (gethash char (atlas-slots atlas)) slot)))))
-
-(defun build-atlas (ui font)
-  "An atlas of *ATLAS-CHARACTERS* in FONT for UI's renderer."
-  (let* ((atlas (make-atlas))
-         (chars (remove-if-not (lambda (char) (glyph-provided-p font char)) *atlas-characters*))
-         (width (ui-cell-width ui)) (height (ui-cell-height ui))
-         (rows (ceiling (length chars) (atlas-columns atlas)))
-         (surface (new-atlas-surface (atlas-columns atlas) rows width height)))
-    (unwind-protect
-         (progn
-           (fill-atlas atlas font chars surface width height)
-           (setf (atlas-texture atlas) (sdl2:create-texture-from-surface (ui-renderer ui) surface)))
-      (sdl2:free-surface surface))
-    (sdl2:set-texture-blend-mode (atlas-texture atlas) :blend)
-    atlas))
-
-(defun destroy-glyphs (ui)
-  (loop for (nil atlas) on (ui-atlases ui) by #'cddr
-        do (sdl2:destroy-texture (atlas-texture atlas)))
-  (loop for texture being the hash-values of (ui-extra-glyphs ui)
-        unless (eq texture :none) do (sdl2:destroy-texture texture))
-  (clrhash (ui-extra-glyphs ui))
-  (setf (ui-atlases ui) '()))
-
-(defun close-fonts (ui)
-  (loop for (nil font) on (ui-fonts ui) by #'cddr
-        do (sdl2-ttf:close-font font))
-  (setf (ui-fonts ui) '()))
-
-(defun measure-fonts (ui)
-  (multiple-value-bind (width height line-height ascent)
-      (font-metrics (getf (ui-fonts ui) :regular))
-    (setf (ui-cell-width ui) width (ui-cell-height ui) height
-          (ui-line-height ui) (max height line-height) (ui-ascent ui) ascent)))
+(defun ui-color (designator &optional (ui *ui*))
+  "The colour for DESIGNATOR as raclette has it."
+  (logior (ash (ui-color-rgb designator ui) 8) 255))
 
 (defun load-fonts (ui size)
-  "Open the fonts at SIZE, measure them and build their atlases. The new
-fonts are opened before the old ones are closed, so a font that does not
-open leaves the UI as it was (item 166)."
-  (with-sdl
-    (let* ((regular (open-ui-font size :regular))
-           (bold (handler-case (open-ui-font size :bold)
-                   (error (condition) (close-ui-font regular) (error condition)))))
-      (destroy-glyphs ui)
-      (close-fonts ui)
+  "Give UI its fonts at SIZE. Both are read before anything is changed, so a
+font that cannot be leaves the UI as it was (item 166)."
+  (let ((fonts (list :regular (open-ui-font :regular) :bold (open-ui-font :bold))))
+    (multiple-value-bind (width line-height text-top) (font-metrics (getf fonts :regular) size)
       (setf (ui-size ui) size
-            (ui-fonts ui) (list :regular regular :bold bold)))
-    (measure-fonts ui)
-    (setf (ui-atlases ui)
-          (loop for (style font) on (ui-fonts ui) by #'cddr
-                append (list style (build-atlas ui font)))
-          (ui-dirty ui) t)
-    ui))
+            (ui-fonts ui) fonts
+            (ui-cell-width ui) width
+            (ui-line-height ui) line-height
+            (ui-text-top ui) text-top
+            (ui-dirty ui) t)))
+  ui)
 
 (defun ui-font-size-setting (height)
   (let ((size (setting :font-size)))
     (if (realp size) (clamp-font-size size) (default-font-size height))))
 
-(defun open-ui (renderer width height &key size)
-  "A UI context drawing with RENDERER on WIDTH by HEIGHT pixels, with the
-font at SIZE (by default the saved size, or one that suits the height)."
-  (load-fonts (make-ui :renderer renderer :width width :height height)
+(defun open-ui (window width height &key size)
+  "A UI context drawing in WINDOW, of raclette, on WIDTH by HEIGHT pixels, with
+the font at SIZE (by default the saved size, or one that suits the height)."
+  (load-fonts (make-ui :window window :width width :height height)
               (or size (ui-font-size-setting height))))
 
 (defun close-ui (&optional (ui *ui*))
+  "Forget UI and its canvases; the window it drew in stays."
   (when ui
-    (with-sdl
-      (destroy-glyphs ui)
-      (destroy-ui-canvases ui)
-      (close-fonts ui))
+    (clrhash (ui-canvases ui))
     (when (eq ui *ui*) (setf *ui* nil)))
   nil)
 
 (defun set-ui-font-size (size &key (ui *ui*) (save t))
-  "Change the UI font size, rebuilding the atlases; with SAVE, remember it.
-The settings file is written when the key is let go, or on the way out,
-not at every repeat of a key held down (item 153)."
+  "Change the UI font size; with SAVE, remember it. The settings file is
+written when the key is let go, or on the way out, not at every repeat of a
+key held down (item 153)."
   (let ((size (clamp-font-size size)))
     (unless (= size (ui-size ui))
       (load-fonts ui size))
@@ -272,98 +170,74 @@ not at every repeat of a key held down (item 153)."
 
 ;;; Drawing.
 
-(defun set-draw-color (rgb &optional (ui *ui*))
-  (multiple-value-bind (r g b) (rgb-components rgb)
-    (sdl2:set-render-draw-color (ui-renderer ui) r g b 255)))
+(defmacro drawing (() &body body)
+  "Run BODY, which draws with raclette, on *UI* inside its clip."
+  `(flet ((body () ,@body))
+     (declare (dynamic-extent #'body))
+     (call-drawing #'body)))
 
-(declaim (inline pixel))
-(defun pixel (value)
-  (if (integerp value) value (round value)))
-
-(defun set-rect (rect x y w h)
-  (plus-c:c-let ((r sdl2-ffi:sdl-rect :from rect))
-    (setf (r :x) (pixel x) (r :y) (pixel y) (r :w) (pixel w) (r :h) (pixel h)))
-  rect)
+(defun call-drawing (body)
+  (critical-section
+    (rl:with-drawing ((ui-window *ui*))
+      (if (ui-clip *ui*)
+          (destructuring-bind (x y width height) (ui-clip *ui*)
+            (rl:with-clip (x y width height) (funcall body)))
+          (funcall body)))))
 
 (defun ui-clear (&optional (color :background))
-  "Fill the whole UI with COLOR."
-  (with-sdl
-    (set-draw-color (ui-color-rgb color))
-    (sdl2:render-clear (ui-renderer *ui*))))
+  "Begin a new picture of the whole UI, filled with COLOR."
+  (critical-section (rl:begin-drawing (ui-window *ui*)))
+  (drawing () (rl:clear (ui-color color))))
+
+(defun fill-pixels (x y width height color)
+  "Fill whole pixels with COLOR, of raclette."
+  (rl:draw-rectangle (round x) (round y) (round width) (round height) color))
 
 (defun ui-fill-rect (x y width height &optional (color :panel))
-  (with-sdl
-    (set-draw-color (ui-color-rgb color))
-    (sdl2:render-fill-rect (ui-renderer *ui*) (set-rect (ui-dest-rect *ui*) x y width height))))
+  (drawing () (fill-pixels x y width height (ui-color color))))
 
 (defun ui-rect (x y width height &optional (color :border))
   "Draw a one-pixel rectangle outline."
-  (with-sdl
-    (set-draw-color (ui-color-rgb color))
-    (sdl2:render-draw-rect (ui-renderer *ui*) (set-rect (ui-dest-rect *ui*) x y width height))))
+  (let ((x (round x)) (y (round y)) (width (round width)) (height (round height)) (color (ui-color color)))
+    (when (and (plusp width) (plusp height))
+      (drawing ()
+        (fill-pixels x y width 1 color)
+        (fill-pixels x (+ y height -1) width 1 color)
+        (fill-pixels x (1+ y) 1 (- height 2) color)
+        (fill-pixels (+ x width -1) (1+ y) 1 (- height 2) color)))))
+
+(defun draw-pixel-line (x0 y0 x1 y1 color)
+  "A line one pixel thick with the pixels X0, Y0 and X1, Y1 as its ends."
+  (let ((x0 (round x0)) (y0 (round y0)) (x1 (round x1)) (y1 (round y1)))
+    (if (or (= x0 x1) (= y0 y1))
+        (fill-pixels (min x0 x1) (min y0 y1) (1+ (abs (- x1 x0))) (1+ (abs (- y1 y0))) color)
+        ;; Half a pixel longer at each end than from middle to middle, so that
+        ;; lines that go on from each other have no gap between them.
+        (let* ((dx (- x1 x0)) (dy (- y1 y0)) (length (sqrt (+ (* dx dx) (* dy dy))))
+               (ex (/ dx length 2)) (ey (/ dy length 2)))
+          (rl:draw-line (+ x0 1/2 (- ex)) (+ y0 1/2 (- ey)) (+ x1 1/2 ex) (+ y1 1/2 ey) color)))))
 
 (defun ui-line (x0 y0 x1 y1 &optional (color :border))
-  (with-sdl
-    (set-draw-color (ui-color-rgb color))
-    (sdl2:render-draw-line (ui-renderer *ui*) (round x0) (round y0) (round x1) (round y1))))
+  (drawing () (draw-pixel-line x0 y0 x1 y1 (ui-color color))))
 
-(defun make-glyph-texture (ui style char)
-  "A texture of its own for CHAR, or :none if the font lacks it or it draws nothing."
-  (let* ((font (getf (ui-fonts ui) style))
-         (surface (and (glyph-provided-p font char)
-                       (ignore-errors (render-glyph-surface font char)))))
-    (if surface
-        (prog1 (sdl2:create-texture-from-surface (ui-renderer ui) surface)
-          (sdl2:free-surface surface))
-        :none)))
-
-(defun extra-glyph-texture (ui style char)
-  "The texture for CHAR, which is not in the atlas, made the first time it is needed."
-  (let ((key (cons style char)))
-    (or (gethash key (ui-extra-glyphs ui))
-        (setf (gethash key (ui-extra-glyphs ui)) (make-glyph-texture ui style char)))))
-
-(defun blit-glyph-cell (ui texture source-x source-y x y)
-  (let ((width (ui-cell-width ui)) (height (ui-cell-height ui)))
-    (sdl2-ffi.functions:sdl-render-copy
-     (ui-renderer ui) texture
-     (set-rect (ui-source-rect ui) source-x source-y width height)
-     (set-rect (ui-dest-rect ui) x y width height))))
-
-(defun draw-extra-glyph (ui atlas style char x y rgb)
-  (let ((texture (extra-glyph-texture ui style char)))
-    (if (eq texture :none)
-        (draw-glyph-at ui atlas style #\? x y rgb)
-        (multiple-value-bind (r g b) (rgb-components rgb)
-          (sdl2:set-texture-color-mod texture r g b)
-          (blit-glyph-cell ui texture 0 0 x y)))))
-
-(defun draw-glyph-at (ui atlas style char x y rgb)
-  "Copy CHAR's glyph to X, Y: from the atlas, from its own texture, or as ?."
-  (let ((slot (gethash char (atlas-slots atlas))))
-    (if slot
-        (multiple-value-bind (row column) (floor slot (atlas-columns atlas))
-          (blit-glyph-cell ui (atlas-texture atlas)
-                      (* column (ui-cell-width ui)) (* row (ui-cell-height ui)) x y))
-        (draw-extra-glyph ui atlas style char x y rgb))))
+(defun drawable-text (string font)
+  "STRING with ? for each character that FONT has no picture of."
+  (flet ((drawable-p (char)
+           (or (char<= #\Space char #\~) (rl:font-covers-p font char))))
+    (if (every #'drawable-p string)
+        string
+        (map 'string (lambda (char) (if (drawable-p char) char #\?)) string))))
 
 (defun ui-text (string x y &key (color :text) (style :regular) background)
   "Draw STRING with its top-left at pixel X, Y, one character per cell;
 with BACKGROUND, fill the cells first. Returns the x after the text."
-  (let* ((ui *ui*)
-         (atlas (getf (ui-atlases ui) style))
-         (rgb (ui-color-rgb color))
-         (width (ui-cell-width ui)))
-    (when background
-      (ui-fill-rect x y (* width (length string)) (ui-line-height ui) background))
-    (with-sdl
-      (multiple-value-bind (r g b) (rgb-components rgb)
-        (sdl2:set-texture-color-mod (atlas-texture atlas) r g b))
-      (loop for char across string
-            for cx from x by width
-            unless (char= char #\Space)
-              do (draw-glyph-at ui atlas style char cx y rgb)))
-    (+ x (* width (length string)))))
+  (let* ((ui *ui*) (font (getf (ui-fonts ui) style)) (width (* (ui-cell-width ui) (length string))))
+    (drawing ()
+      (when background
+        (fill-pixels x y width (ui-line-height ui) (ui-color background)))
+      (rl:draw-text (drawable-text string font) (round x) (+ (round y) (ui-text-top ui)) (ui-color color)
+                    :font font :size (ui-size ui) :advance (ui-cell-width ui)))
+    (+ x width)))
 
 (defun ui-text-runs (runs x y)
   "Draw RUNS, a list of (string color &optional style), one after another
@@ -374,12 +248,7 @@ from pixel X, Y; return the x after the last."
 
 (defun set-ui-clip (x y width height)
   "Limit drawing to the rectangle at X, Y; with X nil, allow the whole UI again."
-  (with-sdl
-    (sdl2-ffi.functions:sdl-render-set-clip-rect
-     (ui-renderer *ui*)
-     (if x
-         (set-rect (ui-clip-rect *ui*) (round x) (round y) (round width) (round height))
-         (cffi:null-pointer)))))
+  (setf (ui-clip *ui*) (and x (list (round x) (round y) (round width) (round height)))))
 
 (defmacro with-ui-clip ((x y width height) &body body)
   "Run BODY with drawing limited to the rectangle at X, Y of WIDTH by HEIGHT pixels."
@@ -388,81 +257,52 @@ from pixel X, Y; return the x after the last."
      (unwind-protect (progn ,@body)
        (set-ui-clip nil nil nil nil))))
 
-;;; Pixel canvases: the game screen, the sprite sheet or the map, shown in
-;;; the UI as textures scaled with nearest-neighbour filtering.
+;;; Pixel canvases: the sprite sheet or the map, shown in the UI scaled with
+;;; nearest-neighbour filtering. raclette copies a canvas to the graphics card
+;;; when it is shown, if it was changed.
 
 (defstruct canvas
-  texture
-  (width 0) (height 0)
-  (pixels nil :type (or null (simple-array (unsigned-byte 32) (*))))
+  (image nil)                           ; of raclette
   (kept nil))                           ; what its owner keeps to know when to refresh it (item 148)
 
-(defun make-ui-canvas (width height &optional (ui *ui*))
-  "A canvas of WIDTH by HEIGHT palette pixels."
-  (with-sdl
-    (let ((texture (sdl2:create-texture (ui-renderer ui) :argb8888 :streaming width height)))
-      (sdl2-ffi.functions:sdl-set-texture-scale-mode texture 0)
-      (make-canvas :texture texture :width width :height height
-                   :pixels (make-array (* width height) :element-type '(unsigned-byte 32))))))
-
-(defun destroy-canvas (canvas)
-  (with-sdl (sdl2:destroy-texture (canvas-texture canvas))))
+(defun make-ui-canvas (width height)
+  "A canvas of WIDTH by HEIGHT palette pixels, black."
+  (make-canvas :image (rl:make-image width height :color rl:+black+ :filter :nearest)))
 
 (defun ui-canvas (owner width height &optional (ui *ui*))
   "The WIDTH by HEIGHT canvas OWNER (an editor or widget) draws on UI with,
-made the first time. A canvas is a texture of the renderer that made it,
-which no other renderer can draw, so each UI keeps its own: the window and
-the phone (item 093) each draw the sprite sheet with theirs."
+made the first time. Each UI keeps its own, since the window and the phone
+(item 093) may show an owner differently in one frame."
   (let ((canvases (ui-canvases ui)))
     (or (gethash owner canvases)
-        (setf (gethash owner canvases) (make-ui-canvas width height ui)))))
+        (setf (gethash owner canvases) (make-ui-canvas width height)))))
 
-(defun destroy-ui-canvases (ui)
-  (maphash (lambda (owner canvas) (declare (ignore owner)) (destroy-canvas canvas))
-           (ui-canvases ui))
-  (clrhash (ui-canvases ui)))
-
-(defun update-canvas (canvas indexed &optional (palette *argb-palette*))
-  "Fill CANVAS from INDEXED, a vector of palette indices row by row."
-  (let ((pixels (canvas-pixels canvas)))
-    (dotimes (i (length pixels))
-      (setf (aref pixels i) (aref palette (logand 15 (aref indexed i)))))
-    (with-sdl
-      (sb-sys:with-pinned-objects (pixels)
-        (sdl2:update-texture (canvas-texture canvas) nil (sb-sys:vector-sap pixels)
-                             (* 4 (canvas-width canvas)))))
-    canvas))
-
-(defun update-canvas-region (canvas indexed x y width height &optional (palette *argb-palette*))
+(defun update-canvas-region (canvas indexed x y width height &optional (palette *color-palette*))
   "Refresh the WIDTH by HEIGHT region at X, Y of CANVAS from INDEXED, palette
-indices for the whole canvas row by row: only that region is converted and
-uploaded (item 148)."
-  (let ((pixels (canvas-pixels canvas))
-        (stride (canvas-width canvas)))
+indices for the whole canvas row by row: only that region is converted (item 148)."
+  (let* ((image (canvas-image canvas)) (pixels (rl:image-pixels image)) (stride (rl:image-width image)))
     (loop for row from y below (+ y height)
           do (loop for i from (+ x (* row stride)) repeat width
                    do (setf (aref pixels i) (aref palette (logand 15 (aref indexed i))))))
-    (with-sdl
-      (sb-sys:with-pinned-objects (pixels)
-        (sdl2:update-texture (canvas-texture canvas) (set-rect (ui-source-rect *ui*) x y width height)
-                             (sb-sys:sap+ (sb-sys:vector-sap pixels) (* 4 (+ x (* y stride))))
-                             (* 4 stride))))
+    (rl:touch image)
     canvas))
 
-(defun draw-canvas (canvas x y &key (zoom 1) width height)
-  "Draw CANVAS at X, Y, ZOOM screen pixels per canvas pixel (or stretched to WIDTH by HEIGHT)."
-  (let ((rect (set-rect (ui-dest-rect *ui*) x y
-                        (or width (* zoom (canvas-width canvas)))
-                        (or height (* zoom (canvas-height canvas))))))
-    (with-sdl
-      (sdl2-ffi.functions:sdl-render-copy (ui-renderer *ui*) (canvas-texture canvas) nil rect))))
+(defun update-canvas (canvas indexed &optional (palette *color-palette*))
+  "Fill CANVAS from INDEXED, a vector of palette indices row by row."
+  (let ((image (canvas-image canvas)))
+    (update-canvas-region canvas indexed 0 0 (rl:image-width image) (rl:image-height image) palette)))
 
-(defun draw-canvas-region (canvas sx sy sw sh x y width height)
-  "Draw the SW by SH region of CANVAS at SX, SY into WIDTH by HEIGHT pixels at X, Y."
-  (let ((source (set-rect (ui-source-rect *ui*) sx sy sw sh))
-        (dest (set-rect (ui-dest-rect *ui*) x y width height)))
-    (with-sdl
-      (sdl2-ffi.functions:sdl-render-copy (ui-renderer *ui*) (canvas-texture canvas) source dest))))
+(defun draw-canvas-region (canvas sx sy sw sh x y width height &optional (tint rl:+white+))
+  "Draw the SW by SH region of CANVAS at SX, SY into WIDTH by HEIGHT pixels at
+X, Y, its colours multiplied by TINT."
+  (drawing ()
+    (rl:draw-image (canvas-image canvas) (round x) (round y) :width (round width) :height (round height)
+                                                             :source (list sx sy sw sh) :tint tint)))
+
+(defun draw-canvas (canvas x y &key (zoom 1))
+  "Draw CANVAS at X, Y, ZOOM screen pixels per canvas pixel."
+  (let* ((image (canvas-image canvas)) (width (rl:image-width image)) (height (rl:image-height image)))
+    (draw-canvas-region canvas 0 0 width height x y (* zoom width) (* zoom height))))
 
 ;;; Colour 0 as see-through, and faint lines (item 137): the sprite editor
 ;;; draws the sheet with colour 0 transparent over a checker, and lines
@@ -475,31 +315,22 @@ so the checker is never taken for pixels drawn.")
 (defparameter *checker-squares* 512 "Squares across and down the checker canvas.")
 
 (defvar *see-through-palette*
-  (let ((argb (copy-seq *argb-palette*)))
-    (setf (aref argb 0) 0)
-    argb)
-  "The palette as 32-bit pixels with colour 0 transparent.")
+  (let ((colors (copy-seq *color-palette*)))
+    (setf (aref colors 0) 0)
+    colors)
+  "*COLOR-PALETTE* with colour 0 transparent.")
 
-(defun see-through-canvas (canvas)
-  "Make CANVAS blend over what is under it, so its transparent pixels show it."
-  (with-sdl (sdl2:set-texture-blend-mode (canvas-texture canvas) :blend))
-  canvas)
+(defun checker-image ()
+  "One pixel for each square of the checker."
+  (let ((colors (mapcar (lambda (rgb) (logior (ash rgb 8) 255)) *checker-rgb*)))
+    (flet ((color-at (x y) (elt colors (logand 1 (+ x y)))))
+      (rl:generate-image *checker-squares* *checker-squares* #'color-at :filter :nearest))))
 
 (defun checker-canvas ()
   "A canvas of squares in the checker's colours, made once for each UI."
   (let ((canvases (ui-canvases *ui*)))
     (or (gethash :checker canvases)
-        (let* ((count *checker-squares*)
-               (canvas (make-ui-canvas count count))
-               (indexed (make-array (* count count)))
-               (colours (make-array 16 :element-type '(unsigned-byte 32) :initial-element 0)))
-          (setf (aref colours 0) (logior #xff000000 (first *checker-rgb*))
-                (aref colours 1) (logior #xff000000 (second *checker-rgb*)))
-          (dotimes (i (length indexed))
-            (multiple-value-bind (row column) (floor i count)
-              (setf (aref indexed i) (logand 1 (+ row column)))))
-          (update-canvas canvas indexed colours)
-          (setf (gethash :checker canvases) canvas)))))
+        (setf (gethash :checker canvases) (make-canvas :image (checker-image))))))
 
 (defun draw-checker (x y width height columns rows)
   "A checker of COLUMNS by ROWS squares stretched over WIDTH by HEIGHT pixels at X, Y."
@@ -509,58 +340,29 @@ so the checker is never taken for pixels drawn.")
 (defun draw-faded-canvas-region (canvas sx sy sw sh x y width height)
   "As DRAW-CANVAS-REGION, half way between the canvas and what is under it:
 what a tool will put down, before it does (item 140)."
-  (let ((texture (canvas-texture canvas)))
-    (with-sdl
-      (sdl2:set-texture-blend-mode texture :blend)
-      (sdl2:set-texture-alpha-mod texture 128))
-    (unwind-protect (draw-canvas-region canvas sx sy sw sh x y width height)
-      (with-sdl (sdl2:set-texture-alpha-mod texture 255)))))
+  (draw-canvas-region canvas sx sy sw sh x y width height #xFFFFFF80))
 
 (defun ui-faint-line (x0 y0 x1 y1)
   "A line half way from what is under it to grey: it shows on every palette
 colour, black and white alike, and stays in the background."
-  (with-sdl
-    (let ((renderer (ui-renderer *ui*)))
-      (sdl2:set-render-draw-blend-mode renderer :blend)
-      (sdl2:set-render-draw-color renderer 128 128 128 112)
-      (sdl2:render-draw-line renderer (round x0) (round y0) (round x1) (round y1))
-      (sdl2:set-render-draw-blend-mode renderer :none))))
+  (drawing () (draw-pixel-line x0 y0 x1 y1 #x80808070)))
 
-;;; Headless drawing, for tests: a software renderer on an in-memory surface.
+;;; A UI in memory, drawn without the graphics card: the phone's (item 093), and
+;;; for tests.
 
-(defstruct (surface-target (:conc-name target-)) surface renderer)
-
-(defun make-surface-ui (width height &key size)
-  "A UI context drawing on a new in-memory surface, and the target to free
-with FREE-SURFACE-UI."
-  (with-sdl
-    (let* ((surface (sdl2-ffi.functions:sdl-create-rgb-surface-with-format
-                     0 width height 32 sdl2-ffi:+sdl-pixelformat-argb8888+))
-           (renderer (sdl2:create-software-renderer surface)))
-      (values (open-ui renderer width height :size (or size 16))
-              (make-surface-target :surface surface :renderer renderer)))))
-
-(defun free-surface-ui (ui target)
-  (close-ui ui)
-  (with-sdl
-    (sdl2:destroy-renderer (target-renderer target))
-    (sdl2:free-surface (target-surface target))))
+(defun make-memory-ui (width height &key (size 16))
+  "A UI context that draws on a new image in memory: read it with READ-UI-PIXELS."
+  (open-ui (rl:make-offscreen-window width height) width height :size size))
 
 (defun read-ui-pixels (&optional (ui *ui*) pixels)
-  "The UI's pixels as 32-bit #xAARRGGBB values, row by row: into PIXELS when
-given (an (unsigned-byte 32) vector of the UI's width times height), else
-into a new vector."
-  (let* ((width (ui-width ui)) (height (ui-height ui))
-         (pixels (or pixels (make-array (* width height) :element-type '(unsigned-byte 32)))))
-    (assert (= (length pixels) (* width height)))
-    (with-sdl
-      (sb-sys:with-pinned-objects (pixels)
-        (sdl2-ffi.functions:sdl-render-read-pixels
-         (ui-renderer ui) nil sdl2-ffi:+sdl-pixelformat-argb8888+
-         (sb-sys:vector-sap pixels) (* 4 width))))
-    pixels))
+  "What has been drawn on UI since UI-CLEAR as 32-bit #xAARRGGBB values, row by
+row: into PIXELS when given (an (unsigned-byte 32) vector of the UI's width
+times height), else into a new vector."
+  (critical-section
+    (image-argb (rl:window-image (ui-window ui))
+                (or pixels (make-array (* (ui-width ui) (ui-height ui)) :element-type '(unsigned-byte 32))))))
 
 (defun open-window-ui (&optional (platform *platform*))
   "Make *UI* draw on PLATFORM's window."
   (multiple-value-bind (width height) (window-size platform)
-    (setf *ui* (open-ui (platform-renderer platform) width height))))
+    (setf *ui* (open-ui (platform-window platform) width height))))

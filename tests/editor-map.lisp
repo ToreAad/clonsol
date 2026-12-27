@@ -535,14 +535,11 @@
       (dotimes (i 300) (setf (aref clonsol::*tile-map* i) (mod i 5)))
       (clonsol::draw-editor editor 0 30 900 570)
       (let ((mine (clonsol::read-ui-pixels)))
-        (multiple-value-bind (other target) (clonsol::make-surface-ui 900 600 :size 16)
-          (unwind-protect
-               (let ((clonsol::*ui* other))
-                 (clonsol::ui-clear :background)
-                 (clonsol::layout-editor editor 0 30 900 570)
-                 (clonsol::draw-editor editor 0 30 900 570)
-                 (is (equalp mine (clonsol::read-ui-pixels)) "the same picture with its own canvases"))
-            (clonsol::free-surface-ui other target)))))))
+        (let ((clonsol::*ui* (clonsol::make-memory-ui 900 600)))
+          (clonsol::ui-clear :background)
+          (clonsol::layout-editor editor 0 30 900 570)
+          (clonsol::draw-editor editor 0 30 900 570)
+          (is (equalp mine (clonsol::read-ui-pixels)) "the same picture with its own canvases"))))))
 
 ;;; On a phone's dense screen a tile is as large to the eye (item 190).
 

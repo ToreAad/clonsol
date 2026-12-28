@@ -12,7 +12,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "clonsol";
-  version = "0.1.1";
+  version = "0.1.3";
 
   src = lib.fileset.toSource {
     root = ../.;

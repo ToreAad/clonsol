@@ -78,10 +78,12 @@
   (fill-ellipse cx cy radius radius color))
 
 (defparameter *treble-clef*
-  '((0.15 0.0) (-0.1 -0.3) (-0.5 -0.1) (-0.5 0.4) (-0.1 0.8) (0.5 0.8) (0.9 0.3) (0.8 -0.4)
-    (0.3 -0.9) (-0.3 -1.5) (-0.6 -2.2) (-0.4 -3.0) (0.0 -3.3) (0.2 -2.9) (0.1 -2.2)
-    (-0.1 -1.0) (0.1 0.5) (0.2 1.6) (0.0 2.0) (-0.4 1.9) (-0.5 1.6))
-  "The G clef as a line, in staff spaces from the G line.")
+  '((0.0 0.45) (-0.4 0.1) (-0.3 -0.45) (0.25 -0.75) (0.85 -0.5) (1.05 0.1) (0.8 0.75) (0.1 1.0)
+    (-0.75 0.75) (-1.2 0.0) (-1.1 -0.9) (-0.55 -1.7) (0.15 -2.4) (0.55 -3.1) (0.6 -3.8) (0.35 -4.3)
+    (0.0 -3.9) (-0.1 -3.1) (0.1 -1.6) (0.35 0.2) (0.55 1.6) (0.4 2.2) (-0.05 2.4) (-0.45 2.1))
+  "The G clef as a line, in staff spaces from the G line: from the curl around
+that line, out to the bowl on the left, up to the loop on the right of the
+stem, and down the stem to the hook under the staff.")
 
 (defparameter *bass-clef*
   '((-0.5 0.0) (-0.5 -0.6) (0.0 -1.0) (0.6 -0.9) (1.0 -0.3) (0.9 0.5) (0.4 1.3) (-0.5 2.1))
@@ -97,7 +99,9 @@
           (draw-strokes (curve-through *bass-clef*) x y space *ink* :thick (clef-thickness))
           (fill-dot (round (+ x (* 1.4 space))) (- y (round space 2)) (max 1 (round space 5)) *ink*)
           (fill-dot (round (+ x (* 1.4 space))) (+ y (round space 2)) (max 1 (round space 5)) *ink*))
-        (draw-strokes (curve-through *treble-clef*) x (position-y top 6) space *ink* :thick (clef-thickness)))))
+        (let ((y (position-y top 6)))
+          (draw-strokes (curve-through *treble-clef* 8) x y space *ink* :thick (clef-thickness))
+          (fill-dot (round (- x (* 0.3 space))) (round (+ y (* 2.05 space))) (max 1 (round space 5)) *ink*)))))
 
 (defun draw-sharp (x y color)
   (let ((space (staff-space)))

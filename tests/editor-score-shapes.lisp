@@ -61,3 +61,15 @@
     (loop for (x y) in points
           for (cx cy) in (loop for rest on curve by (lambda (list) (nthcdr 4 list)) collect (first rest))
           do (is (and (< (abs (- x cx)) 0.001) (< (abs (- y cy)) 0.001))))))
+
+(test the-g-clef-turns-the-right-way
+  (let* ((clef clonsol::*treble-clef*)
+         (top (reduce #'min clef :key #'second))
+         (loop-points (remove-if-not (lambda (point) (< (second point) (+ top 1.5))) clef))
+         (left (reduce #'min clef :key #'first)))
+    (is (< top -3) "it reaches over the top line, three spaces above the G line")
+    (is (> (reduce #'max clef :key #'second) 1) "and under the bottom line, one space below it")
+    (is (> (reduce #'max loop-points :key #'first) (- (reduce #'min loop-points :key #'first)))
+        "the loop at the top is on the right")
+    (is (< -1.5 (second (find left clef :key #'first)) 1) "the bowl is widest on the left, by the G line")
+    (is (> (- left) (reduce #'max clef :key #'first)) "and reaches further left than anything does to the right")))

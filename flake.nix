@@ -77,6 +77,8 @@
           sdl = sdl pkgs;
           inherit web-player;
         };
+        # The same in English.
+        clonsol-en = clonsol.override { language = "en"; };
         default = clonsol;
         # The game player in a browser, which (export-web) copies (backlog
         # items 096-101 and 203).
@@ -127,6 +129,7 @@
         let
           system = pkgs.stdenv.hostPlatform.system;
           clonsol = self.packages.${system}.default;
+          clonsol-en = self.packages.${system}.clonsol-en;
         in {
           build = clonsol;
 
@@ -140,10 +143,16 @@
             # It can be started from the application menu (backlog item 033).
             desktop-file-validate ${clonsol}/share/applications/clonsol.desktop
             test -f ${clonsol}/share/icons/hicolor/scalable/apps/clonsol.svg
-            # The Norwegian guide and function reference are installed.
+            # The guides and example carts are installed, each package's in its language.
             test -f ${clonsol}/share/doc/clonsol/brukerveiledning.md
             test -f ${clonsol}/share/doc/clonsol/funksjoner.md
             test -f ${clonsol}/share/doc/clonsol/musikk.md
+            test -f ${clonsol}/share/clonsol/carts/plattform/main.lisp
+            ${clonsol-en}/bin/clonsol --version | grep -qx 'clonsol ${clonsol.version}'
+            test -f ${clonsol-en}/share/doc/clonsol/user-guide.md
+            test -f ${clonsol-en}/share/doc/clonsol/functions.md
+            test -f ${clonsol-en}/share/doc/clonsol/music.md
+            test -f ${clonsol-en}/share/clonsol/carts/platformer/main.lisp
             touch $out
           '';
 
@@ -155,6 +164,12 @@
             grep -qx 'video driver: dummy' report
             grep -q '^audio driver: dummy at 22050 Hz' report
             grep -q '^UI font: /nix/store/.*JetBrainsMono-Regular.ttf' report
+            grep -qx 'language: no' report
+            # Each package starts in its own language, and can be told to use the other.
+            export CLONSOL_SELFTEST_SECONDS=0
+            ${clonsol-en}/bin/clonsol --selftest | grep -x 'language: en'
+            ${clonsol-en}/bin/clonsol --selftest --language no | grep -x 'language: no'
+            CLONSOL_LANGUAGE=en ${clonsol}/bin/clonsol --selftest | grep -x 'language: en'
             touch $out
           '';
 
@@ -166,6 +181,8 @@
               echo "clonsol started without a video driver" >&2; exit 1
             fi
             grep -q 'clonsol kunne ikke starte' errors
+            ! ${clonsol-en}/bin/clonsol --selftest < /dev/null 2> errors
+            grep -q 'clonsol could not start' errors
             touch $out
           '';
 

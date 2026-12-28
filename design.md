@@ -50,7 +50,7 @@ export of finished games was a non-goal until 2026-11-28 and is now planned
 |---|---|---|
 | Platform library | [raclette](https://github.com/ToreAad/raclette), the author's Common Lisp library of windows and drawing, over SDL3 and OpenGL; the browser's player uses it too. Until 2026-12-27 SDL2 through `cl-sdl2` | 2026-12-27, by the user |
 | API names | English, short, PICO-8-style (`spr`, `btn`, `sfx`) | 2026-11-22, by the user |
-| User interface text | Norwegian (bokmål) | 2026-11-22 |
+| User interface text | Norwegian (bokmål), and English, with a release package for each | 2026-11-22; English 2026-12-28, by the user |
 | Game resolution | 128×128, 16 colours; PICO-8-like limits on sprites, map and sound | 2026-11-22, by the user |
 | Editors, console and panels | drawn at full window resolution with a readable antialiased monospace font, not on a pixel screen | 2026-11-22, by the user |
 | UI font | JetBrains Mono from nixpkgs (OFL), drawn by raclette; size adjustable | 2026-11-22; raclette 2026-12-27 |
@@ -92,7 +92,7 @@ Flat `src/` directory in serial load order, as in spectacl and clint:
 | `package.lisp` | `clonsol` (exported API), `clonsol-toolkit` (the book's tools), the layer packages and what each exports (item 111) |
 | `compat.lisp` | the game runtime's implementation-specific calls, for SBCL and ECL (item 097) |
 | `state.lisp` | the version and the session state several subsystems read (`*console*`, `*tab*`, `*inspector*`, `*loop-state*`, `*last-error*`) |
-| `messages.lisp` | all user-visible Norwegian text, keyed by keyword |
+| `messages.lisp`, `messages-en.lisp` | all user-visible text, keyed by keyword, in Norwegian and `msg`, which looks it up; the same in English, and choosing the language |
 | `safe-points.lisp` | safe points and critical sections |
 | `text.lisp` | small text helpers several subsystems share: splitting, breaking at spaces, cutting to a width, tabs as spaces (item 109) |
 | `queue.lisp` | the main-thread work queue, `call-in-main-thread` |
@@ -728,10 +728,10 @@ in the console; another error while loading opens the restart panel, and
 giving it up leaves the game stopped.
 However a cart is opened (the console, the list of games, Slynk),
 `open-cart` moves the console into its package (`console-follows-cart`,
-item 168), so what is typed next is read in the game that is open. `(help)` prints a Norwegian summary of the keys and
+item 168), so what is typed next is read in the game that is open. `(help)` prints a summary of the keys and
 commands; `(help 'text)` (or `(help :text)`, `(help "text")`, looked up in
 the current package, then `clonsol` and `clonsol-toolkit`) prints the
-symbol's argument list and its Norwegian description from item 040, or its
+symbol's argument list and its description from item 040, or its
 docstring for other symbols (item 069). A function object counts as its
 name; a name without documentation gets "Mente du ...?" for documented names
 one or two letters away, and anything that is not a name (a number, a list,
@@ -942,7 +942,8 @@ new directory.
   `;;; ---- <file> ----` before each file. Bundled file names may not
   contain directories.
 - Example carts are found in `$CLONSOL_EXAMPLES_DIR` (set by the Nix
-  wrapper to `share/clonsol/carts`), or in `carts/` in the source tree.
+  wrapper to `share/clonsol/carts`), or in `carts/` in the source tree
+  (`carts-en/` in English; see "Language policy" for the English carts).
   The examples are `hei`, `figur`, `pong`, `plattform`, `romskyting`,
   `musikkboks`, `arkade` (music made in the sound effect and music editors)
   and `notestykker` (music written as sheet music; item 049), and the tutorial `fang-1` to `fang-5`, which builds a catch
@@ -2414,7 +2415,8 @@ just enough that a bar is whole (`score-spacing`); each system keeps the
 width of its sixteenths, which the pointer and the cursor go by.
 
 Keys: c d e f g a h write that note with the key's accidental (Norwegian
-names: h is B, and b writes B flat), in the octave nearest the note before
+names: h is B, and b writes B flat; in English c d e f g a b, and b is B;
+`letter-of-key`), in the octave nearest the note before
 it on that staff (the first note of a staff is found near f4 in the G
 clef and f3 in the F clef, so c d e give c4 d4 e4 or c3 d3 e3); 1 2 4 8 6
 choose whole, half, quarter, eighth and sixteenth (and clear the dot); .
@@ -2546,7 +2548,7 @@ Mer is off at first and remembered in the setting `:score-more`.
 
 Below the staves is a piano (the sound effect editor's widget, `src/piano.lisp`) of two
 octaves and a C, from c4 for a staff in the G clef and c2 for one in the F
-clef, each white key with its Norwegian letter (c d e f g a h), which is
+clef, each white key with its letter in the user's language (c d e f g a h, or b), which is
 also the key that writes it. A press writes that very note at the cursor,
 with the chosen value, and moves on; a black key is a sharp in C major and
 the keys with sharps and a flat in those with flats (`pitch-in-key`), and a
@@ -2559,7 +2561,7 @@ systems still fit above it.
 
 A piece with no notes yet says how to begin, in three lines on the paper
 under its staves, where there is room, each broken to fit the paper. The status line names the place and
-the note at the cursor in Norwegian (ciss4, ess4, h4), what a press does
+the note at the cursor (ciss4, ess4, h4, or in English c♯4, e♭4, b4), what a press does
 with the tool chosen, how the game plays the piece, how many sound effects
 and patterns are free once fewer than eight of either are, and that ?
 shows the keys.
@@ -2838,9 +2840,9 @@ drawing that also builds the page.
   `window.clonsol` for checks; `evaluate` runs Lisp in it.
 - **Export** (`export-web.lisp`, item 101). The player is built once by
   Nix (`packages.web-player`) and the wrapper sets `CLONSOL_WEB_PLAYER_DIR`;
-  `(export-web)` fills the page with the cart's title, author and saved
+  `(export-web)` fills the page with the language, the cart's title, author and saved
   bundle (base64) and writes a folder (`index.html`, `raclette.js`,
-  `raclette-web.js`, `raclette-web.wasm`, the cart, `LISENSER.txt`) for a web site; `:path` names
+  `raclette-web.js`, `raclette-web.wasm`, the cart, `LISENSER.txt`, or `LICENCES.txt` in English) for a web site; `:path` names
   that folder, with or without a slash at the end (item 157);
   `(export-web :single-file t)` writes one `.html` with the player inlined,
   which also opens from the disk; given a folder (a slash at the end, or
@@ -2917,7 +2919,9 @@ drawing that also builds the page.
   attached to each release; `web/ecl-source.sha256` names it, and the player
   does not build if that is not the ECL it uses.
   The game's own code and data stay the author's. clonsol itself is under
-  the MIT licence (`LICENSE`), whose text `LISENSER.txt` also carries.
+  the MIT licence (`LICENSE`), whose text `LISENSER.txt` also carries. The player comes with
+  `LICENCES.txt` too, the same without its Norwegian preface, which a game
+  exported from an English clonsol gets.
 
 The editors in a browser without the computer are a later epic (items 095,
 104–107), expected to be partial: no restart panel frames, stepper,
@@ -2928,24 +2932,51 @@ watchdog interrupts or Slynk.
 - **API and code:** English. clonsol's own source, its API, its console
   commands and the button names are English, like Common Lisp itself.
 - **Everything the user reads:** Norwegian (bokmål), using the vocabulary of
-  the book translation: menus, tooltips, the restart panel, error
-  explanations, the welcome screen, the tutorial and the user guide.
-- **One message table.** All user-visible text lives in `messages.lisp`,
-  keyed by keyword, so wording can be reviewed in one place and an English
-  table could be added later. `msg` reads it through a hash table made
-  from `*messages*`, made again when the variable holds another list; a
+  the book translation, or English, using the book's own: menus, tooltips,
+  the restart panel, error explanations, the welcome screen, the tutorial
+  and the guides. Where this document quotes a text it is the Norwegian one.
+- **A message table for each language.** All user-visible text lives in
+  `messages.lisp` (`*norwegian-messages*`) and `messages-en.lisp`
+  (`*english-messages*`), keyed by keyword, so wording can be reviewed in
+  one place. A text added to one is added to the other: the tests check that
+  the tables have the same keys, that each pair takes the same FORMAT
+  arguments, and that texts split into lists have as many parts. `msg` reads
+  `*messages*`, the table in use, through a hash table made
+  from it, made again when the variable holds another list; a
   text is changed by defining the variable again, not the list in place.
-- **The API's descriptions** (item 040) live next to it in `messages.lisp`:
-  `*descriptions*` holds one Norwegian line for each exported symbol of
-  `clonsol` and `clonsol-toolkit`, in the wording of `docs/funksjoner.md`,
+- **The API's descriptions** (item 040) live next to them:
+  `*descriptions*`, the Norwegian or the English table, holds one line for
+  each exported symbol of
+  `clonsol` and `clonsol-toolkit`, in the wording of `docs/funksjoner.md`
+  and `docs/en/functions.md`,
   and is what the code editor's Ctrl-H and the argument hints show. The
   docstrings stay English for developers. A test fails when an export has
   no description.
-- **The compiler's warnings** are said in Norwegian too (item 133, see
-  "Console and streams"): a Norwegian line, and only where no sentence
+- **Choosing the language.** `main` calls `start-language` once, before
+  anything is drawn: widgets keep the labels they are made with, so the
+  language does not change while clonsol runs. It takes the first there is
+  of `--language no|en`, `CLONSOL_LANGUAGE`, what `(use-language :en)` saved in
+  the settings, and `*default-language*`, which `build.lisp` sets from
+  `CLONSOL_LANGUAGE` when the executable is built. So there is an executable
+  for each language (see "Nix" and "Release builds"), and either can be told to
+  use the other. A game exported as a web page keeps the language of the
+  clonsol that exported it: the page's `lang` attribute has it, and
+  `web/page.lisp` reads it from the file `/language`.
+- **What the language decides besides the texts:** the notes' names and the
+  keys that write them (h or b), the names new pieces and games get, which
+  example carts the source tree gives (`carts/` or `carts-en/`), and the name
+  of the licence file beside an exported game. `sdraw-loop` ends with
+  `(abort)`, as in the book, or `(avbryt)`, as in its translation, in both.
+- **Guides and example carts** are written in each language: `docs/` and
+  `carts/`, `docs/en/` and `carts-en/`. The English carts have English
+  names (`plattform` is `platformer`) but the same sprites, maps, sounds and
+  behaviour, so a change to one is made to the other. The getting-started
+  manual (`docs/kom-i-gang-med-clonsol.html`) is only in Norwegian.
+- **The compiler's warnings** are said in the user's language too (item 133, see
+  "Console and streams"): a line of clonsol's, and only where no sentence
   covers the warning, SBCL's English text after it, as the restart panel
   does for errors.
-- **Carts** may use Norwegian names freely; symbols with æ, ø and å work in
+- **Carts** may use Norwegian names freely in either language; symbols with æ, ø and å work in
   SBCL.
 
 ## Nix
@@ -2955,6 +2986,7 @@ The flake mirrors spectacl and clint:
 | Output | Contents |
 |---|---|
 | `packages.default` | the `clonsol` executable, built with `save-lisp-and-die` (`dontStrip`), wrapped with `makeWrapper` so OpenSSL (cl+ssl, through Hunchentoot) is on `LD_LIBRARY_PATH` when the saved core reloads its foreign libraries (by soname: without it a distribution's own `libssl.so.3` is opened and the image faults at start), so `RACLETTE_SDL3` names nixpkgs' SDL3, and so `CLONSOL_FONT_DIR` points at the JetBrains Mono package; example carts in `share/clonsol/carts`; a desktop entry and icon |
+| `packages.clonsol-en` | the same in English: `nix/package.nix` with `language = "en"`, which sets the language it starts in and which guides and example carts it has |
 | `apps.default` | runs the executable |
 | `devShells.default` | SBCL from `sbcl.withPackages` with `raclette` (from its flake), `slynk`, `dissect`, `fiveam`; `jetbrains-mono`; `spectacl` and `clint` from their flakes; `go-task` |
 | `packages.web-player` | the page that plays a game, built by raclette's `lib.webPage`, which `(export-web)` copies (see "Games in a browser") |
@@ -2976,12 +3008,13 @@ aarch64 Linux and Darwin are kept in the system list.
 and settings live under the user's XDG directories, never in the store, so
 `nix profile upgrade` keeps them. On the first start (no carts directory
 yet) every example cart is copied among the user's own and the console
-says welcome; `(help)` prints a Norwegian summary of keys and commands, and
+says welcome; `(help)` prints a summary of keys and commands, and
 `docs/brukerveiledning.md` is the Norwegian user guide and
 `docs/funksjoner.md` the Norwegian reference of the runtime API, and
 `docs/musikk.md` explains the two ways of making music with the examples
-`arkade` and `notestykker` (item 049); all three are installed in
-`share/doc/clonsol`.
+`arkade` and `notestykker` (item 049). `docs/en/` has the three in English
+(`user-guide.md`, `functions.md`, `music.md`). Each package installs those of
+its language in `share/doc/clonsol`.
 
 ## Windows
 
@@ -2996,7 +3029,8 @@ raclette than the one fetched; `test`, `dev`, `run` and
 `:hunchentoot-no-ssl`, since clonsol serves only plain HTTP) before the
 usual `test.lisp`, `dev.lisp` or `build.lisp`; `package` puts
 `clonsol.exe`, `SDL3.dll`, `fonts/`, the example carts and the guides in
-`dist/clonsol-windows-x64/` and zips it. No C compiler is needed. raclette
+`dist/clonsol-windows-x64-<language>/` and zips it, once for each language.
+No C compiler is needed. raclette
 finds `SDL3.dll` beside `clonsol.exe`, and with no wrapper to set
 `CLONSOL_FONT_DIR` and `CLONSOL_EXAMPLES_DIR`, `fonts/` and `carts/` beside
 the executable are used when they exist. `.gitattributes` checks every
@@ -3018,9 +3052,11 @@ evaluation handed to the main thread (see "Threading model").
 its libraries in the Nix store, so it cannot be handed to someone without
 Nix. What is handed out comes from `.github/workflows/release.yml`, which
 runs when a GitHub release is published (or by hand, keeping the packages
-as the run's artifacts only) and attaches to the release:
+as the run's artifacts only) and attaches to the release, each in Norwegian
+(`<language>` is `no`) and in English (`en`), with the executable, guides,
+example carts and licence file of that language:
 
-- `clonsol-<version>-linux-x64.tar.gz`, built by `linux/clonsol.sh
+- `clonsol-<version>-linux-x64-<language>.tar.gz`, built by `linux/clonsol.sh
   setup|test|package` on Ubuntu 22.04, so it runs on any distribution with
   glibc 2.35 or newer. As on Windows, SBCL and a pinned Quicklisp build it
   (`linux/init.lisp`, with `:hunchentoot-no-ssl`), not Nix. `setup`
@@ -3031,7 +3067,7 @@ as the run's artifacts only) and attaches to the release:
   the system has. The package holds `lib/` (the executable and SDL3), `fonts/`, the example carts, the guides, and a
   launcher script `clonsol` that puts `lib/` on `LD_LIBRARY_PATH` and
   sets `CLONSOL_FONT_DIR` and `CLONSOL_EXAMPLES_DIR`.
-- `clonsol-<version>-windows-x64.zip`, from `windows/clonsol.ps1` on
+- `clonsol-<version>-windows-x64-<language>.zip`, from `windows/clonsol.ps1` on
   `windows-latest` (see "Windows").
 
 Each package is unit-tested, with the tests' time limits checked
@@ -3039,11 +3075,11 @@ Each package is unit-tested, with the tests' time limits checked
 dummy drivers (`linux/check-package.sh` for Linux, also in Debian and
 Fedora containers); only when both pass are they attached.
 
-Each package carries `LISENSER.txt`, the licence of everything it holds,
+Each package carries `LISENSER.txt` (`LICENCES.txt` in English), the licence of everything it holds,
 since the executable holds SBCL and every Lisp library clonsol loads, and
 the libraries beside it hold more. `scripts/licenses.lisp` writes it after
 the build, in an image that loads clonsol as `build.lisp` does: a
-Norwegian preface, clonsol's `LICENSE`, the native components' licences
+preface in the package's language, clonsol's `LICENSE`, the native components' licences
 the platform script gathered (SBCL's `COPYING`, SDL3's, JetBrains Mono's OFL, the OFL of the fonts in raclette, the Quicklisp client that `init.lisp` loads), ASDF's,
 and then every loaded library's, raclette's with the notices of what it is ported from: its licence files, else its
 README's licence section and the notice at the top of its sources, else the

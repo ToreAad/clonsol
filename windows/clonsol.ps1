@@ -8,10 +8,14 @@
   windows/clonsol.ps1 test      Run the FiveAM unit tests.
   windows/clonsol.ps1 dev       The development image with Slynk (CLONSOL_SLYNK_PORT, default 4005).
   windows/clonsol.ps1 run ARGS  Run clonsol:main from source, e.g. run --version.
-  windows/clonsol.ps1 build     Save the executable .\clonsol.exe.
-  windows/clonsol.ps1 package   Build, then put clonsol.exe with SDL3.dll, fonts, example carts,
-                                guides and LISENSER.txt (the licences of all it holds) in
-                                dist\clonsol-windows-x64\ and zip it.
+  windows/clonsol.ps1 build [LANGUAGE]
+                                Save the executable .\clonsol.exe, which starts in LANGUAGE:
+                                no (Norwegian, the default) or en (English).
+  windows/clonsol.ps1 package [LANGUAGE]
+                                Build, then put clonsol.exe with SDL3.dll, fonts, example carts,
+                                guides and LISENSER.txt (LICENCES.txt in English; the licences of
+                                all it holds) in dist\clonsol-windows-x64-LANGUAGE\ and zip it.
+                                Both languages if none is given.
 
   Needs only SBCL on PATH. The other commands run setup first when it has not
   been done, or when flake.lock names another raclette than the one fetched.
@@ -111,15 +115,40 @@ function Confirm-Setup {
   if ($needed | Where-Object { -not (Test-Path $_) }) { Invoke-Setup }
 }
 
+# What the package has in each language: the guides, the example carts and the
+# name of the file with the licences.
+$Languages = [ordered]@{
+  no = @{ Guides = @('docs\brukerveiledning.md', 'docs\funksjoner.md', 'docs\musikk.md')
+          Carts = 'carts'; Licences = 'LISENSER.txt' }
+  en = @{ Guides = @('docs\en\user-guide.md', 'docs\en\functions.md', 'docs\en\music.md')
+          Carts = 'carts-en'; Licences = 'LICENCES.txt' }
+}
+
+# The languages asked for on the command line, or $Default.
+function Get-Languages {
+  param([string[]]$Default)
+  $asked = @(if ($Rest.Count) { $Rest } else { $Default })
+  foreach ($language in $asked) {
+    if (-not $Languages.Contains($language)) { throw "clonsol has the languages no and en, not $language." }
+  }
+  $asked
+}
+
 function Invoke-Build {
+  param([string]$Language)
+  $before = $env:CLONSOL_LANGUAGE
+  $env:CLONSOL_LANGUAGE = $Language
   Push-Location $Root
-  try { Invoke-Sbcl @('--non-interactive', '--load', 'build.lisp') } finally { Pop-Location }
+  try { Invoke-Sbcl @('--non-interactive', '--load', 'build.lisp') } finally {
+    Pop-Location
+    $env:CLONSOL_LANGUAGE = $before
+  }
 }
 
 # The licences of what the zip holds besides clonsol's own Lisp, one file each
 # in .windows\licenses\: those of SBCL and SDL from their source releases, of
 # the fonts and of the Quicklisp client; scripts/licenses.lisp adds them and
-# the Lisp libraries' licences to LISENSER.txt.
+# the Lisp libraries' licences to the package's licence file.
 function Get-NativeLicenses {
   $dir = Join-Path $Local 'licenses'
   $sources = Join-Path $Local 'licence-sources'
@@ -151,27 +180,29 @@ function Get-NativeLicenses {
 }
 
 function Invoke-Package {
-  Invoke-Build
+  param([string]$Language)
+  $parts = $Languages[$Language]
+  Invoke-Build $Language
   $version = [regex]::Match((Get-Content (Join-Path $Root 'clonsol.asd') -Raw), ':version "([^"]+)"').Groups[1].Value
   $dist = Join-Path $Root 'dist'
-  $out = Join-Path $dist 'clonsol-windows-x64'
+  $out = Join-Path $dist "clonsol-windows-x64-$Language"
   if (Test-Path $out) { Remove-Item -Recurse -Force $out }
   New-Item -ItemType Directory -Force $out, (Join-Path $out 'docs') | Out-Null
 
   Copy-Item (Join-Path $Root 'clonsol.exe') $out
   Copy-Item (Join-Path $Bin 'SDL3.dll') $out
   Copy-Item -Recurse $Fonts (Join-Path $out 'fonts')
-  Copy-Item -Recurse (Join-Path $Root 'carts') (Join-Path $out 'carts')
-  foreach ($doc in @('brukerveiledning.md', 'funksjoner.md', 'musikk.md')) {
-    Copy-Item (Join-Path $Root "docs\$doc") (Join-Path $out 'docs')
+  Copy-Item -Recurse (Join-Path $Root $parts.Carts) (Join-Path $out 'carts')
+  foreach ($doc in $parts.Guides) {
+    Copy-Item (Join-Path $Root $doc) (Join-Path $out 'docs')
   }
   $licences = ((Get-NativeLicenses) -replace '\\', '/') + '/'
-  $target = (Join-Path $out 'LISENSER.txt') -replace '\\', '/'
+  $target = (Join-Path $out $parts.Licences) -replace '\\', '/'
   $script = (Join-Path $Root 'scripts\licenses.lisp') -replace '\\', '/'
   Invoke-Sbcl @('--non-interactive', '--eval', '(asdf:load-system "clonsol")', '--load', $script,
-                '--eval', "(write-licenses `"$target`" `"$licences`")")
+                '--eval', "(write-licenses `"$target`" `"$licences`" :$Language)")
 
-  $zip = Join-Path $dist "clonsol-$version-windows-x64.zip"
+  $zip = Join-Path $dist "clonsol-$version-windows-x64-$Language.zip"
   if (Test-Path $zip) { Remove-Item $zip }
   Compress-Archive -Path $out -DestinationPath $zip
   Write-Host "Wrote $zip"
@@ -194,6 +225,6 @@ switch ($Command) {
     Invoke-Sbcl @('--non-interactive', '--eval', '(asdf:load-system "clonsol")',
                   '--eval', "(sb-ext:exit :code (clonsol:main (list $quoted)))")
   }
-  'build' { Invoke-Build }
-  'package' { Invoke-Package }
+  'build' { Invoke-Build @(Get-Languages 'no')[0] }
+  'package' { foreach ($language in @(Get-Languages 'no', 'en')) { Invoke-Package $language } }
 }

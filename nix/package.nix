@@ -1,9 +1,16 @@
-# The clonsol executable, built with SBCL from nixpkgs (no Quicklisp or Qlot).
+# The clonsol executable, in one language, built with SBCL from nixpkgs (no Quicklisp or Qlot).
 # RACLETTE is the Lisp library, and SDL the path of SDL3, which it opens.
 { lib, stdenv, callPackage, makeWrapper, sbcl, raclette, sdl, openssl, jetbrains-mono,
   clint ? null,
-  web-player ? null }:
+  web-player ? null,
+  # The language it starts in, and of its guides and example carts: "no" or "en".
+  language ? "no" }:
 let
+  carts = { no = ../carts; en = ../carts-en; }.${language};
+  guides = {
+    no = [ ../docs/brukerveiledning.md ../docs/funksjoner.md ../docs/musikk.md ];
+    en = [ ../docs/en/user-guide.md ../docs/en/functions.md ../docs/en/music.md ];
+  }.${language};
   extraLisp = callPackage ./lisp-packages.nix { inherit sbcl; };
   glFallback = callPackage ./gl-fallback.nix { };
   lisp = sbcl.withPackages (ps:
@@ -11,14 +18,13 @@ let
       ps.flexi-streams ] ++ lib.filter lib.isDerivation (lib.attrValues extraLisp));
 in
 stdenv.mkDerivation {
-  pname = "clonsol";
+  pname = if language == "no" then "clonsol" else "clonsol-${language}";
   version = "0.1.3";
 
   src = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.unions [
-      ../clonsol.asd ../build.lisp ../src ../carts
-      ../docs/brukerveiledning.md ../docs/funksjoner.md ../docs/musikk.md
+      ../clonsol.asd ../build.lisp ../src
     ];
   };
 
@@ -29,7 +35,7 @@ stdenv.mkDerivation {
     runHook preBuild
     export HOME=$TMPDIR
     export CL_SOURCE_REGISTRY="$PWD//"
-    sbcl --non-interactive --no-userinit --load build.lisp
+    CLONSOL_LANGUAGE=${language} sbcl --non-interactive --no-userinit --load build.lisp
     runHook postBuild
   '';
 
@@ -44,12 +50,13 @@ stdenv.mkDerivation {
     runHook preInstall
     install -Dm755 clonsol $out/libexec/clonsol
     mkdir -p $out/share/clonsol
-    cp -r carts $out/share/clonsol/carts
+    cp -r ${carts} $out/share/clonsol/carts
     # Start from the desktop's application menu.
     install -Dm644 ${./clonsol.desktop} $out/share/applications/clonsol.desktop
     install -Dm644 ${./clonsol.svg} $out/share/icons/hicolor/scalable/apps/clonsol.svg
-    # The Norwegian user guide, function reference and music guide, for reading offline.
-    install -Dm644 -t $out/share/doc/clonsol docs/brukerveiledning.md docs/funksjoner.md docs/musikk.md
+    # The user guide, function reference and music guide, for reading offline.
+    mkdir -p $out/share/doc/clonsol
+    ${lib.concatMapStringsSep "\n    " (guide: "install -m644 ${guide} $out/share/doc/clonsol/${baseNameOf guide}") guides}
     makeWrapper $out/libexec/clonsol $out/bin/clonsol \
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ openssl ]} \
       --set-default RACLETTE_SDL3 ${sdl} \

@@ -1,14 +1,15 @@
-;;;; scripts/licenses.lisp — LISENSER.txt for the release packages
+;;;; scripts/licenses.lisp — LISENSER.txt, or LICENCES.txt, for the release packages
 ;;;;
 ;;;; Loaded after linux/init.lisp or windows/init.lisp, in an image that
 ;;;; has loaded clonsol as build.lisp does, by linux/clonsol.sh and
 ;;;; windows/clonsol.ps1 `package' (design.md, "Release builds"):
 ;;;;
-;;;;   (write-licenses "dist/.../LISENSER.txt" ".linux/licenses/")
+;;;;   (write-licenses "dist/.../LISENSER.txt" ".linux/licenses/" :no)
+;;;;   (write-licenses "dist/.../LICENCES.txt" ".linux/licenses/" :en)
 ;;;;
-;;;; It writes clonsol's licence, then each file in the native directory
-;;;; (SBCL, SDL, the fonts, the Quicklisp client: whatever
-;;;; the platform's script gathered there, named "<what>.txt"), then the
+;;;; It writes a preface in the package's language, clonsol's licence, then
+;;;; each file in the native directory (SBCL, SDL, the fonts, the Quicklisp
+;;;; client: whatever the platform's script gathered there, named "<what>.txt"), then the
 ;;;; licence of every Lisp library the executable holds, read from the
 ;;;; library's own source: its licence files, or else the licence section
 ;;;; of its README and the notice at the top of its source files, or else
@@ -131,19 +132,36 @@ the licences its systems name and the systems, by directory name."
 (defun section (out title text)
   (format out "~%~%~A~%~A~%~%~A~%" title (make-string (length title) :initial-element #\=) text))
 
-(defun write-licenses (target native-directory)
+(defparameter *prefaces*
+  '(:no "Lisenser for clonsol og det som følger med
+==========================================
+
+clonsol er fri programvare med MIT-lisensen (under). Denne pakken har
+også med seg andre programmer og biblioteker: SBCL, som clonsol er
+bygget med og som er en del av programfilen, Lisp-bibliotekene som er
+bygget inn i den, SDL med det som er bygget inn i den, og skriften
+JetBrains Mono. Lisensene deres står under, slik forfatterne skrev dem.
+Kildekoden til clonsol er på https://github.com/ToreAad/clonsol, og
+design.md der sier hvor resten kommer fra.
+"
+    :en "Licences of clonsol and what comes with it
+==========================================
+
+clonsol is free software under the MIT licence (below). This package also
+has other programs and libraries in it: SBCL, which clonsol is built with
+and which is part of the executable, the Lisp libraries built into it,
+SDL with what is built into that, and the typeface JetBrains Mono. Their
+licences are below, as their authors wrote them.
+The source of clonsol is at https://github.com/ToreAad/clonsol, and
+design.md there says where the rest comes from.
+")
+  "How the file begins, by language.")
+
+(defun write-licenses (target native-directory language)
   (let ((root (asdf:system-source-directory "clonsol"))
         (quicklisp (symbol-value (find-symbol "*QUICKLISP-HOME*" "QL"))))
     (with-open-file (out target :direction :output :if-exists :supersede :external-format :utf-8)
-      (format out "Lisenser for clonsol og det som følger med~%~
-                   ==========================================~%~%~
-                   clonsol er fri programvare med MIT-lisensen (under). Denne pakken har~%~
-                   også med seg andre programmer og biblioteker: SBCL, som clonsol er~%~
-                   bygget med og som er en del av programfilen, Lisp-bibliotekene som er~%~
-                   bygget inn i den, SDL med det som er bygget inn i den, og skriften~%~
-                   JetBrains Mono. Lisensene deres står under, slik forfatterne skrev dem.~%~
-                   Kildekoden til clonsol er på https://github.com/ToreAad/clonsol, og~%~
-                   design.md der sier hvor resten kommer fra.~%")
+      (write-string (getf *prefaces* language) out)
       (section out "clonsol" (read-text (merge-pathnames "LICENSE" root)))
       (dolist (file (sort (uiop:directory-files native-directory "*.txt") #'string<
                           :key #'pathname-name))

@@ -7,11 +7,15 @@
 #   linux/clonsol.sh setup    Build SDL3 into .linux/, fetch raclette, JetBrains Mono
 #                             and a pinned Quicklisp, compile the Lisp dependencies.
 #   linux/clonsol.sh test     Run the FiveAM unit tests.
-#   linux/clonsol.sh build    Save the executable ./clonsol.
-#   linux/clonsol.sh package  Build, then put clonsol with its libraries, font,
-#                             example carts and guides in dist/clonsol-linux-x64/
-#                             and pack it as dist/clonsol-<version>-linux-x64.tar.gz,
-#                             with LISENSER.txt: the licences of all it holds.
+#   linux/clonsol.sh build [LANGUAGE]
+#                             Save the executable ./clonsol, which starts in
+#                             LANGUAGE: no (Norwegian, the default) or en (English).
+#   linux/clonsol.sh package [LANGUAGE]
+#                             Build, then put clonsol with its libraries, font,
+#                             example carts and guides in dist/clonsol-linux-x64-LANGUAGE/
+#                             and pack it as dist/clonsol-<version>-linux-x64-LANGUAGE.tar.gz,
+#                             with LISENSER.txt (LICENCES.txt in English): the
+#                             licences of all it holds. Both languages if none is given.
 #
 # Needs curl, make, a C compiler, cmake and the headers SDL's video and
 # audio back ends are built with; .github/workflows/release.yml lists the
@@ -40,8 +44,11 @@ quicklisp_dist=http://beta.quicklisp.org/dist/quicklisp/2026-01-01/distinfo.txt
 raclette_rev=$(sed -n '/"raclette": {/,/"rev"/s/.*"rev": "\([0-9a-f]*\)".*/\1/p' "$root/flake.lock")
 raclette=$local_dir/quicklisp/local-projects/raclette-$raclette_rev
 
-# The guides the package has.
-guides=(brukerveiledning.md funksjoner.md musikk.md)
+# What the package has in each language: the guides, the example carts and the
+# name of the file with the licences.
+guides_no=(docs/brukerveiledning.md docs/funksjoner.md docs/musikk.md)
+guides_en=(docs/en/user-guide.md docs/en/functions.md docs/en/music.md)
+declare -A carts=([no]=carts [en]=carts-en) licences=([no]=LISENSER.txt [en]=LICENCES.txt)
 
 export PATH=$local_dir/sbcl/bin:$PATH
 export LD_LIBRARY_PATH=$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
@@ -128,13 +135,13 @@ setup() {
 }
 
 build() {
-  run_sbcl --non-interactive --load build.lisp
+  CLONSOL_LANGUAGE=$1 run_sbcl --non-interactive --load build.lisp
 }
 
 # The licences of what the package holds besides clonsol's own Lisp, one
 # file each in .linux/licenses/, from the sources the libraries were built
 # from; scripts/licenses.lisp adds them and the Lisp libraries' licences to
-# LISENSER.txt.
+# the package's licence file.
 native_licenses() {
   local dir=$local_dir/licenses ql_version
   rm -rf "$dir"
@@ -166,8 +173,9 @@ EOF
 }
 
 package() {
-  build
-  local version out=$root/dist/clonsol-linux-x64
+  local language=$1 version out=$root/dist/clonsol-linux-x64-$1
+  local -n guides=guides_$language
+  build "$language"
   version=$(sed -n 's/.*:version "\([^"]*\)".*/\1/p' "$root/clonsol.asd" | head -n 1)
   rm -rf "$out"
   mkdir -p "$out/lib" "$out/docs"
@@ -176,28 +184,30 @@ package() {
   install -m 755 "$root/clonsol" "$out/lib/clonsol"
   install -m 644 "$lib/libSDL3.so.0" "$out/lib/"
   cp -r "$fonts" "$out/fonts"
-  cp -r "$root/carts" "$out/carts"
-  for doc in "${guides[@]}"; do cp "$root/docs/$doc" "$out/docs/"; done
+  cp -r "$root/${carts[$language]}" "$out/carts"
+  for doc in "${guides[@]}"; do cp "$root/$doc" "$out/docs/"; done
   launcher > "$out/clonsol"
   chmod 755 "$out/clonsol"
   native_licenses
   run_sbcl --non-interactive --eval '(asdf:load-system "clonsol")' --load scripts/licenses.lisp \
-    --eval "(write-licenses \"$out/LISENSER.txt\" \"$local_dir/licenses/\")"
+    --eval "(write-licenses \"$out/${licences[$language]}\" \"$local_dir/licenses/\" :$language)"
 
   echo "What the executable and its libraries need from the system:"
   for f in "$out/lib/clonsol" "$out"/lib/*.so*; do
     echo "  $(basename "$f"): $(LD_LIBRARY_PATH=$out/lib ldd "$f" | awk '{ print $1 }' | tr '\n' ' ')"
   done
 
-  local tarball=$root/dist/clonsol-$version-linux-x64.tar.gz
-  tar -C "$root/dist" -czf "$tarball" clonsol-linux-x64
+  local tarball=$root/dist/clonsol-$version-linux-x64-$language.tar.gz
+  tar -C "$root/dist" -czf "$tarball" "clonsol-linux-x64-$language"
   echo "Wrote $tarball"
 }
+
+case "${2:-}" in ''|no|en) ;; *) echo "clonsol has the languages no and en, not $2" >&2; exit 2 ;; esac
 
 case "${1:-}" in
   setup) setup ;;
   test) (cd "$root" && run_sbcl --non-interactive --load test.lisp) ;;
-  build) build ;;
-  package) package ;;
-  *) echo "usage: linux/clonsol.sh setup|test|build|package" >&2; exit 2 ;;
+  build) build "${2:-no}" ;;
+  package) for language in ${2:-no en}; do package "$language"; done ;;
+  *) echo "usage: linux/clonsol.sh setup|test|build [no|en]|package [no|en]" >&2; exit 2 ;;
 esac

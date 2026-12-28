@@ -8,8 +8,8 @@ same window. It is made for learning Lisp with the Norwegian translation of
 making arcade games.
 
 The console, the editors, sound and music, the restart debugger, the
-book's tools, example carts and a Norwegian tutorial course are in place;
-see `design.md` for the design.
+book's tools, example carts and a tutorial course are in place, in
+Norwegian and in English; see `design.md` for the design.
 
 ## Using it
 
@@ -20,7 +20,12 @@ nix run                      # open clonsol, with Slynk on localhost:4005
 nix run . -- --selftest      # check the window, renderer and sound
 nix run . -- --help          # options
 nix build                    # ./result/bin/clonsol
+nix run .#clonsol-en         # clonsol in English
 ```
+
+clonsol starts in Norwegian, and the package `clonsol-en` in English, with the
+guides and example games of that language. `--language en` (or `no`),
+`CLONSOL_LANGUAGE`, or `(use-language :en)` in the console choose the other.
 
 With [just](https://just.systems), `just run` opens clonsol the same way
 (`just run --selftest` passes arguments on), and `just` lists the other
@@ -46,8 +51,10 @@ also from another machine through an SSH tunnel;
 that builds a whole game alongside the book, `docs/brukerveiledning.md` is
 the Norwegian user guide and
 `docs/funksjoner.md` the Norwegian reference of the functions carts use;
-both are installed in `share/doc/clonsol`. `carts/LESMEG.org` lists the
-example carts and the tutorial course.
+`docs/en/` has the guides in English, except the getting-started manual.
+They are installed in `share/doc/clonsol`. `carts/LESMEG.org` lists the
+example carts and the tutorial course, and `carts-en/README.org` the English
+ones.
 
 ## Windows
 
@@ -58,25 +65,26 @@ windows/clonsol.ps1 setup    # SDL3, raclette, the font and Quicklisp into .wind
 windows/clonsol.ps1 run      # open clonsol from source, with Slynk on 4005
 windows/clonsol.ps1 dev      # the development image (dev.lisp)
 windows/clonsol.ps1 test     # unit tests
-windows/clonsol.ps1 package  # dist/clonsol-<version>-windows-x64.zip
+windows/clonsol.ps1 package  # dist/clonsol-<version>-windows-x64-no.zip and -en.zip
 ```
 
 `setup` need not be run by hand: the others run it when it has not been done,
 or when `flake.lock` names a newer raclette than the one fetched.
 
-The zip holds `clonsol.exe` with `SDL3.dll`, font, example carts and guides,
+Each zip holds `clonsol.exe` with `SDL3.dll`, font, example carts and guides,
 and runs on its own once unpacked.
 
 ## Releases
 
 Publishing a GitHub release (`gh release create v0.2.0 --generate-notes`,
 or on the website) starts the `release` workflow, which builds, tests and
-attaches `clonsol-<version>-windows-x64.zip` and
-`clonsol-<version>-linux-x64.tar.gz`. Unpack the Linux one anywhere and
-run `./clonsol-linux-x64/clonsol`; it brings its own SDL and needs glibc
+attaches `clonsol-<version>-windows-x64-<language>.zip` and
+`clonsol-<version>-linux-x64-<language>.tar.gz`, where the language is `no`
+(Norwegian) or `en` (English). Unpack a Linux one anywhere and
+run `./clonsol-linux-x64-en/clonsol`; it brings its own SDL and needs glibc
 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
-`linux/clonsol.sh` builds the same package without Nix. Each package has
-`LISENSER.txt` with the licences of everything it holds.
+`linux/clonsol.sh` builds the same packages without Nix. Each package has
+`LISENSER.txt` (`LICENCES.txt` in English) with the licences of everything it holds.
 
 The flake takes [spectacl](https://github.com/ToreAad/spectacl), a
 command-line client for a running image, and

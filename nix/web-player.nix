@@ -78,4 +78,8 @@ runCommand "clonsol-web-player-${version}" {
   section "musl libc" < $system/libc/musl/COPYRIGHT
   section "compiler-rt" < $system/compiler-rt/LICENSE.TXT
   ! grep -n '{{' $out/LISENSER.txt
+  # The same without the Norwegian preface, for games exported from an English clonsol.
+  sed -n '/^Licences of the player in this game/,$p' $out/LISENSER.txt \
+    | sed '1s/ (English)$//; 2s/.*/===================================/' > $out/LICENCES.txt
+  grep -q '^clonsol.s licence (MIT)' $out/LICENCES.txt
 ''

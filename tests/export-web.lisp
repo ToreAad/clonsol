@@ -13,8 +13,8 @@
                 (format nil "<title>{{TITLE}}</title>{{BYLINE}}|{{LOADING}}~%<cart>{{CART}}</cart>~%{{ANNET}} {"))
     (dolist (file clonsol::*web-player-files*)
       (write-text (merge-pathnames file dir) "player"))
-    (write-text (merge-pathnames "single/index.html" dir) "<title>{{TITLE}}</title>inlined player<cart>{{CART}}</cart>")
-    (write-text (merge-pathnames "LISENSER.txt" dir) "Lisenser")
+    (write-text (merge-pathnames "single/index.html" dir) "<title>{{TITLE}}</title>inlined player<cart>{{CART}}</cart><pre>{{LICENSES}}</pre>")
+    (write-text (merge-pathnames "LISENSER.txt" dir) "ECL <LGPL> {{CART}}")
     dir))
 
 (defmacro with-web-player ((dir) &body body)
@@ -81,6 +81,7 @@
            (page (clonsol::file-text path)))
       (is (equal (merge-pathnames "test-web.html" (user-homedir-pathname)) path))
       (is (search "<title>test-web</title>inlined player<cart>" page))
+      (is (search "<pre>ECL &lt;LGPL&gt; {{CART}}</pre>" page) "the page has the licences in it")
       (is (probe-file (merge-pathnames "test-web-LISENSER.txt" (user-homedir-pathname)))))))
 
 (test export-web-refuses-the-carts-own-files-and-a-missing-player

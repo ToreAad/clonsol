@@ -2906,13 +2906,16 @@ drawing that also builds the page.
   colour is a bignum on wasm32 whenever it is not in a variable of its
   type, which `copy-screen` sees to.
 - **Licences** (item 102). ECL (LGPL-2.1-or-later) and GMP
-  (LGPL-3.0-or-later or GPL-2.0-or-later) are linked statically, so every
+  (4.2.1, the one bundled with ECL, LGPL-2.1-or-later) are linked statically, so every
   export carries `LISENSER.txt`: their notices and where to get what is
   needed to rebuild the player with a changed ECL or GMP (ECL's release and
-  its hash, the player's sources and Nix expressions, raclette's revision).
-  raclette is MIT and its two typefaces are under the OFL, whose text
-  `LISENSER.txt` ends with. The garbage
-  collector and Emscripten's libraries are permissive and are named there.
+  its hash, clonsol's and raclette's addresses and revisions).
+  `nix/web-player.nix` puts the full text of every licence after it, the
+  LGPL's, the OFL's and those of the permissive parts, taken from the sources the player is
+  built from. The page has it all too, behind the button `Lisenser`, since a
+  single file is passed on without the text file beside it. ECL's source is
+  attached to each release; `web/ecl-source.sha256` names it, and the player
+  does not build if that is not the ECL it uses.
   The game's own code and data stay the author's. clonsol itself is under
   the MIT licence (`LICENSE`), whose text `LISENSER.txt` also carries.
 

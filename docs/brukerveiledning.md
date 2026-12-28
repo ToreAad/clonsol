@@ -457,7 +457,8 @@ også på en telefon, uten clonsol:
 - `(export-web :single-file t)` lager én fil, `mitt-spill.html`, i
   hjemmemappen din. Den kan sendes til noen og åpnes rett fra disken med et
   dobbeltklikk. Ved siden av ligger `mitt-spill-LISENSER.txt`, som forteller
-  hva spillerprogrammet inne i filen er laget av.
+  hva spillerprogrammet inne i filen er laget av. Det samme står på
+  nettsiden, bak knappen «Lisenser», så det holder å sende `.html`-filen.
 - `(export-web)` lager mappen `mitt-spill-web` med `index.html`,
   `raclette.js`, `raclette-web.js`, `raclette-web.wasm`, spillet som
   `.cart`-fil og `LISENSER.txt`.

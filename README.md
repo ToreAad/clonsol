@@ -89,5 +89,6 @@ See `AGENTS.md` for the project layout and conventions.
 ## Licence
 
 clonsol is under the MIT licence; see `LICENSE`. A game exported for the
-browser also carries ECL and GMP (LGPL), and its `LISENSER.txt` gives their
-notices.
+browser also carries ECL and GMP (LGPL). Its `LISENSER.txt`, and the button
+`Lisenser` in the page, give their notices and licences, and each release has
+ECL's source attached.

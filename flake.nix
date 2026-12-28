@@ -83,6 +83,7 @@
         web-player = pkgs.callPackage ./nix/web-player.nix {
           webPage = raclette.lib.webPage pkgs;
           raclette-revision = raclette.rev or "unknown";
+          revision = self.rev or self.dirtyRev or "unknown";
           version = asdVersion;
         };
       });

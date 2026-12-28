@@ -17,37 +17,42 @@ applies only to the program that plays the game in the browser
 the .html file), and
 does not change the game's own licence.
 
-The player contains:
+The player uses ECL and GMP, two libraries under the GNU Lesser General
+Public License (LGPL), version 2.1 or later. You may change them and use the
+player with your changed version, and take the player apart to find errors in
+such a change; see "Rebuilding the player" below.
 
-- clonsol's game runtime, version {{VERSION}}.
-  Licence: MIT; the full text is at the end of this file.
+The player contains the following. The full licence texts are further down.
+
+- clonsol's game runtime, version {{VERSION}}, revision
+  {{REVISION}}.
+  https://github.com/ToreAad/clonsol
+  Copyright (c) 2026 Tore Aadland. Licence: MIT.
 
 - raclette, which draws the game and plays its sound, revision
   {{RACLETTE_REVISION}}.
+  https://github.com/ToreAad/raclette
   Copyright (c) 2026 Tore Aadland. Licence: MIT, with the same text as
-  clonsol's. It is a port of parts of raylib (zlib licence), Dear ImGui (MIT)
-  and Clay (zlib licence).
+  clonsol's. It is a port of parts of other libraries, whose notices are below.
 
 - The typefaces Inter and JetBrains Mono, which raclette writes with.
-  Licence: SIL Open Font License 1.1; the full text is at the end of this file.
+  Licence: SIL Open Font License 1.1.
 
 - ECL (Embeddable Common Lisp) {{ECL_VERSION}}, https://ecl.common-lisp.dev/
-  Licence: GNU Lesser General Public License, version 2.1 or later.
-  https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+  Licence: GNU Lesser General Public License, version 2.1 or later. A few of
+  its files have notices of their own.
 
-- GMP (the GNU Multiple Precision Arithmetic Library), as bundled with ECL.
-  Licence: GNU Lesser General Public License, version 3 or later, or GNU
-  General Public License, version 2 or later.
-  https://www.gnu.org/licenses/lgpl-3.0.html
+- GMP (the GNU Multiple Precision Arithmetic Library) {{GMP_VERSION}}, as bundled
+  with ECL. Copyright 1991-2006 Free Software Foundation, Inc.
+  Licence: GNU Lesser General Public License, version 2.1 or later.
 
 - The Boehm-Demers-Weiser garbage collector (bdwgc), as bundled with ECL.
-  Licence: MIT-style; see https://github.com/ivmai/bdwgc/blob/master/LICENSE
+  Licence: MIT-style. It was modified: its build files are changed to use
+  WebAssembly's own exceptions (-fwasm-exceptions for -fexceptions).
 
-- Emscripten's runtime and system libraries (musl libc, compiler-rt and
-  others as linked), Emscripten {{EMSCRIPTEN_VERSION}}.
+- Emscripten's runtime and system libraries, Emscripten {{EMSCRIPTEN_VERSION}}.
   Licences: MIT and the University of Illinois/NCSA Open Source License;
-  musl: MIT; compiler-rt: Apache-2.0 with LLVM exception.
-  https://github.com/emscripten-core/emscripten/blob/main/LICENSE
+  musl libc: MIT; compiler-rt: Apache-2.0 with LLVM exception.
 
 Rebuilding the player with a changed ECL or GMP
 -----------------------------------------------
@@ -56,14 +61,16 @@ ECL and GMP are linked statically into raclette-web.wasm. As the LGPL requires,
 you may rebuild the player with a modified version of them. This is what
 it takes:
 
-- ECL's source: https://ecl.common-lisp.dev/static/files/release/ecl-{{ECL_VERSION}}.tgz
-  (hash {{ECL_SHA256}}), which includes GMP and bdwgc.
-- clonsol's player: the files src/*.lisp named in the `clonsol/player'
-  system of clonsol.asd, web/page.lisp, web/index.html and the Nix
-  expression nix/web-player.nix, from clonsol {{VERSION}}; and raclette at
-  the revision above, which has the Nix expressions that build ECL and link
-  it. Ask the game's author or clonsol's author for a copy if you did not
-  get one with the game.
+- The source of ECL, with GMP and bdwgc in it: {{ECL_FILE}}, attached to
+  clonsol's releases, https://github.com/ToreAad/clonsol/releases, and at
+  {{ECL_URL}}
+  SHA-256: {{ECL_SHA256}}
+- The source of the player: clonsol and raclette, at the addresses and
+  revisions above. nix/web-player.nix in clonsol builds the player, and
+  nix/ecl-wasm.nix and nix/web.nix in raclette build ECL, with the change to
+  bdwgc, and link it. Put your changes to ECL or GMP in ecl-wasm.nix (as
+  patches, or another src), and run, in clonsol's directory,
+    nix build .#web-player --override-input raclette path:/your/raclette
 - The game's cart, which the player loads: the .cart file next to this
   file, or embedded in the page.
 
@@ -91,7 +98,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-raclette's notices, and its typefaces' licence (SIL Open Font License 1.1)
----------------------------------------------------------------------------
-

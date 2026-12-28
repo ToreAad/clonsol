@@ -170,10 +170,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+
+      # The source of the ECL (and GMP) in exported games, which the LGPL
+      # wants offered with them: web/LISENSER.txt says it is here.
+      # nix/web-player.nix checks that this is the ECL it builds with.
+      - name: Fetch ECL's source
+        run: |
+          file=$(cut -d' ' -f3 web/ecl-source.sha256)
+          curl -fL --retry 3 -A curl -o "dist/$file" "https://common-lisp.net/project/ecl/static/files/release/$file"
+          cd dist && sha256sum -c ../web/ecl-source.sha256
 
       - name: Attach to the release
         env:

@@ -119,6 +119,25 @@ async function checkPage(url, name) {
 for (const file of readdirSync(dir).filter((f) => f.endsWith(".html"))) await checkPage(`${site}/${file}`, basename(file, ".html"));
 await checkPage(pathToFileURL(join(dir, "single", "plattform.html")).href, "plattform");
 
+// The licences can be read in the page, also when the file is all one has; then the keys are the game's again.
+{
+  const { tab } = await openPage(pathToFileURL(join(dir, "single", "plattform.html")).href);
+  // Pressed from inside the page: Nix's sandbox has no fonts, so the buttons' words take no room there.
+  const press = (button) => tab.evaluate((button) => document.querySelector(button).click(), button);
+  await press("#licenses-button");
+  const opened = await tab.evaluate(() => document.getElementById("licenses").open);
+  const text = await tab.locator("#licenses pre").textContent();
+  const missing = ["ECL and GMP", "GNU LESSER GENERAL PUBLIC LICENSE", "END OF TERMS AND CONDITIONS", "SHA-256: ", "Symbolics",
+    "Boeing", "Xerox", "Hans-J. Boehm", "Emscripten authors", "musl", "LLVM Exceptions", "SIL OPEN FONT LICENSE"].filter((part) => !text.includes(part));
+  if (process.env.CLONSOL_SHOTS_DIR) await tab.screenshot({ path: join(process.env.CLONSOL_SHOTS_DIR, "licenses.png") });
+  await press("#licenses form button");
+  await tab.waitForTimeout(100);
+  const focus = await tab.evaluate(() => document.activeElement.id);
+  if (process.env.CLONSOL_SHOTS_DIR) await tab.screenshot({ path: join(process.env.CLONSOL_SHOTS_DIR, "page.png") });
+  report(opened && !missing.length && focus === "raclette", "the licences in the page", { opened, length: text.length, missing, focus });
+  await tab.close();
+}
+
 // A phone's buttons, a game controller and an error, on one cart.
 {
   const { tab, lisp } = await openPage(site + "/hei.html", { hasTouch: true, isMobile: true });

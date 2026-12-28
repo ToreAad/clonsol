@@ -78,8 +78,9 @@ It is gone through once: a page with the player inside has some 17 million chara
                       (setf start (1+ open))))
           finally (write-string template out :start start))))
 
-(defun game-page (cart template)
-  "The game's page: TEMPLATE filled in for CART."
+(defun game-page (cart template notices)
+  "The game's page: TEMPLATE filled in for CART, with the player's licences,
+NOTICES, in it: the page may be passed on without the file beside it."
   (let ((title (or (getf (cart-metadata cart) :name) (cart-name cart)))
         (author (getf (cart-metadata cart) :author "")))
     (fill-template
@@ -89,6 +90,9 @@ It is gone through once: a page with the player inside has some 17 million chara
                         (html-escape (msg :web-export-byline author))
                         ""))
        ("LOADING" . ,(html-escape (msg :web-export-loading)))
+       ("LICENSES-BUTTON" . ,(html-escape (msg :web-export-licenses)))
+       ("CLOSE" . ,(html-escape (msg :web-export-close)))
+       ("LICENSES" . ,(html-escape notices))
        ("CART" . ,(utf-8-base64 (bundle-text cart)))))))
 
 (defun saved-cart (cart)
@@ -141,13 +145,13 @@ Returns the path."
     (when (and (cart-directory open) (changed-files open))
       (format t "~&~A~%" (msg :web-export-unsaved)))
     (cond (single-file
-           (write-cart-file target (game-page cart template))
+           (write-cart-file target (game-page cart template notices))
            (write-cart-file (make-pathname :name (format nil "~A-LISENSER" (pathname-name target)) :type "txt"
                                            :defaults target)
                             notices))
           (t
            (ensure-directories-exist target)
-           (write-cart-file (merge-pathnames "index.html" target) (game-page cart template))
+           (write-cart-file (merge-pathnames "index.html" target) (game-page cart template notices))
            (dolist (file *web-player-files*)
              (copy-binary (merge-pathnames file player) (merge-pathnames file target)))
            (write-cart-file (merge-pathnames (format nil "~A.cart" (cart-name cart)) target) (bundle-text cart))

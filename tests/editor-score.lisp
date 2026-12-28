@@ -299,7 +299,9 @@
 (defun staff-point (editor part bar time position)
   "The pixel of staff position POSITION at TIME in BAR of staff PART, as drawn."
   (let ((system (find-if (lambda (system) (< bar (clonsol::system-end system))) (clonsol::notes-systems editor))))
-    (list (+ (clonsol::step-x (nth (- bar (clonsol::system-first system)) (clonsol::system-bars-x system)) time) 2)
+    (list (+ (clonsol::step-x (nth (- bar (clonsol::system-first system)) (clonsol::system-bars-x system)) time
+                             (clonsol::system-step system))
+             2)
           (clonsol::position-y (clonsol::staff-top system part) position))))
 
 ;;; Buttons for a pointer alone (item 090).

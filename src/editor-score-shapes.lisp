@@ -21,17 +21,20 @@
   (or *staff-space* (max 6 (round (* 2 (ui-line-height *ui*)) 3))))
 (defun staff-pad () (* 2 (staff-space)))                 ; room above and below a staff
 (defun staff-slot () (+ (* 4 (staff-space)) (* 2 (staff-pad))))
-(defun step-width () (round (* 5 (staff-space)) 4))
+(defun step-width () (round (* 5 (staff-space)) 4))       ; a sixteenth, where there is room (SCORE-SPACING)
 (defun bar-lead () (round (* 6 (staff-space)) 5))         ; room before a bar's first note
 (defun names-width ()
   "The room left of the staves for the instruments' names, each with the ▾ of its menu."
   (* 12 (ui-cell-width *ui*)))
+(defun short-names-width ()
+  "The same where a bar would not fit beside them."
+  (* 9 (ui-cell-width *ui*)))
 
 ;;; Where things are on a staff.
 
-(defun step-x (bar-x time)
-  "The left of sixteenth TIME in the bar starting at BAR-X."
-  (+ bar-x (bar-lead) (* time (step-width))))
+(defun step-x (bar-x time step)
+  "The left of sixteenth TIME, each STEP pixels wide, in the bar starting at BAR-X."
+  (+ bar-x (bar-lead) (* time step)))
 
 (defun top-line-step (clef)
   "The staff position of the top line: f5 in the G clef, a3 in the F clef."
@@ -215,8 +218,8 @@ stem, and down the stem to the hook under the staff.")
 
 (defun note-mark-p (glyph) (not (rest-p (mark-note glyph))))
 
-(defun bar-glyphs (bar bar-x clef key steps color-of tied-in)
-  "The glyphs of BAR drawn from BAR-X: COLOR-OF gives an event's colour from its start."
+(defun bar-glyphs (bar bar-x step clef key steps color-of tied-in)
+  "The glyphs of BAR drawn from BAR-X, a sixteenth STEP pixels wide: COLOR-OF gives an event's colour from its start."
   (let ((glyphs '()))
     (loop for event in bar
           for (note length) = event
@@ -224,30 +227,30 @@ stem, and down the stem to the hook under the staff.")
           for accidental in (bar-accidentals bar key tied-in)
           for color = (funcall color-of start length)
           do (if (and (rest-p note) (= length steps))
-                 (push (whole-bar-rest-mark note start length bar-x color) glyphs)
-                 (setf glyphs (nconc (event-marks event start bar-x clef color accidental) glyphs))))
+                 (push (whole-bar-rest-mark note start length bar-x step color) glyphs)
+                 (setf glyphs (nconc (event-marks event start bar-x step clef color accidental) glyphs))))
     (nreverse glyphs)))
 
-(defun whole-bar-rest-mark (note start length bar-x color)
+(defun whole-bar-rest-mark (note start length bar-x step color)
   "The mark of the pause NOTE that fills its bar, LENGTH steps from START,
 in the middle of the bar drawn from BAR-X."
-  (make-mark note start 16 (+ bar-x (floor (+ (bar-lead) (* length (step-width))) 2))
+  (make-mark note start 16 (+ bar-x (floor (+ (bar-lead) (* length step)) 2))
              4 color nil nil))
 
-(defun event-marks (event start bar-x clef color accidental)
+(defun event-marks (event start bar-x step clef color accidental)
   "The marks of EVENT from START, the last first: one for each written length
 it is split into, the first with ACCIDENTAL, each tied to the next and the
 last tied on when the event is."
   (destructuring-bind (note length &rest more-fields) event
     (declare (ignore more-fields))
-    (let ((half-step (floor (step-width) 2))
+    (let ((half-step (floor step 2))
           (place (if (rest-p note) 4 (- (top-line-step clef) (note-step note))))
           (marks '()))
       (loop for (piece . more) on (written-lengths length)
             for time = start then (+ time previous)
             for previous = piece
             for first = t then nil
-            do (push (make-mark note time piece (+ (step-x bar-x time) half-step) place
+            do (push (make-mark note time piece (+ (step-x bar-x time step) half-step) place
                                 color (and first accidental)
                                 (cond ((rest-p note) nil)
                                       (more :piece)

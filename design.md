@@ -2408,6 +2408,10 @@ its accidental holds. Rests are drawn for each value; a bar that only rests has 
 whole rest in its middle. The last bar ends with a double bar, or a repeat
 sign when the piece repeats. Systems wrap to the window and scroll with
 the wheel or to follow the cursor; the last one shown may be cut off.
+Where not even one bar fits the width, as on a phone on end, the room for
+the names goes from twelve to nine columns and the sixteenths are set closer,
+just enough that a bar is whole (`score-spacing`); each system keeps the
+width of its sixteenths, which the pointer and the cursor go by.
 
 Keys: c d e f g a h write that note with the key's accidental (Norwegian
 names: h is B, and b writes B flat), in the octave nearest the note before

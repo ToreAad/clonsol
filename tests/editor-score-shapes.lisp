@@ -11,7 +11,7 @@
     (flet ((groups (time &rest events)
              (let* ((bar (loop for (name length) on events by #'cddr
                                collect (list (clonsol::data-symbol name) length)))
-                    (glyphs (clonsol::bar-glyphs bar 0 :treble 0 (clonsol::bar-steps time)
+                    (glyphs (clonsol::bar-glyphs bar 0 10 :treble 0 (clonsol::bar-steps time)
                                                  (constantly 0) nil)))
                (mapcar (lambda (group) (mapcar #'clonsol::mark-time group))
                        (clonsol::beam-groups glyphs (clonsol::beat-length time))))))

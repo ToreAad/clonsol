@@ -9,8 +9,9 @@
 
 ;;; Systems: as many bars as fit the width, one staff for each instrument.
 
-(defun bar-width (score)
-  (+ (bar-lead) (* (score-steps score) (step-width))))
+(defun bar-width (score step)
+  "The width of a bar whose sixteenths are STEP pixels wide."
+  (+ (bar-lead) (* (score-steps score) step)))
 
 (defun system-lead (score first)
   "The room at the start of a system for its clef, key and, on the FIRST, time signature."
@@ -21,21 +22,37 @@
 (defun system-height (score)
   (+ (* (length (score-parts score)) (staff-slot)) (staff-space)))
 
+(defun score-spacing (score width)
+  "The width of a sixteenth and of the room for the instruments' names, for
+systems WIDTH pixels wide. Where not even one bar fits, as on a phone on end,
+the names are cut shorter and the notes set closer, so that it does."
+  (let* ((step (step-width))
+         (names (names-width))
+         (lead (system-lead score t)))
+    (if (<= (+ names lead (bar-width score step)) width)
+        (values step names)
+        (let* ((names (short-names-width))
+               (room (- width names lead (bar-lead) (editor-gap))))
+          (values (clamp (floor room (score-steps score)) 2 step) names)))))
+
 (defun system-ranges (score width)
   "The bars of each system, (first . end), for systems WIDTH pixels wide."
-  (let ((count (score-bar-count score))
-        (bar (bar-width score)))
-    (loop with first = 0
-          while (< first count)
-          collect (let* ((room (- width (names-width) (system-lead score (zerop first))))
-                         (fits (max 1 (floor room bar)))
-                         (end (min count (+ first fits))))
-                    (prog1 (cons first end) (setf first end))))))
+  (multiple-value-bind (step names) (score-spacing score width)
+    (let ((count (score-bar-count score))
+          (bar (bar-width score step)))
+      (loop with first = 0
+            while (< first count)
+            collect (let* ((room (- width names (system-lead score (zerop first))))
+                           (fits (max 1 (floor room bar)))
+                           (end (min count (+ first fits))))
+                      (prog1 (cons first end) (setf first end)))))))
 
 (defstruct (system-layout (:conc-name system-))
   first end            ; the bars shown, from FIRST to before END
   left                 ; where the staves start
   y                    ; the top of the system
+  names                ; the room for the instruments' names, left of LEFT
+  step                 ; the width of a sixteenth
   bars-x)              ; the left of each bar
 
 (defun reveal-bar (editor bar)
@@ -195,12 +212,17 @@ pixels from LEFT, its white keys at most five cells wide."
             (notes-systems editor)
             (loop for (bar . end) in (subseq ranges first (min (length ranges) (+ first shown)))
                   for system-y from (+ top (staff-space)) by tall
-                  collect (let* ((staves (+ left (names-width)))
-                                 (bars (+ staves (system-lead score (zerop bar)))))
-                            (make-system-layout :first bar :end end :left staves :y system-y
-                                                :bars-x (loop for i from bar below end
-                                                              for bx from bars by (bar-width score)
-                                                              collect bx))))))))
+                  collect (lay-out-system score bar end left system-y width))))))
+
+(defun lay-out-system (score first end left y width)
+  "The system with the bars from FIRST to before END, its names from LEFT and its top at Y."
+  (multiple-value-bind (step names) (score-spacing score width)
+    (let* ((staves (+ left names))
+           (bars (+ staves (system-lead score (zerop first)))))
+      (make-system-layout :first first :end end :left staves :y y :names names :step step
+                          :bars-x (loop repeat (- end first)
+                                        for x from bars by (bar-width score step)
+                                        collect x)))))
 
 (defun staff-top (system part)
   (+ (system-y system) (* part (staff-slot)) (staff-pad)))
@@ -221,13 +243,13 @@ pixels from LEFT, its white keys at most five cells wide."
 
 (defvar *bar-glyph-builds* 0 "How many times a bar's glyphs were laid out; for tests.")
 
-(defun laid-out-glyphs (bar bar-x clef key steps tied-in)
+(defun laid-out-glyphs (bar bar-x step clef key steps tied-in)
   "BAR's glyphs at BAR-X, each with its event's (start . length) in place of a colour."
-  (let* ((layout (list bar-x clef key steps tied-in (step-width) (bar-lead)))
+  (let* ((layout (list bar-x step clef key steps tied-in (bar-lead)))
          (known (assoc layout (gethash bar *bar-glyph-cache*) :test #'equal)))
     (if known
         (cdr known)
-        (let ((glyphs (bar-glyphs bar bar-x clef key steps #'cons tied-in)))
+        (let ((glyphs (bar-glyphs bar bar-x step clef key steps #'cons tied-in)))
           (incf *bar-glyph-builds*)
           (push (cons layout glyphs) (gethash bar *bar-glyph-cache*))
           glyphs))))
@@ -268,7 +290,7 @@ glyph if it is tied into the next bar."
          (incoming (and (bar-tied-in-p part (system-first system)) :from-left)))
     (loop for bar from (system-first system) below (system-end system)
           for bar-x in (system-bars-x system)
-          for glyphs = (laid-out-glyphs (aref bars bar) bar-x (part-clef part) (score-key score)
+          for glyphs = (laid-out-glyphs (aref bars bar) bar-x (system-step system) (part-clef part) (score-key score)
                                         (score-steps score) (bar-tied-in-p part bar))
           do (let ((first (first glyphs)))
                (multiple-value-bind (rx) (head-radii)
@@ -286,16 +308,17 @@ glyph if it is tied into the next bar."
 ;;; Drawing systems.
 
 (defun system-right (score system)
-  (+ (car (last (system-bars-x system))) (bar-width score)))
+  (+ (car (last (system-bars-x system))) (bar-width score (system-step system))))
 
 (defun draw-staff-lines (left right top)
   (loop for p from 0 to 8 by 2
         for y = (position-y top p)
         do (ui-line left y right y *ink*)))
 
-(defun staff-name-text (part)
-  "What is written left of the staff PART: its instrument, and the ▾ of its menu (item 170)."
-  (format nil "~A ▾" (truncate-text (instrument-name (part-instrument part)) 9)))
+(defun staff-name-text (part names)
+  "What is written left of the staff PART, in NAMES pixels: its instrument, and the ▾ of its menu (item 170)."
+  (format nil "~A ▾" (fit-label (instrument-name (part-instrument part))
+                                (- names (editor-gap) (floor (staff-space) 2) (label-pixels " ▾")))))
 
 (defun staff-name-place (editor part)
   "Where the menu of staff PART opens, x and y: under its name in the system
@@ -328,8 +351,8 @@ are laid out with it."
     (loop for part in parts
           for index from 0
           for top = (staff-top system index)
-          do (ui-label (staff-name-text part)
-                       (+ (- left (names-width)) (editor-gap)) (- (position-y top 4) (floor (ui-line-height *ui*) 2))
+          do (ui-label (staff-name-text part (system-names system))
+                       (+ (- left (system-names system)) (editor-gap)) (- (position-y top 4) (floor (ui-line-height *ui*) 2))
                        :color (if (= index (notes-part editor)) *score-cursor* *ink*))
              (draw-staff-lines left right top)
              (draw-clef (part-clef part) (+ left (round (* 3 space) 2)) top)
@@ -343,7 +366,7 @@ are laid out with it."
       (draw-staff-notes editor score system index))
     (loop for bar from (system-first system) below (system-end system)
           for bar-x in (system-bars-x system)
-          do (draw-bar-line (+ bar-x (bar-width score)) first-top last-bottom
+          do (draw-bar-line (+ bar-x (bar-width score (system-step system))) first-top last-bottom
                             (= bar (1- (score-bar-count (stored-score editor)))) (score-loop score)))))
 
 (defun draw-bar-line (x top bottom last loop)
@@ -378,8 +401,8 @@ are laid out with it."
                 for end = (min to (* (1+ bar) steps))
                 when (< start end)
                   do (draw-bar-selection system first-part last-part
-                                         (step-x bar-x (- start (* bar steps)))
-                                         (* (- end start) (step-width)))))))))
+                                         (step-x bar-x (- start (* bar steps)) (system-step system))
+                                         (* (- end start) (system-step system)))))))))
 
 (defun draw-bar-selection (system first-part last-part x width)
   "The selection's colour from X, WIDTH wide, on staves FIRST-PART to LAST-PART of SYSTEM."
@@ -400,8 +423,8 @@ are laid out with it."
         (when (< -1 part (length (score-parts score)))
           (loop for bar from (system-first system)
                 for bar-x in (system-bars-x system)
-                when (<= bar-x x (+ bar-x (bar-width score) -1))
-                  do (let* ((time (clamp (floor (- x bar-x (bar-lead)) (step-width)) 0 (1- (score-steps score))))
+                when (<= bar-x x (+ bar-x (bar-width score (system-step system)) -1))
+                  do (let* ((time (clamp (floor (- x bar-x (bar-lead)) (system-step system)) 0 (1- (score-steps score))))
                             (top (staff-top system part))
                             (clef (part-clef (nth part (score-parts score)))))
                        (return-from score-place-at
@@ -454,8 +477,9 @@ above and below it; the note is the fourth value."
     (when system
       (let* ((top (staff-top system part))
              (position (- (top-line-step (part-clef (nth part (score-parts score)))) (note-step note)))
-             (cx (+ (step-x (nth (- bar (system-first system)) (system-bars-x system)) time)
-                    (floor (step-width) 2)))
+             (step (system-step system))
+             (cx (+ (step-x (nth (- bar (system-first system)) (system-bars-x system)) time step)
+                    (floor step 2)))
              (y (position-y top position))
              (value (first (written-lengths (min length (- (score-steps score) time)))))
              (glyph (make-mark note time value cx position *score-ghost* nil nil)))
@@ -496,12 +520,12 @@ own head, where a press takes hold of it, nor while a press lasts."
       (destructuring-bind (left top width height) (notes-area editor)
         ;; Each line is broken to fit the paper (item 170).
         (let* ((y (+ (system-y system) (system-height score)))
-               (room (- width (names-width) (ui-cell-width *ui*)))
+               (room (- width (system-names system) (ui-cell-width *ui*)))
                (lines (loop for text in lines append (status-lines text room))))
           (when (<= (+ y (* line (length lines))) (+ top height))
             (loop for text in lines
                   for text-y from y by line
-                  do (ui-label text (+ left (names-width)) text-y :color *score-hint*))))))))
+                  do (ui-label text (+ left (system-names system)) text-y :color *score-hint*))))))))
 
 (defun draw-score-cursor (editor score)
   "A frame round the sixteenths the next note covers, on the staff at the cursor."
@@ -511,17 +535,18 @@ own head, where a press takes hold of it, nor while a press lasts."
              (top (staff-top system (notes-part editor)))
              (time (notes-time editor))
              (end (min (score-steps score) (+ time (input-steps editor))))
-             (space (staff-space)))
-        (ui-rect (step-x bar-x time) (- top space) (* (- end time) (step-width)) (+ (* 6 space) 1) *score-cursor*)
-        (ui-rect (1+ (step-x bar-x time)) (- top space -1) (- (* (- end time) (step-width)) 2) (- (* 6 space) 1)
-                 *score-cursor*)))))
+             (space (staff-space))
+             (x (step-x bar-x time (system-step system)))
+             (width (* (- end time) (system-step system))))
+        (ui-rect x (- top space) width (+ (* 6 space) 1) *score-cursor*)
+        (ui-rect (1+ x) (- top space -1) (- width 2) (- (* 6 space) 1) *score-cursor*)))))
 
 (defun draw-playing-line (editor score)
   (multiple-value-bind (bar time) (playing-place score)
     (let ((system (and bar (place-system editor bar))))
       (when system
-        (let ((x (+ (step-x (nth (- bar (system-first system)) (system-bars-x system)) time)
-                    (floor (step-width) 2))))
+        (let ((x (+ (step-x (nth (- bar (system-first system)) (system-bars-x system)) time (system-step system))
+                    (floor (system-step system) 2))))
           (ui-fill-rect (1- x) (system-y system) 3 (- (system-height score) (staff-space)) *score-playing*))))))
 
 (defun beat-text (score time)

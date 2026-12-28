@@ -178,7 +178,7 @@ Esc                  lukker det som er åpent (denne hjelpen, et søk, et navn d
     :code-help "Tastene i kodeeditoren (F12 eller Esc lukker)
 Ctrl-Enter           regner ut formen der markøren står, og viser svaret ved den;
                      har du valgt noe, regnes bare det ut. Det koden skriver ut,
-                     vises under koden
+                     vises under koden, eller i konsollen ved siden av
 Ctrl-Shift-Enter     regner ut hele filen
 Ctrl-I               rykker inn formen der markøren står
 Ctrl-mellomrom       fullfører navnet du skriver
@@ -196,7 +196,10 @@ Ctrl-venstre og Ctrl-høyre  flytter et ord (med Shift velger du)
 Ctrl-Backspace og Ctrl-Delete  sletter et ord
 Ctrl-Home og Ctrl-End  går til begynnelsen og slutten av filen
 dobbeltklikk         velger et navn; trippelklikk velger en linje
-Ctrl-S               lagrer, og Ctrl-R kjører spillet"
+Ctrl-S               lagrer, og Ctrl-R kjører spillet
+F9 og F10            i et bredt vindu: kjører spillet ved siden av koden (og stopper det),
+                     og kjører ett bilde av det
+F8                   gir tastene til konsollen, spillet eller koden; et klikk gjør det samme"
     :console-help "Tastene i konsollen (F12 eller Esc lukker)
 Enter                regner ut det du har skrevet, når parentesene går opp
 Opp og ned           henter fram det du skrev før
@@ -255,14 +258,15 @@ Home og End          første tone, og rett etter den siste
 Delete               sletter tonen (Backspace: tonen før)
 Ctrl-venstre/høyre   forrige og neste lyd
 Ctrl-C og Ctrl-V     kopierer og limer inn hele lyden
-Alle ▾               viser alle de 64 lydene; trykk på en for å åpne den
+listen til venstre   spillets lyder; trykk på en for å åpne den
+Alle ▾               viser alle de 64 lydene, også de tomme
 musa                 tegner søylene: tone, styrke, bølgeform og effekt;
                      fargen er bølgeformen (se knappene), linjene er hver C
 pianoet nederst      skriver tonen; dra langs det for å høre uten å skrive
 knappene             gjør det samme som tastene, så du kan bruke pekepenn"
     :music-help "Tastene i musikkeditoren (? eller Esc lukker)
-opp og ned           forrige og neste mønster
-venstre og høyre     forrige og neste kanal
+venstre og høyre     forrige og neste mønster
+opp og ned           forrige og neste kanal
 PgUp og PgDn         lyden i kanalen opp og ned
 Delete               tar lyden ut av kanalen
 Enter                åpner lyden i lydeditoren
@@ -273,7 +277,9 @@ l, e og x            mønsteret starter løkka, slutter løkka, stopper musikken
 Ctrl-C og Ctrl-V     kopierer og limer inn mønsteret
 Alle ▾               viser alle de 64 lydene; trykk på en for å legge
                      den i kanalen og høre den
-musa                 velger mønster i lista og kanal i kolonnene;
+lista med lyder      trykk på en lyd for å høre den, og dra den til kanalen
+                     som skal spille den (lista vises i et bredt vindu)
+musa                 velger mønster øverst og kanal under;
                      knappene gjør det samme som tastene"
     :tool-pencil "Blyant" :tool-fill "Fyll" :tool-line "Linje" :tool-rectangle "Rektangel"
     :tool-circle "Sirkel" :tool-picker "Pipette" :tool-select "Velg" :tool-move "Flytt"
@@ -291,6 +297,13 @@ musa                 velger mønster i lista og kanal i kolonnene;
     :code-status "~A   pakke ~A   linje ~D, kolonne ~D   F12 viser tastene"
     :scratch "kladd"
     :code-tab-previous " ‹ " :code-tab-next " › "
+    :beside-console-label "Konsoll"
+    :beside-play-tooltip "Kjør spillet her, ved siden av koden, eller ta en pause (F9)"
+    :beside-step-tooltip "Kjør ett bilde av spillet og stopp der (F10)"
+    :beside-restart-tooltip "Start spillet på nytt her, med koden slik den er nå"
+    :beside-full-tooltip "Spill i hele vinduet (Esc går tilbake hit)"
+    :beside-playing "Esc: pause" :beside-running "Klikk for å spille" :beside-paused "Pause"
+    :beside-not-started "Trykk ▶ eller F9"
     :code-tab-new " + Ny fil " :code-tab-new-short " + "
     :code-scratch-row "Kladd: ingen spill er åpent, så det du skriver her, blir ikke lagret. Ctrl-O åpner eller lager et spill."
     :file-naming-new "Ny fil: ~A_"
@@ -331,10 +344,13 @@ musa                 velger mønster i lista og kanal i kolonnene;
     :stamp-status "stempel ~D×~D"
     :screens-label "Skjermer" :screens-tooltip "En tydeligere linje for hver 16. rute: så mye viser én skjerm i spillet"
     :flags-overlay-tooltip "Vis figurenes flagg som prikker, for å sjekke kollisjonslag"
+    :map-overview-label "Hele kartet" :map-overview-tooltip "Trykk der du vil se kartet; rammen er det du ser nå"
     :map-status "Kart fra ~D,~D   figur ~D   ~A"
     :map-hover "musa: rute ~D,~D, figur ~D"
     :map-status-end "? viser tastene"
     :console-status "Konsollen   pakke ~A   F12 viser tastene"
+    :sheet-label "Alle figurene" :tiles-label "Ved siden av hverandre"
+    :tiles-tooltip "Figuren ved siden av seg selv: slik ser den ut i et kart"
     :block-label "Blokk" :block-tooltip "Hvor mange figurer i bredde og høyde som vises"
     :sprite-status "Figur ~D   ~A   farge ~D~@[   ~A~]   ? viser tastene"
     :pixel-hover "x ~D, y ~D, farge ~D" :sprite-hover "pekeren på figur ~D"
@@ -367,8 +383,11 @@ musa                 velger mønster i lista og kanal i kolonnene;
     :effect-short-names "/gli/vib/fall/inn/ut/rask/treg"
     :sfx-empty-hint "Lyden er tom. Tegn tonene her med musa, eller spill dem på pianoet eller tastene Z til M.
 Trykk så ~A for å høre den. «~A» viser hvilke av de 64 lydene som finnes."
+    :new-sound "Ny lyd" :new-sound-tooltip "Begynn på en ny lyd, på det første ledige nummeret" :empty-sound "tom"
     :overview-button "Alle ▾" :overview-tooltip "Se alle de 64 lydene, og velg en"
     :sfx-overview-status "Trykk på lyden du vil åpne. Esc lukker."
+    :song-label "Sangen" :music-list-tooltip "Trykk på en lyd for å høre den; dra den til en kanal for å bruke den"
+    :drop-sound-here "Dra en lyd hit" :no-sound-here "ingen lyd"
     :music-overview-status "Trykk på lyden kanal ~D skal spille. Esc lukker."
     :pattern-label "Mønster" :channel-label "Kanal ~D:" :no-sfx "ingen" :slot-sfx "lyd ~D"
     :mute-label "Demp" :solo-label "Solo" :follow-label "Følg"
@@ -378,7 +397,7 @@ Trykk så ~A for å høre den. «~A» viser hvilke av de 64 lydene som finnes."
     :pattern-flag-tooltip "Etter et «:| slutt»-mønster går sangen tilbake til nærmeste «|: start»; etter «stopp» slutter den"
     :change-slot "lyd i kanal" :change-pattern-flag "mønsterflagg"
     :empty-pattern "Mønster ~D er tomt: velg en lyd i en av kanalene først."
-:tools-label "Verktøy" :flags-label "Flagg" :wave-label "Bølgeform" :effect-label "Effekt"
+:flags-label "Flagg" :wave-label "Bølgeform" :effect-label "Effekt"
     :score-default-name "stykke-~D"
     :key-major "~A-dur"
     :major-keys "Ces Ges Des Ass Ess B F C G D A E H Fiss Ciss"

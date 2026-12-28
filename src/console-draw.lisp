@@ -112,27 +112,27 @@ back until there are NEEDED of them or the first line is reached."
     screen))
 
 (defun console-screen-lines (console columns &optional (needed most-positive-fixnum))
-  "The last screen lines: the scrollback, the input and a hint line; and the
-index of the input's first line. Only as much of the scrollback is wrapped
+  "The last screen lines: the scrollback, the input and a hint line; the
+index of the input's first line; and how many lines the input is. Only as much of the scrollback is wrapped
 as NEEDED lines in all take; by default, all of it (item 147)."
   (let* ((hint (console-hint console))
-         (tail (append (loop for runs in (input-lines console)
-                             append (wrap-runs runs columns))
-                       (and hint (hint-lines hint columns))))
+         (input (loop for runs in (input-lines console)
+                      append (wrap-runs runs columns)))
+         (tail (append input (and hint (hint-lines hint columns))))
          (lines (scrollback-screen-lines console columns (max 0 (- needed (length tail))))))
-    (values (append lines tail) (length lines))))
+    (values (append lines tail) (length lines) (length input))))
 
 (defun console-view (console columns rows)
   "The screen lines shown in ROWS rows, scrolled back as far as the
-console's scroll asks and no further; and the input's first row and the
-top row shown, counted in the same screen lines."
-  (multiple-value-bind (lines input-row)
+console's scroll asks and no further; the input's first row and the top row
+shown, counted in the same screen lines; and how many rows the input is."
+  (multiple-value-bind (lines input-row input-rows)
       (console-screen-lines console columns (+ rows (console-scroll console)))
     (let* ((count (length lines))
            (scroll (min (console-scroll console) (max 0 (- count rows))))
            (top (max 0 (- count rows scroll))))
       (setf (console-scroll console) scroll)
-      (values (subseq lines top (min count (+ top rows))) input-row top))))
+      (values (subseq lines top (min count (+ top rows))) input-row top input-rows))))
 
 (defun hint-lines (hint columns)
   (word-wrap-runs (list (list hint :dim)) columns))
@@ -196,32 +196,38 @@ for the operator at the cursor, or nil."
            (symbol-hint (operator-before (subseq (console-input console) 0 (console-cursor console))
                                          (console-package console))))))
 
-(defun highlight-cell (row column top origin)
-  (multiple-value-bind (x y) (text-cell-position column (- row top))
-    (ui-fill-rect x (+ origin y) (ui-cell-width *ui*) (ui-line-height *ui*) :selection)))
+(defun highlight-cell (row column left origin)
+  "A light ground for the character at COLUMN of the ROW shown, in a console at LEFT, ORIGIN."
+  (multiple-value-bind (x y) (text-cell-position column row)
+    (ui-fill-rect (+ left x) (+ origin y) (ui-cell-width *ui*) (ui-line-height *ui*) :selection)))
 
-(defun draw-console-highlights (console input-row top columns origin)
-  "The cursor and, at a parenthesis, its match."
+(defun draw-console-highlights (console first-row columns left origin)
+  "The cursor and, at a parenthesis, its match; FIRST-ROW is where the input begins among the rows shown."
   (multiple-value-bind (match paren) (matching-paren (console-input console) (console-cursor console))
     (when match
       (dolist (index (list match paren))
         (multiple-value-bind (row column) (input-index-position console index columns)
-          (highlight-cell (+ input-row row) column top origin)))))
+          (highlight-cell (+ first-row row) column left origin)))))
   (multiple-value-bind (row column)
       (input-index-position console (console-cursor console) columns)
-    (multiple-value-bind (x y) (text-cell-position column (- (+ input-row row) top))
-      (ui-fill-rect x (+ origin y) (max 2 (floor (ui-cell-width *ui*) 5)) (ui-line-height *ui*)
+    (multiple-value-bind (x y) (text-cell-position column (+ first-row row))
+      (ui-fill-rect (+ left x) (+ origin y) (max 2 (floor (ui-cell-width *ui*) 5)) (ui-line-height *ui*)
                     :cursor))))
 
-(defun draw-console (console &key (top-y 0) (bottom-y (ui-height *ui*)))
-  "Draw CONSOLE on the UI between pixel rows TOP-Y and BOTTOM-Y: the last
-lines that fit, scrolled back if asked."
-  (let ((columns (max 10 (ui-columns)))
+(defun draw-console (console &key (left 0) (width (- (ui-width *ui*) left)) (top-y 0) (bottom-y (ui-height *ui*))
+                                  (focused t))
+  "Draw CONSOLE from pixel LEFT, WIDTH pixels wide, between pixel rows TOP-Y
+and BOTTOM-Y: the last lines that fit, scrolled back if asked. The input has
+a lighter ground, so it shows where to type; the cursor is drawn when what is
+typed goes there, which FOCUSED says."
+  (let ((line (ui-line-height *ui*))
+        (columns (max 10 (floor width (ui-cell-width *ui*))))
         (rows (max 1 (floor (- bottom-y top-y) (ui-line-height *ui*)))))
-    (multiple-value-bind (lines input-row top) (console-view console columns rows)
-      (ui-fill-rect 0 top-y (ui-width *ui*) (- bottom-y top-y) :background)
-      (draw-console-highlights console input-row top columns top-y)
-      (loop for runs in lines
-            for y from top-y by (ui-line-height *ui*)
-            do (draw-line-runs runs 0 y)))))
-
+    (multiple-value-bind (lines input-row top input-rows) (console-view console columns rows)
+      (with-ui-clip (left top-y width (max 0 (- bottom-y top-y)))
+        (ui-fill-rect left (+ top-y (* line (- input-row top))) width (* line input-rows) :control)
+        (when focused
+          (draw-console-highlights console (- input-row top) columns left top-y))
+        (loop for runs in lines
+              for y from top-y by line
+              do (draw-line-runs runs left y))))))

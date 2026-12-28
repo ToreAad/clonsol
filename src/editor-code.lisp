@@ -28,6 +28,7 @@
    (gutter-view :initform (make-gutter-view) :reader code-gutter-view)
    (text-bar :initform (make-text-bar) :reader code-text-bar)
    (file-tabs :initform (make-file-tabs) :reader code-file-tabs)
+   (beside :initform (make-beside) :reader editor-beside) ; the game and the console, in a wide window
    (selecting :initform nil :accessor mouse-selecting)
    (note :initform nil :accessor code-note)            ; (line . text) shown after a line
    (output :initform '() :accessor code-output)        ; what the last evaluation wrote: lines of runs
@@ -36,7 +37,7 @@
    (problem :initform nil :accessor code-problem)      ; ((buffer lines tick) . problem) cached
    (operator :initform nil :accessor code-operator-cache) ; ((buffer lines tick cursor) . symbol) cached
    (status :initform nil :accessor code-status-memo)    ; (key . text) from the layout, for the draw
-   (area :initform (list 0 0 0 0) :accessor code-area)  ; the editor's rectangle, from the layout
+   (area :initform (list 0 0 0 0) :accessor code-area)  ; the code's panel, from the layout
    (tab-first :initform 0 :accessor code-tab-first)     ; the first file tab shown when not all fit
    (naming :initform nil :accessor file-naming)         ; (kind . text) while a file's name is typed: :new or :rename
    (menu :initform (make-menu) :reader code-file-menu)  ; what can be done with the file shown (item 169)
@@ -68,10 +69,10 @@ and its scroll bar right of it, a cell wide."
   rect)
 
 (defmethod (setf code-area) :after (area (editor code-editor))
-  "The file tabs take the top line of the editor's rectangle."
+  "The file tabs take the top row of the code's panel."
   (destructuring-bind (x y width height) area
     (declare (ignore height))
-    (place (code-file-tabs editor) x y width (ui-line-height *ui*))))
+    (place (code-file-tabs editor) x y width (row-height))))
 
 (defmethod editor-undo ((editor code-editor))
   "Each buffer has its own undo stack, so Ctrl-Z only ever changes the file
@@ -385,9 +386,11 @@ Backspace and Delete delete a word."
     (request-redraw)))
 
 (defmethod editor-key ((editor code-editor) event)
+  "A key for what is beside the code, or for the code: its open menu, the name or the search typed, or the text."
   (current-buffer editor)
   (setf (code-message editor) nil)
-  (cond ((file-menu-shown editor) (or (widget-key (code-file-menu editor) event) t))
+  (cond ((beside-key (editor-beside editor) event))
+        ((file-menu-shown editor) (or (widget-key (code-file-menu editor) event) t))
         ((file-naming editor) (file-naming-key editor event))
         ((code-search editor) (search-key editor event))
         (t (or (command-key editor event)
@@ -395,7 +398,8 @@ Backspace and Delete delete a word."
                (editing-key editor event)))))
 
 (defmethod editor-text ((editor code-editor) text)
-  (cond ((file-menu-shown editor))
+  (cond ((beside-text (editor-beside editor) text))
+        ((file-menu-shown editor))
         ((file-naming editor) (file-naming-text editor text))
         ((code-search editor)
          (setf (code-search editor) (concatenate 'string (code-search editor) text))
@@ -439,6 +443,8 @@ Backspace and Delete delete a word."
         (3 (move editor #'select-line line))))))
 
 (defmethod widget-press ((view text-view) x y)
+  "A press in the text places the cursor there, and gives the code the keys."
+  (give-keys (editor-beside (content-area-editor view)) :code)
   (text-press (content-area-editor view) x y))
 
 (defmethod widget-drag ((view text-view) x y)
@@ -681,6 +687,7 @@ after; on the tab of the file shown it opens the file's menu, and on the
 button after the tabs it begins a new file."
   (declare (ignore y))
   (let ((editor (content-area-editor tabs)))
+    (give-keys (editor-beside editor) :code)
     (destructuring-bind (left top width) (tab-row editor)
       (unless (file-naming editor)
         (let ((item (find-if (lambda (item) (and (<= (second item) x) (< x (third item))))
@@ -692,22 +699,30 @@ button after the tabs it begins a new file."
             ((nil))
             (t (cond ((/= (first item) (current-index editor)) (show-file editor (first item)))
                      ((code-cart editor)
-                      (open-file-menu editor (second item) (+ top (ui-line-height *ui*))))))))))))
+                      (open-file-menu editor (second item) (+ top (row-height))))))))))))
+
+(defun draw-file-tab (label x width top &key current (color :text))
+  "One of the tab row's tabs or buttons; the file shown is on the code's own ground, under a bright line."
+  (when current
+    (ui-fill-rect x top width (row-height) :panel)
+    (ui-fill-rect x top width 2 :accent))
+  (let ((name (string-trim " " label)))
+    (ui-label name (+ x (max 0 (floor (- width (label-pixels name)) 2))) (+ top 3) :color color)))
 
 (defun draw-code-tabs (editor)
   (destructuring-bind (left top width) (tab-row editor)
-    (let ((cell (ui-cell-width *ui*)))
-      (with-ui-clip (left top width (ui-line-height *ui*))
+    (let ((x (+ left (ui-cell-width *ui*))) (y (+ top 3)))
+      (with-ui-clip (left top width (row-height))
+        (ui-fill-rect left top width (row-height) :well)
         (cond ((null (buffer-file (shown-buffer editor)))
-               (ui-text (msg :code-scratch-row) (+ left cell) top :color :dim))
+               (ui-label (msg :code-scratch-row) x y :color :dim))
               ((file-naming editor)
-               (ui-text (file-naming-prompt editor) (+ left cell) top :color :accent))
-              (t (loop for (what x nil label) in (tab-items editor left width)
+               (ui-text (file-naming-prompt editor) x y :color :accent))
+              (t (loop for (what x0 x1 label) in (tab-items editor left width)
                        for current = (eql what (current-index editor))
-                       do (ui-text label x top :color (cond ((eq what :new) :accent)
-                                                           ((or current (keywordp what)) :text)
-                                                           (t :dim))
-                                               :background (and current :selection)))))))))
+                       do (draw-file-tab label x0 (- x1 x0) top
+                                         :current current
+                                         :color (if (or current (keywordp what)) :text :dim)))))))))
 
 ;;; The scroll bar (item 142): a thin bar at the text's right edge shows
 ;;; where the view is in the file and how much of it is shown; its thumb can
@@ -769,7 +784,7 @@ thumb jumps there first."
 
 (defun draw-scroll-bar (editor)
   (multiple-value-bind (x width top height thumb-top thumb) (scroll-bar editor)
-    (ui-fill-rect x top width height :panel)
+    (ui-fill-rect x top width height :well)
     (ui-fill-rect x thumb-top width thumb (if (scroll-dragging editor) :accent :border))))
 
 (defun scroll-text (editor steps)
@@ -835,10 +850,12 @@ the newest *OUTPUT-ROWS* of them, and how many older ones are left out."
 
 (defun output-strip-height (editor width height)
   "The height of the strip under the code: a heading and the lines shown;
-0 with nothing written, or in a window too low to spare the lines."
+0 with nothing written, with the console beside the code, which shows the
+same, or in a window too low to spare the lines."
   (let ((line (ui-line-height *ui*))
         (rows (length (output-screen-lines editor width))))
-    (if (and (plusp rows) (>= height (* line (+ rows 6))))
+    (if (and (plusp rows) (>= height (* line (+ rows 6)))
+             (not (beside-shown (editor-beside editor))))
         (+ 4 (* line (1+ rows)))
         0)))
 
@@ -851,8 +868,8 @@ the newest *OUTPUT-ROWS* of them, and how many older ones are left out."
       (when (plusp strip)
         (let ((top (- (+ y height) strip)))
           (multiple-value-bind (lines hidden) (output-screen-lines editor width)
-            (ui-fill-rect x top width strip :panel)
-            (ui-fill-rect x top width 1 :border)
+            (ui-fill-rect x top width strip :well)
+            (ui-rect x top width strip :border)
             (with-ui-clip (x top width strip)
               (ui-text (if (plusp hidden) (msg :code-output-more hidden) (msg :code-output-title))
                        (+ x cell) (+ top 2) :color :dim)
@@ -861,15 +878,26 @@ the newest *OUTPUT-ROWS* of them, and how many older ones are left out."
                     do (ui-text-runs runs (+ x cell) row-y)))))))))
 
 (defmethod layout-editor ((editor code-editor) x y width height)
+  "The code in a panel, and in a wide window the game and the console beside it."
+  (forget-panels editor)
+  (let* ((gap (editor-gap))
+         (beside (editor-beside editor))
+         (taken (lay-out-beside beside editor x y width height))
+         (wide (max 1 (- width gap gap taken))) (high (max 1 (- height gap gap))))
+    (setf (editor-widgets editor) (and (plusp taken) (beside-widgets beside)))
+    (add-panel editor (+ x gap) (+ y gap) wide high)
+    (lay-out-code editor (+ x gap) (+ y gap) wide high)))
+
+(defun lay-out-code (editor x y width height)
+  "The file tabs, the text and what an evaluation wrote, in the code's panel."
   (setf (code-area editor) (list x y width height))
   (let* ((cell (ui-cell-width *ui*))
-         (line (ui-line-height *ui*))
-         (tabs line)
+         (tabs (row-height))
          (buffer (shown-buffer editor))
          (gutter (* cell (gutter-columns buffer)))
          (strip (output-strip-height editor width (- height tabs))))
     (setf (text-rect editor)
-          (list (+ x gutter) (+ y tabs 2) (- width gutter cell) (- height tabs 4 strip)))))
+          (list (+ x gutter) (+ y tabs 2) (max 1 (- width gutter cell)) (max 1 (- height tabs 4 strip))))))
 
 (defun selection-columns (buffer n)
   "The selected columns of line N as (start end), or nil."
@@ -885,13 +913,15 @@ the newest *OUTPUT-ROWS* of them, and how many older ones are left out."
       (setf (aref states n) (line-scan-before (line-scan buffer n))))))
 
 (defun draw-code-line (editor buffer n y)
-  "Line N at Y, coloured as it reads after the lines above."
+  "Line N at Y, coloured as it reads after the lines above; the cursor's line has a lighter ground."
   (destructuring-bind (left top width height) (text-rect editor)
     (declare (ignore top height))
     (let* ((cell (ui-cell-width *ui*))
+           (gutter (* cell (gutter-columns buffer)))
            (selected (selection-columns buffer n)))
-      (let ((gutter (* cell (gutter-columns buffer))))
-        (draw-line-number buffer n (- left gutter) y))
+      (when (and (= n (buffer-line buffer)) (null (region buffer)))
+        (ui-fill-rect (- left gutter) y (+ width gutter) (ui-line-height *ui*) :control))
+      (draw-line-number buffer n (- left gutter) y)
       (when selected
         (destructuring-bind (from to) selected
           (let* ((scroll (code-left editor))
@@ -918,10 +948,12 @@ found is also selected."
   (runs-slice (lisp-runs text state) scroll (+ scroll (max 0 columns))))
 
 (defun draw-line-number (buffer n x y)
-  "Line N's number in the gutter; a line with a code hint gets a mark after it."
+  "Line N's number in the gutter, brighter for the cursor's line; a line with a code hint gets a mark after it."
   (let ((hinted (line-hint buffer n))
         (width (- (gutter-columns buffer) 1)))
-    (ui-text (format nil "~vD" width (1+ n)) x y :color (if hinted :warning :dim))
+    (ui-text (format nil "~vD" width (1+ n)) x y :color (cond (hinted :warning)
+                                                            ((= n (buffer-line buffer)) :text)
+                                                            (t :dim)))
     (when hinted
       (let ((cell (ui-cell-width *ui*))
             (line (ui-line-height *ui*)))
@@ -977,6 +1009,8 @@ draw it (item 130)."
                 (1+ (buffer-line buffer)) (1+ (buffer-column buffer))))))
 
 (defmethod draw-editor ((editor code-editor) x y width height)
+  (declare (ignore x y width height))
+  (draw-panels editor)
   (let ((buffer (shown-buffer editor))
         (line (ui-line-height *ui*)))
     (draw-code-tabs editor)
@@ -985,7 +1019,7 @@ draw it (item 130)."
             (cell (ui-cell-width *ui*))
             (columns (max 1 (floor text-width cell))))
         (declare (ignorable columns))
-        (with-ui-clip (x top width text-height)
+        (with-ui-clip ((first (code-area editor)) top (third (code-area editor)) text-height)
           (loop for n from (code-top editor) below (min (line-count buffer) (+ (code-top editor) rows))
                 for row-y from top by line
                 do (draw-code-line editor buffer n row-y))
@@ -994,9 +1028,11 @@ draw it (item 130)."
                  (row (- (buffer-line buffer) (code-top editor)))
                  (cursor-x (+ left (* cell column)))
                  (cursor-y (+ top (* line row))))
-            (ui-fill-rect cursor-x cursor-y 2 line :cursor)))
+            (ui-fill-rect cursor-x cursor-y 2 line
+                          (if (eq (keys-of (editor-beside editor)) :code) :cursor :dim))))
         (draw-scroll-bar editor)))
     (draw-output-strip editor)
+    (draw-beside (editor-beside editor))
     (when (file-menu-shown editor)
       (draw-widget (code-file-menu editor)))))
 
@@ -1037,8 +1073,10 @@ defined shows."
 (defmethod editor-cancel ((editor code-editor))
   "Esc closes the file menu, leaves a file's name being typed (item 169),
 ends a search (item 128), and takes away what the last evaluation wrote
-with its result (item 187)."
-  (cond ((file-menu-shown editor) (close-file-menu editor) t)
+with its result (item 187); in the console beside the code it goes back to
+the code."
+  (cond ((beside-escape (editor-beside editor)))
+        ((file-menu-shown editor) (close-file-menu editor) t)
         ((file-naming editor) (setf (file-naming editor) nil) t)
         ((code-search editor) (setf (code-search editor) nil) t)
         ((code-output editor) (setf (code-note editor) nil) t)))

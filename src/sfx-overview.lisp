@@ -28,6 +28,52 @@ key and the overview's pictures.")
                (draw-bar left y (max 1 (1- column)) height (/ (1+ pitch) +pitches+)
                          (wave-colour (sfx-note-waveform note)))))))
 
+(defun pitch-range (sfx)
+  "The lowest and the highest pitch of SFX, an octave apart or more; nil without notes."
+  (let ((pitches (loop for note across (sfx-notes sfx)
+                       when (sfx-note-pitch note) collect it)))
+    (when pitches
+      (let* ((low (reduce #'min pitches)) (high (reduce #'max pitches))
+             (more (max 0 (- 12 (- high low)))))
+        (values (- low (floor more 2)) (+ high (ceiling more 2)))))))
+
+(defun draw-notes (sfx x y width height &key (part 1))
+  "SFX's notes as short lines, as in a piano roll, in WIDTH by HEIGHT pixels:
+the lowest at the bottom and the highest at the top. PART, from 0 to 1, is
+how much of their colour they have."
+  (multiple-value-bind (low high) (pitch-range sfx)
+    (when low
+      (let ((cap (max 2 (min (floor height 6) (ceiling (ui-line-height *ui*) 4)))))
+        (loop for note across (sfx-notes sfx)
+              for i from 0
+              for pitch = (sfx-note-pitch note)
+              for left = (floor (* i width) +sfx-notes+)
+              for right = (floor (* (1+ i) width) +sfx-notes+)
+              when pitch
+                do (ui-fill-rect (+ x left) (+ y (floor (* (- height cap) (- high pitch)) (- high low)))
+                                 (max 1 (- right left 1)) cap
+                                 (mixed-color (wave-colour (sfx-note-waveform note)) :well part)))))))
+
+(defparameter *wave-lines*
+  (flet ((pulse (width)
+           (loop for start in '(0 1/2)
+                 append (list start 1 start 0 (+ start width) 0 (+ start width) 1) into points
+                 finally (return (append points '(1 1))))))
+    (vector '(0 1/2 1/8 0 3/8 1 5/8 0 7/8 1 1 1/2)
+            '(0 1 1/2 0 1/2 1 1 0 1 1)
+            (pulse 1/4) (pulse 1/8) (pulse 1/20)
+            (loop for i from 0 to 24
+                  for height = (sin (* pi (/ i 6)))
+                  append (list (/ i 24) (/ (- 1 height) 2)))
+            '(0 1/2 1/16 1/8 1/8 3/4 3/16 1/3 1/4 1 3/8 0 7/16 5/8 1/2 1/4 5/8 7/8 11/16 1/8 3/4 2/3 13/16 2/5 7/8 1 1 1/4)))
+  "Two waves of each waveform, as the x y ... of a line in a box one wide and one high, y downwards.")
+
+(defun draw-wave (wave x y width height)
+  "The shape of WAVE in its colour, in the WIDTH by HEIGHT pixels at X, Y."
+  (ui-smooth-line (loop for (across down) on (aref *wave-lines* (min 6 wave)) by #'cddr
+                     collect (+ x (* across width)) collect (+ y (* down height)))
+               :color (wave-colour wave) :thickness (max 1.5 (/ (ui-line-height *ui*) 14))))
+
 ;;; The overview.
 
 (defconstant +overview-side+ 8 "Cells in each row and column of the overview.")

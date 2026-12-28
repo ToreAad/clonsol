@@ -66,3 +66,24 @@
         (is (= sine (ui-pixel pixels 10 73)) "the first note's bar stands on the bottom")
         (is (/= sine (ui-pixel pixels 10 (- 74 26))) "25 of 64 pitches high")
         (is (= sine (ui-pixel pixels 14 (- 74 37))) "the second is higher")))))
+
+(test notes-fill-the-height-they-are-given
+  (with-surface-ui (:width 200 :height 100 :size 17)
+    (with-overview-bank
+      (is (equal '(24 36) (multiple-value-list (clonsol::pitch-range (clonsol::find-sfx 3)))))
+      (is (equal '(54 66) (multiple-value-list (clonsol::pitch-range (clonsol::find-sfx 40)))) "an octave at the least")
+      (is (null (clonsol::pitch-range (clonsol::make-sfx :id 1))))
+      (clonsol::draw-notes (clonsol::find-sfx 3) 10 10 64 60)
+      (let ((pixels (clonsol::read-ui-pixels))
+            (sine (clonsol::color-rgb (clonsol::wave-colour 5))))
+        (is (= sine (ui-pixel pixels 10 69)) "the lowest at the bottom")
+        (is (= sine (ui-pixel pixels 12 10)) "and the highest at the top")
+        (is (/= sine (ui-pixel pixels 10 40)))))))
+
+(test each-waveform-has-a-picture
+  (dotimes (wave 7)
+    (with-surface-ui (:width 200 :height 100 :size 17)
+      (clonsol::draw-wave wave 50 20 100 40)
+      (destructuring-bind (x0 y0 x1 y1) (inked-box)
+        (is (and (<= 46 x0) (<= 16 y0) (<= x1 154) (<= y1 64)) "waveform ~D stays in its box" wave)
+        (is (< 80 (- x1 x0)) "and fills it")))))

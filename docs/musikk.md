@@ -38,14 +38,21 @@ koden (F2) står det hvordan hvert av dem er satt sammen.
   samme fargen nederst, så du ser hvilken farge som er hvilken.
 - Hold musa over en tone, så står nummeret, navnet (som «e4»),
   bølgeformen, styrken og effekten nederst i vinduet.
-- **Alle ▾** ved siden av «Lyd» viser alle de 64 lydene, med nummer, navn
-  og et lite bilde av tonene. De tomme er grå. Trykk på en for å åpne den.
+- Til venstre står en **liste over lydene** spillet har, med nummer, navn og
+  et lite bilde av tonene. Trykk på en for å åpne den. **Ny lyd** over
+  listen åpner den første ledige.
+- **Alle ▾** viser alle de 64 lydene, også de tomme, som er grå. I et smalt
+  vindu, der det ikke er plass til listen, finner du lydene der.
 - Når du bytter lyd, står markøren på den første tonen. **Home** flytter
   den dit, og **End** til rett etter den siste tonen, der lyden fortsetter.
 - Lydeditoren og musikkeditoren åpner på den første lyden og det første
   mønsteret spillet har, ikke nødvendigvis nummer 0.
-- I musikkeditoren (F6) har hver kanal sin egen **Alle ▾**. Trykk på en
-  lyd der, så kommer den i kanalen, og du hører den én gang.
+- Musikkeditoren (F6) har den samme listen. Trykk på en lyd for å høre den,
+  og **dra den til en kanal** for å legge den der. Hver kanal har også sin
+  egen **Alle ▾**: trykk på en lyd der, så kommer den i kanalen.
+- Øverst i musikkeditoren er sangen en rekke kort, ett for hvert mønster.
+  **Venstre og høyre** går til mønsteret før og etter, **opp og ned** til
+  kanalen over og under.
 - Lyder som er laget i koden med `defsfx`, får de høyeste ledige numrene,
   fra 63 og nedover. Er lyd 0 tom, ligger lydene kanskje i den andre
   enden: se etter under **Alle ▾**.

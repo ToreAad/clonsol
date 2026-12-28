@@ -138,16 +138,24 @@ AREA if it is given."
     (:i . :picker) (:s . :select)))
 
 (defparameter *sprite-key-buttons*
-  '((:sprite-button-flip-h :h) (:sprite-button-flip-v :v) (:sprite-button-turn :t)
-    (:sprite-button-copy (:ctrl :c)) (:sprite-button-cut (:ctrl :x)) (:sprite-button-paste (:ctrl :v))
-    (:sprite-button-empty :delete))
+  '((:sprite-button-flip-h :h :flip-h) (:sprite-button-flip-v :v :flip-v) (:sprite-button-turn :t :turn)
+    (:sprite-button-copy (:ctrl :c) :copy) (:sprite-button-cut (:ctrl :x) :cut)
+    (:sprite-button-paste (:ctrl :v) :paste) (:sprite-button-empty :delete :empty))
   "The buttons under the tools that do what a key does (item 138): a message
-key for the label, whose name with -TOOLTIP is the tooltip's, and the key.")
+key for the label, whose name with -TOOLTIP is the tooltip's, the key and the icon.")
 
 ;;; The canvas (item 161): the area zoomed, where the tools draw.
 
 (defstruct (sprite-canvas (:include grid-view))
   (zoom 1))                             ; window pixels to a sheet pixel
+
+;;; The sprite beside itself, and the flags' buttons.
+
+(defstruct (sprite-tiles (:include widget))
+  (editor nil))
+
+(defstruct (sprite-flag-toggle (:include toggle))
+  (flag 0))
 
 (defclass sprite-editor (grid-editor)
   ((sprite :initform 1 :accessor editor-sprite)
@@ -158,7 +166,7 @@ key for the label, whose name with -TOOLTIP is the tooltip's, and the key.")
    (clipboard :initform nil :accessor editor-clipboard)
    (pasting :initform nil :accessor editor-pasting)          ; true: the clipboard follows the pointer (item 138)
    (canvas :initform (make-sprite-canvas) :reader editor-canvas)
-   (palette :initform (make-palette-picker) :reader editor-palette)
+   (palette :initform (make-palette-picker :columns 8) :reader editor-palette)
    (picker :initform (make-sprite-picker :selected 1) :reader editor-picker)
    (block-field :initform (make-number-field :label (msg :block-label) :value 1 :minimum 1 :maximum 4
                                              :tooltip (msg :block-tooltip))
@@ -170,14 +178,18 @@ key for the label, whose name with -TOOLTIP is the tooltip's, and the key.")
    (fill-toggle :initform (make-toggle :label (msg :filled-label) :tooltip (msg :filled-tooltip))
                 :reader editor-fill-toggle)
    (key-buttons :reader sprite-key-buttons
-                :initform (loop for (label key) in *sprite-key-buttons*
-                                collect (make-key-button :label (msg label) :key key
+                :initform (loop for (label key icon) in *sprite-key-buttons*
+                                collect (make-key-button :label (msg label) :key key :icon icon
                                                          :tooltip (msg (intern (format nil "~A-TOOLTIP" label)
                                                                                :keyword)))))
    (flag-toggles :initform '() :accessor editor-flag-toggles)
-   (headings :initform (list (make-heading :label (msg :tools-label)) (make-heading :label (msg :flags-label)))
-             :reader sprite-headings)                       ; over the tools and the flags (item 135)
-   (headings-shown :initform nil :accessor sprite-headings-shown)))
+   (flags-heading :initform (make-heading :label (msg :flags-label)) :reader flags-heading)
+   (sheet-heading :initform (make-heading :label (msg :sheet-label)) :reader sheet-heading)
+   (tiles-heading :initform (make-heading :label (msg :tiles-label)) :reader tiles-heading)
+   (tiles :initform (make-sprite-tiles :tooltip (msg :tiles-tooltip)) :reader sprite-tiles)))
+
+(defun sprite-headings (editor)
+  (list (flags-heading editor) (sheet-heading editor) (tiles-heading editor)))
 
 (defun editor-area (editor)
   (sprite-area (editor-sprite editor) (editor-block editor)))
@@ -236,8 +248,9 @@ key for the label, whose name with -TOOLTIP is the tooltip's, and the key.")
           (number-field-on-change (editor-block-field editor))
           (lambda (block) (set-block editor block))
           (editor-tool-buttons editor)
-          (make-tool-buttons *sprite-tools* *sprite-tool-keys* (lambda (tool) (choose-sprite-tool editor tool)))
+          (make-tool-buttons *sprite-tools* *sprite-tool-keys* (lambda (tool) (choose-sprite-tool editor tool)) *sprite-tools*)
           (editor-flag-toggles editor) (make-flag-toggles editor))
+    (setf (sprite-tiles-editor (sprite-tiles editor)) editor)
     (connect-key-buttons editor (sprite-key-buttons editor))
     (setf (key-button-active (find '(:ctrl :v) (sprite-key-buttons editor) :key #'key-button-key :test #'equal))
           (lambda () (editor-clipboard editor)))
@@ -252,7 +265,7 @@ key for the label, whose name with -TOOLTIP is the tooltip's, and the key.")
 (defun make-flag-toggles (editor)
   (loop for flag below 8
         collect (let ((flag flag))
-                  (make-toggle :label (princ-to-string flag)
+                  (make-sprite-flag-toggle :flag flag :label (princ-to-string flag)
                                :tooltip (msg :flag-tooltip flag)
                                :on-change (lambda (value) (set-flag editor flag value))))))
 
@@ -392,121 +405,183 @@ behind; the selection stays inside the area (item 064)."
 
 ;;; Layout and drawing.
 
-(defun controls-width ()
-  "The width of the sprite editor's column of controls: two tool buttons or
-four flag toggles side by side."
-  (* 26 (ui-cell-width *ui*)))
+;;; The editor stands on panels: a strip of tools, the canvas with its
+;;; options over it, the colours and flags, and the sheet. Where they go
+;;; depends on the window's shape: beside each other where it is wide, and on
+;;; a phone held on its end under each other, the canvas over the whole width.
 
-(defun place-sheet-picker (picker left top below width controls bottom &optional (smallest 16))
-  "Place PICKER, the sheet: right of the controls (at LEFT, TOP, CONTROLS
-wide, ending at BELOW) when there is room for sprites SMALLEST pixels wide,
-as PIXEL-SCALE counts them, else under them; as large as the room allows
-(item 137)."
-  (let* ((margin (ui-cell-width *ui*))
-         (beside (- width controls margin)))
-    (if (>= beside (+ (* 16 smallest (pixel-scale)) (picker-bar-width)))
-        (place picker (+ left controls margin) top beside
-               (picker-height-for beside (- bottom top)))
-        (place picker left (+ below margin) width
-               (picker-height-for width (- bottom below margin))))
-    ;; Fewer rows may now show; keep the view within the sheet.
-    (scroll-picker picker (sprite-picker-scroll picker))))
+(defun swatch-pixels (width)
+  "The height of a colour's square, eight of them in WIDTH pixels: as high as
+it is wide up to two lines, and never lower than a row, for the finger."
+  (max (row-height) (min (floor (1- width) 8) (* 2 (ui-line-height *ui*)))))
 
-(defun sheet-picker-fits-p (picker bottom)
-  "True if PICKER, as placed, ends above BOTTOM and shows three rows of the
-sheet at least."
-  (and (<= (+ (widget-y picker) (widget-height picker)) bottom)
-       (>= (picker-rows picker) 3)))
+(defun colours-height (width)
+  "The height of the colours and the flags in WIDTH pixels."
+  (+ (* 2 (swatch-pixels width)) 1 (editor-gap) (row-height)))
 
-(defun place-sprite-tools (editor x y controls headings)
-  "Place the palette at X, Y and under it the tools, CONTROLS wide, their
-heading taking a line when HEADINGS (item 135); return the y below them."
-  (let* ((margin (ui-cell-width *ui*))
-         ;; A swatch is a row of widgets high where that is more than 40
-         ;; pixels: for a pen or a finger, and at a large font (item 190).
-         (palette-size (min controls (max 160 (* 4 (row-height)))))
-         (line (if headings (ui-line-height *ui*) 0))
-         (tools-top (+ y palette-size margin)))
-    (place (editor-palette editor) x y palette-size palette-size)
-    (place (first (sprite-headings editor)) x tools-top controls line)
-    (place-in-columns (append (editor-tool-buttons editor) (list (editor-fill-toggle editor)))
-                      x (+ tools-top line) 2 (floor (- controls 2) 2))))
+(defun place-colours (editor x y width &optional (swatch (swatch-pixels width)))
+  "Place the palette, eight colours a row in WIDTH pixels and each SWATCH
+high, at X, Y and the flags under it."
+  (let* ((used (1+ (* 8 (floor (1- width) 8))))
+         (top (+ y (* 2 swatch) 1 (editor-gap)))
+         (label (floor used 6))
+         (step (floor (- used label) 8)))
+    (place (editor-palette editor) x y used (1+ (* 2 swatch)))
+    (place (flags-heading editor) x top label (row-height))
+    (loop for toggle in (editor-flag-toggles editor)
+          for left from (+ x label) by (max 1 step)
+          do (place toggle left top (max 1 (- step 2)) (row-height)))))
 
-(defun place-sprite-actions (editor x y controls headings)
-  "Place the buttons that act at once, the block and grid options and the
-flags from X, Y, CONTROLS wide, the flags' heading taking a line when
-HEADINGS; return the y below them."
-  (let* ((half (floor (- controls 2) 2))
-         (line (if headings (ui-line-height *ui*) 0))
-         (below-keys (place-in-columns (sprite-key-buttons editor) x y 2 half))
-         (below-options (place-in-columns (list (editor-block-field editor) (editor-grid-toggle editor))
-                                          x below-keys 2 half)))
-    (place (second (sprite-headings editor)) x below-options controls line)
-    (place-in-columns (editor-flag-toggles editor) x (+ below-options line) 4 (floor (- controls 6) 4))))
-
-(defun lay-out-sprite-editor (editor x y width height side arrangement headings)
-  "Place the sprite editor's widgets with a canvas up to SIDE pixels wide;
-return the y below its controls. ARRANGEMENT says where the buttons that
-act at once, the options and the flags go: :column, under the tools;
-:beside, in a second column right of them; :under, under the canvas."
-  (let* ((margin (ui-cell-width *ui*))
-         (top (+ y margin))
-         (bottom (- (+ y height) margin))
+(defun place-canvas (editor x y side)
+  "Place the canvas at X, Y in a square of SIDE pixels, with its options in a
+row over it; return the height of the panel they need."
+  (let* ((gap (editor-gap))
+         (row (row-height))
          (size (area-size (editor-area editor)))
          (zoom (max 1 (floor side size)))
-         (right (+ x margin margin (* zoom size)))
-         (column-width (- (+ x width) right margin))
-         (controls (min column-width (controls-width)))
-         (picker (editor-picker editor))
-         (below-tools (place-sprite-tools editor right top controls headings)))
-    (setf (canvas-rect editor) (list (+ x margin) top zoom))
-    (ecase arrangement
-      (:column
-       (let ((below (place-sprite-actions editor right (+ below-tools margin) controls headings)))
-         (place-sheet-picker picker right top below column-width controls bottom)
-         below))
-      (:beside
-       (let ((below (max below-tools
-                         (place-sprite-actions editor (+ right controls margin) top controls headings))))
-         (place-sheet-picker picker right top below column-width (+ (* 2 controls) margin) bottom 8)
-         below))
-      (:under
-       (let ((below (place-sprite-actions editor (+ x margin) (+ top (* zoom size) margin)
-                                          (min controls (* zoom size)) headings)))
-         (place-sheet-picker picker right top below-tools column-width controls bottom)
-         (max below-tools below))))))
+         (rest (floor (- side (* zoom size)) 2))
+         (height (+ side row (* 3 gap)))
+         (cell (min (ui-cell-width *ui*) (floor side 40))))
+    (loop with left = (+ x gap)
+          for (widget cells) in (list (list (editor-block-field editor) 14) (list (editor-grid-toggle editor) 13)
+                                      (list (editor-fill-toggle editor) 10))
+          do (place widget left (+ y gap) (* cells cell) row)
+             (incf left (+ cell (* cells cell))))
+    (setf (canvas-rect editor) (list (+ x gap (max 0 rest)) (+ y gap row gap) zoom))
+    height))
+
+(defun place-tiles (editor x y width height)
+  "Place the picture of the sprite beside itself in WIDTH by HEIGHT pixels at
+X, Y, under its heading, as large as a whole zoom allows; take it away where
+there is no room for it."
+  (let* ((line (row-height))
+         (size (* 3 (area-size (editor-area editor))))
+         (zoom (floor (min width (- height line)) size))
+         (side (* zoom size)))
+    (if (and (plusp zoom) (>= width (label-pixels (heading-label (tiles-heading editor)))))
+        (progn (place (tiles-heading editor) x y width line)
+               (place (sprite-tiles editor) x (+ y line) side side))
+        (progn (place (tiles-heading editor) x y 0 0)
+               (place (sprite-tiles editor) x y 0 0)))))
+
+(defun lay-out-wide (editor x y width height)
+  "The tools at the left, the canvas, and at the right the sheet. The colours
+go under the canvas, which is then as large as that leaves it, or in a low
+window over the sheet."
+  (let* ((gap (editor-gap))
+         (top (+ y gap))
+         (tall (max 1 (- height gap gap)))
+         (left (+ x gap (place-strip editor (editor-tool-buttons editor) (sprite-key-buttons editor) (+ x gap) top tall) gap))
+         (room (max 1 (- (+ x width) left gap)))
+         (highest (- tall (row-height) (* 3 gap)))
+         (half (min highest (- (floor (* 3/5 room)) gap gap)))
+         (over (min (- highest (colours-height half) (* 3 gap)) (- room gap (smallest-sheet-width) gap gap)))
+         ;; The colours go under it when that costs it little.
+         (under (>= over (* 9/10 half)))
+         (side (max 8 (if under over half)))
+         (canvas-height (place-canvas editor left top side))
+         (right (+ left side (* 3 gap)))
+         (rest (max 1 (- (+ x width) right gap))))
+    (if under
+        (let ((below (+ top canvas-height gap)))
+          (add-panel editor left top (+ side gap gap) canvas-height)
+          (add-panel editor left below (+ side gap gap) (- tall canvas-height gap))
+          (place-colours editor (+ left gap) (+ below gap) side
+                         (max 1 (min (floor side 8) (floor (- tall canvas-height (row-height) 1 (* 4 gap)) 2))))
+          (lay-out-sheet-and-tiles editor right top rest tall))
+        (progn
+          (add-panel editor left top (+ side gap gap) tall)
+          (lay-out-colours-and-sheet editor right top rest tall)))))
+
+(defun lay-out-sheet-and-tiles (editor x y width height)
+  "The sheet, and under it the sprite beside itself where there is room."
+  (let* ((gap (editor-gap))
+         (used (place-sheet (sheet-heading editor) (editor-picker editor) x y width height))
+         (below (+ y used gap))
+         (left (- (+ y height) below))
+         (room (> left (* 5 (row-height)))))
+    (add-panel editor x y width (if room used height))
+    (when room (add-panel editor x below width left))
+    (place-tiles editor (+ x gap) (+ below gap) (- width gap gap) (if room (- left gap gap) 0))))
+
+(defun lay-out-colours-and-sheet (editor x y width height)
+  "The colours over the sheet, and the sprite beside itself at the right of
+the colours, or where that is too narrow under the sheet."
+  (let* ((gap (editor-gap))
+         (inner (max 1 (- width gap gap)))
+         (colours (min inner (1+ (* 8 (swatch-pixels inner)))))
+         (beside (+ x gap colours gap gap))
+         (room (- (+ x width) gap beside))
+         (narrow (< room (label-pixels (heading-label (tiles-heading editor)))))
+         (upper (+ gap gap (max (colours-height colours)
+                                (if narrow 0 (min (floor height 4) (* 9 (ui-line-height *ui*)))))))
+         (left-over (max 1 (- height upper gap))))
+    (add-panel editor x y width upper)
+    (place-colours editor (+ x gap) (+ y gap) colours)
+    (if narrow
+        (lay-out-sheet-and-tiles editor x (+ y upper gap) width left-over)
+        (progn (place-tiles editor beside (+ y gap) room (- upper gap gap))
+               (add-panel editor x (+ y upper gap) width left-over)
+               (place-sheet (sheet-heading editor) (editor-picker editor) x (+ y upper gap) width left-over)))))
+
+(defun lay-out-tall (editor x y width height)
+  "Under each other: the tools, the canvas, the colours and the sheet, of which
+at least three rows show."
+  (let* ((gap (editor-gap))
+         (left (+ x gap))
+         (outer (max 1 (- width gap gap)))
+         (inner (max 1 (- outer gap gap)))
+         (buttons (append (editor-tool-buttons editor) (sprite-key-buttons editor)))
+         ;; Two rows are the tools and what acts at once.
+         (across (max 1 (min 7 (floor (+ inner 2) (+ 2 (icon-button-size))))))
+         (tools-bottom (+ gap (place-icons buttons (+ left gap) (+ y gap gap) across
+                                           (- (floor (+ inner 2) across) 2))))
+         (colours (+ gap gap (colours-height inner)))
+         (sheet (+ gap gap (* 3 (picker-cell-for inner))))
+         (side (max 8 (min inner (- (+ y height) tools-bottom colours sheet (row-height) (* 7 gap)))))
+         (canvas-left (+ left (floor (- inner side) 2))) ; in the middle
+         (canvas-top (+ tools-bottom gap))
+         (colours-top (+ canvas-top (place-canvas editor canvas-left canvas-top side) gap))
+         (sheet-top (+ colours-top colours gap)))
+    (add-panel editor left canvas-top outer (- colours-top canvas-top gap))
+    (add-panel editor left (+ y gap) outer (- tools-bottom y gap))
+    (add-panel editor left colours-top outer colours)
+    (place-colours editor (+ left gap) (+ colours-top gap) inner)
+    (let ((left-over (max 1 (- (+ y height) sheet-top gap))))
+      (add-panel editor left sheet-top outer (place-sheet (sheet-heading editor) (editor-picker editor) left sheet-top outer left-over)))
+    (place-tiles editor left sheet-top 0 0)))
 
 (defmethod layout-editor ((editor sprite-editor) x y width height)
-  "The canvas, as large as half the window's width and its height allow, and
-right of it a column of controls with the sheet beside or under them. In a
-window too low for that column, as a phone's is with rows two lines high,
-the buttons that act at once, the options and the flags move beside the
-tools or under the canvas, whichever leaves the canvas larger, and the
-canvas gives them the room (item 190)."
-  (let* ((margin (ui-cell-width *ui*))
-         (bottom (- (+ y height) margin))
-         (widest (max 64 (min (- height (* 2 margin)) (floor width 2)))))
-    (flet ((lay-out (side arrangement headings)
-             (lay-out-sprite-editor editor x y width height side arrangement headings)))
-      (if (and (<= (lay-out widest :column nil) bottom)
-               (sheet-picker-fits-p (editor-picker editor) bottom))
-          ;; The headings are the first to go when the window is low.
-          (let ((headings (<= (+ (lay-out widest :column t) (* 4 (row-height))) bottom)))
-            (lay-out widest :column headings)
-            (setf (sprite-headings-shown editor) headings))
-          (let* ((controls (controls-width))
-                 (beside (min widest (- width (* 2 controls) (* 5 margin))))
-                 (under (min widest (- height (* 3 margin)
-                                       (place-sprite-actions editor 0 0 controls nil)))))
-            (if (>= beside under)
-                (lay-out (max 64 beside) :beside nil)
-                (lay-out (max 64 under) :under nil))
-            (setf (sprite-headings-shown editor) nil))))
-    (setf (editor-widgets editor)
-          (append (and (sprite-headings-shown editor) (sprite-headings editor))
-                  (list (editor-palette editor) (editor-block-field editor) (editor-grid-toggle editor)
-                        (editor-fill-toggle editor) (editor-picker editor))
-                  (editor-tool-buttons editor) (sprite-key-buttons editor) (editor-flag-toggles editor)))))
+  (forget-panels editor)
+  (if (< width (* 4/5 height))
+      (lay-out-tall editor x y width height)
+      (lay-out-wide editor x y width height))
+  (setf (editor-widgets editor)
+        (append (sprite-headings editor)
+                (list (editor-palette editor) (editor-block-field editor) (editor-grid-toggle editor)
+                      (editor-fill-toggle editor) (editor-picker editor) (sprite-tiles editor))
+                (editor-tool-buttons editor) (sprite-key-buttons editor) (editor-flag-toggles editor))))
+
+(defmethod draw-widget ((tiles sprite-tiles))
+  "Three by three of what is edited, side by side: whether it fits to itself,
+as ground and walls must, and how it looks when it is small."
+  (let* ((area (editor-area (sprite-tiles-editor tiles)))
+         (size (area-size area))
+         (step (floor (widget-width tiles) 3)))
+    (when (plusp step)
+      (ui-fill-rect (widget-x tiles) (widget-y tiles) (* 3 step) (* 3 step) :well)
+      (dotimes (i 9)
+        (multiple-value-bind (row column) (floor i 3)
+          (draw-canvas-region (sheet-canvas) (area-x area) (area-y area) size size
+                              (+ (widget-x tiles) (* column step)) (+ (widget-y tiles) (* row step)) step step))))))
+
+(defmethod draw-widget ((flag sprite-flag-toggle))
+  "A flag is a round button with its number, in a colour of its own while it is on."
+  (let ((on (toggle-on-p flag)))
+    (ui-round-rect (widget-x flag) (widget-y flag) (widget-width flag) (widget-height flag)
+                   :color (cond (on (+ 8 (sprite-flag-toggle-flag flag))) ((widget-hot-p flag) :control-hot) (t :control))
+                   :radius (widget-height flag))
+    (draw-centred-label flag (toggle-label flag) (if on :well :dim))))
 
 (defun draw-sprite-grid (left top zoom size)
   "Lines between the sprites of the zoomed area."
@@ -605,6 +680,7 @@ the sprite or block, and its colour; or a sprite of the picker."
 
 (defmethod draw-editor ((editor sprite-editor) x y width height)
   (declare (ignorable x y width height))
+  (draw-panels editor)
   (destructuring-bind (left top zoom) (canvas-rect editor)
     (draw-canvas-pixels editor left top zoom)
     (draw-selection-outline editor left top zoom)

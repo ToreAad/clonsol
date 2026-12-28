@@ -23,6 +23,14 @@ open: without one nobody watches or listens."
     (sb-ext:gc))
   nil)
 
+(defvar *game-beside* nil
+  "True if the game runs, or was last stopped, beside its code and not in the whole window (beside.lisp).")
+
+(defun game-fills-window-p ()
+  "True while the game runs in the whole window: then its frames touch no
+files, and it has the keys. Beside the code it is one part of an editor."
+  (and (eq *mode* :game) (not *game-beside*)))
+
 (defun stop-game ()
   "Stop running the cart's callbacks, and its sounds (item 072)."
   (setf *mode* :idle)
@@ -72,6 +80,7 @@ is returned)."
   (setf *cart-package* (find-package package)
         *cart-frames* 0
         *last-error* nil
+        *game-beside* nil
         *mode* :game)
   (stop-game-sounds)
   (set-frame-rate fps)

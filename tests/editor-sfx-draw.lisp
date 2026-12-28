@@ -37,7 +37,8 @@
           (clonsol::layout-editor editor 0 30 width 670)
           (is (member (clonsol::sfx-piano editor) (clonsol::editor-widgets editor)))
           (dolist (button (clonsol::sfx-key-buttons editor))
-            (is (<= (length (clonsol::button-label button)) (clonsol::label-columns button)))
+            (is (or (clonsol::button-icon button)
+                    (<= (length (clonsol::button-label button)) (clonsol::label-columns button))))
             (is (<= (+ (clonsol::widget-x button) (clonsol::widget-width button)) width)))
           (destructuring-bind (left top area-width area-height) (clonsol::sfx-area editor)
             (declare (ignore left area-width))
@@ -88,7 +89,7 @@
            (square (clonsol::color-rgb (clonsol::wave-colour 2))))
       (is (= square (ui-pixel pixels x y)) "a bar of C4 reaches C4's line")
       (is (/= square (ui-pixel pixels x (1- y))))
-      (is (= (clonsol::color-rgb 5) (ui-pixel pixels (+ x (clonsol::column-width editor)) y))
+      (is (= (clonsol::ui-color-rgb :border) (ui-pixel pixels (+ x (clonsol::column-width editor)) y))
           "the line goes on, faint, past it")))
   (with-surface-ui (:width 2000 :height 700 :size 17)
     (let ((width (* clonsol::*narrowest-columns* (clonsol::ui-cell-width clonsol::*ui*))))
@@ -109,16 +110,22 @@
       (is (equal "1" (clonsol::effect-label 1 (* 3 cell))) "else the number, so the row reads one way")
       (is (equal "6" (clonsol::effect-label 6 2)) "even where it does not fit"))))
 
+(defun colour-in-p (widget colour)
+  "True if a pixel of WIDGET as drawn has the palette's COLOUR."
+  (let ((pixels (clonsol::read-ui-pixels)) (rgb (clonsol::color-rgb colour)))
+    (loop for y from (clonsol::widget-y widget) below (+ (clonsol::widget-y widget) (clonsol::widget-height widget))
+            thereis (loop for x from (clonsol::widget-x widget) repeat (clonsol::widget-width widget)
+                          thereis (= rgb (ui-pixel pixels x y))))))
+
 (test the-waveform-buttons-carry-their-bars-colour
-  (with-tall-sfx-editor (editor)
-    (clonsol::draw-editor editor 0 30 960 670)
-    (let ((pixels (clonsol::read-ui-pixels)))
+  (dolist (height '(700 420))           ; with pictures, and low, with a stripe
+    (with-tall-sfx-editor (editor :height height)
+      (clonsol::draw-editor editor 0 30 960 (- height 30))
       (loop for button in (clonsol::wave-buttons editor)
             for wave from 0
-            do (is (= (clonsol::color-rgb (clonsol::wave-colour wave))
-                      (ui-pixel pixels (+ (clonsol::widget-x button) (floor (clonsol::widget-width button) 2))
-                                (+ (clonsol::widget-y button) (clonsol::widget-height button) -3)))
-                   "waveform ~D's button" wave)))))
+            do (is (colour-in-p button (clonsol::wave-colour wave)) "waveform ~D's button" wave)
+               (is (not (colour-in-p button (clonsol::wave-colour (mod (1+ wave) 7)))) "and only its own")))))
+
 
 (test the-status-line-says-the-note-under-the-pointer
   (with-tall-sfx-editor (editor)
@@ -149,13 +156,19 @@
                 2)
             "at most two lines at the narrowest width")))))
 
-(defun ink-count (x y width height)
-  "How many pixels of the rectangle are neither the panel's colour nor the border's."
+(defun ink-count (x y width height &optional (ground :panel))
+  "How many pixels of the rectangle are neither GROUND's colour nor the border's."
   (let ((pixels (clonsol::read-ui-pixels))
-        (plain (list (clonsol::color-rgb 0) (clonsol::color-rgb 5))))
+        (plain (list (clonsol::ui-color-rgb ground) (clonsol::ui-color-rgb :border))))
     (loop for py from y below (+ y height)
           sum (loop for px from x below (+ x width)
                     count (not (member (ui-pixel pixels px py) plain))))))
+
+(defun colour-count (rgb x y width height)
+  "How many pixels of the rectangle have the colour RGB."
+  (let ((pixels (clonsol::read-ui-pixels)))
+    (loop for py from y below (+ y height)
+          sum (loop for px from x below (+ x width) count (= rgb (ui-pixel pixels px py))))))
 
 (test an-empty-sound-says-how-to-begin
   (with-tall-sfx-editor (editor)
@@ -167,19 +180,44 @@
              (clonsol::draw-editor editor 0 30 960 670)
              (let ((line (clonsol::ui-line-height clonsol::*ui*))
                    (cell (clonsol::ui-cell-width clonsol::*ui*)))
-               (ink-count (+ (clonsol::bars-left editor) (* 6 (clonsol::column-width editor)))
-                          (+ (second (clonsol::sfx-area editor)) (floor line 2))
-                          (* 20 cell) line))))
+               (colour-count (clonsol::ui-color-rgb :dim)
+                             (+ (clonsol::bars-left editor) (* 6 (clonsol::column-width editor)))
+                             (+ (second (clonsol::sfx-area editor)) (floor line 2)) (* 20 cell) line))))
       (is (plusp (hint-ink)) "drawn in the empty bar view")
       (sfx-keys editor :right :right :z)
       (is (zerop (hint-ink)) "and gone with the first note"))))
 
+
 ;;; In a narrow window the choices keep six letters and take a second row (item 190).
 
 (test the-waveform-and-effect-buttons-keep-their-labels-readable
-  (with-surface-ui (:width 2000 :height 300 :size 17)
-    (let ((cell (clonsol::ui-cell-width clonsol::*ui*)))
-      (is (= 11 (clonsol::choice-width 8 (* 94 cell))) "at the narrowest width they are laid out for, as before")
-      (is (= 8 (clonsol::choice-width 11 (* 94 cell))))
-      (is (= 7 (clonsol::choice-width 8 (* 48 cell))) "never fewer than seven cells")
-      (is (= 7 (clonsol::choice-width 11 (* 48 cell)))))))
+  (dolist (size '((94 700) (60 1000) (48 1100) (128 800)))
+    (with-surface-ui (:width 2000 :height 1100 :size 17)
+      (with-test-audio
+        (let ((clonsol::*cart* nil)
+              (width (* (first size) (clonsol::ui-cell-width clonsol::*ui*)))
+              (editor (make-instance 'clonsol::sfx-editor)))
+          (clonsol::layout-editor editor 0 30 width (- (second size) 30))
+          (dolist (button (append (clonsol::wave-buttons editor) (clonsol::effect-buttons editor)))
+            (is (<= (clonsol::label-pixels (clonsol::button-label button)) (- (clonsol::widget-width button) 4))
+                "~A: ~A is whole" size (clonsol::button-label button))
+            (is (<= (+ (clonsol::widget-x button) (clonsol::widget-width button)) width))))))))
+
+;;; The list of the sounds at the left of a wide window.
+
+(test a-wide-window-lists-the-sounds
+  (with-tall-sfx-editor (editor :width 1280 :height 800)
+    (let ((list (clonsol::sfx-list editor)))
+      (is (member list (clonsol::editor-widgets editor)))
+      (is (member 10 (clonsol::listed-sounds list)) "the one edited is listed though it is empty")
+      (destructuring-bind (x y width height) (clonsol::sound-row-rect list 2)
+        (press-release-at editor (+ x (floor width 2)) (+ y (floor height 2))))
+      (is (= 2 (clonsol::sfx-editor-id editor)) "a press opens a sound")
+      (is (not (member 10 (clonsol::listed-sounds list))) "and the empty one is gone")
+      (press-middle-of editor (clonsol::new-sound-button editor))
+      (is (null (clonsol::find-sfx (clonsol::sfx-editor-id editor))) "«Ny lyd» opens one that is free")
+      (finishes (clonsol::draw-editor editor 0 30 1280 770))))
+  (with-tall-sfx-editor (editor :width 960 :height 800)
+    (is (not (member (clonsol::sfx-list editor) (clonsol::editor-widgets editor))) "a narrow one has no room for it")
+    (is (plusp (clonsol::widget-width (clonsol::overview-button editor))) "but the button for them all")))
+

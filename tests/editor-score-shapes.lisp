@@ -53,3 +53,11 @@
         (is (< quarter dot) "and a dot beside a dotted note"))
       (is (zerop (text-pixels 0 60 400 40)) "nothing below the 48 pixels they were given")
       (is (null clonsol::*staff-space*) "the staves keep their own size"))))
+
+(test a-curve-goes-through-its-points
+  (let* ((points '((0 0) (1 2) (3 1) (4 4)))
+         (curve (clonsol::curve-through points 4)))
+    (is (= 13 (length curve)) "three between each two points")
+    (loop for (x y) in points
+          for (cx cy) in (loop for rest on curve by (lambda (list) (nthcdr 4 list)) collect (first rest))
+          do (is (and (< (abs (- x cx)) 0.001) (< (abs (- y cy)) 0.001))))))

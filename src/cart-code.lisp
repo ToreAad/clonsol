@@ -143,7 +143,7 @@ Emacs or spectacl) and not changed here, so the code editor shows them. The
 image is left as it is: whoever changed the file compiles it, or RELOAD-CART
 does. Not while a game runs, whose frames touch no files (item 153)."
   (let ((now (get-universal-time)))
-    (when (and *cart* (not (eq *mode* :game))
+    (when (and *cart* (not (game-fills-window-p))
                (>= (- now *disk-checked*) *disk-check-interval*))
       (let ((since *disk-checked*))
         (setf *disk-checked* now)

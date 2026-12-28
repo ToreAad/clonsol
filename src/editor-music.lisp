@@ -1,9 +1,10 @@
 (in-package #:clonsol.editors)
 
-;;; The music tracker (design.md, "Editors"): the 64 patterns as a song
-;;; list, and the selected pattern's four channels, each a sound effect or
-;;; nothing, with mute and solo while it plays. Patterns are played from the
-;;; selected one with the same command the game's MUSIC sends.
+;;; The music tracker (design.md, "Editors"): the 64 patterns as cards in a
+;;; row, the song, and the selected pattern's four channels under each other,
+;;; each a sound effect or nothing, with mute and solo while it plays.
+;;; Patterns are played from the selected one with the same command the
+;;; game's MUSIC sends. The layout and drawing are in editor-music-draw.lisp.
 
 ;;; Patterns as data the editor changes.
 
@@ -53,11 +54,11 @@
 
 (defparameter *music-key-buttons*
   '((:music-button-open :return) (:music-button-empty :delete)
-    (:music-button-copy (:ctrl :c)) (:music-button-paste (:ctrl :v)))
+    (:music-button-copy (:ctrl :c) :icon :copy) (:music-button-paste (:ctrl :v) :icon :paste))
   "The buttons that do what a key does (item 091), for MAKE-KEY-BUTTONS.")
 
-;;; The song list and the channels' pictures (item 161): widgets the editor
-;;; draws, where a press chooses a pattern or a channel.
+;;; The song and the channels' notes (item 161): widgets the editor draws,
+;;; where a press chooses a pattern or a channel.
 
 (defstruct (song-view (:include content-area)))
 (defstruct (channel-view (:include content-area))
@@ -70,9 +71,13 @@
    (soloed :initform '() :accessor music-soloed)
    (clipboard :initform nil :accessor music-clipboard)
    (message :initform nil :accessor music-message)
-   (song-view :initform (make-song-view) :reader music-song-view) ; the song list
+   (list :reader music-list
+         :initform (make-sound-list :tooltip (msg :music-list-tooltip)))
+   (headings :reader music-headings             ; over the list of sounds, and the song
+             :initform (list (make-heading :label (msg :tab-sfx)) (make-heading :label (msg :song-label))))
+   (song-view :initform (make-song-view) :reader music-song-view) ; the song
    (list-top :initform 0 :accessor list-top)                   ; first pattern shown
-   (channel-views :reader channel-views                        ; each channel's preview
+   (channel-views :reader channel-views                        ; each channel's notes
                   :initform (make-per-channel (lambda (channel) (make-channel-view :channel channel))))
    (pattern-field :reader pattern-field
                   :initform (make-number-field :label (msg :pattern-label) :maximum 63))
@@ -121,7 +126,7 @@
   (and (overview-channel editor) (music-overview editor)))
 
 (defun list-rect (editor)
-  "The song list's rectangle: left, top, width and height."
+  "The song's rectangle: left, top, width and height."
   (widget-rect (music-song-view editor)))
 
 (defun (setf list-rect) (rect editor)
@@ -129,7 +134,7 @@
   rect)
 
 (defun channel-rects (editor)
-  "The rectangle of each channel's preview."
+  "The rectangle of each channel's notes."
   (mapcar #'widget-rect (channel-views editor)))
 
 (defun (setf channel-rects) (rects editor)
@@ -161,6 +166,11 @@
                      (lambda (on) (set-channel-list editor 'soloed channel on)))
         (setf (button-action (nth channel (overview-buttons editor)))
               (lambda () (show-channel-overview editor channel)))))
+    (let ((list (music-list editor)))
+      (setf (sound-list-selected list) (lambda () (selected-slot editor))
+            (sound-list-on-choose list) (lambda (id) (hear-sfx id (music-channel editor)))
+            (sound-list-on-drop list) (lambda (id x y) (drop-sfx editor id x y))
+            (button-chosen (music-play-button editor)) (lambda () (music-playing editor))))
     (setf (sfx-overview-on-choose (music-overview editor))
           (lambda (id) (choose-channel-sfx editor (overview-channel editor) id)))
     (connect-key-buttons editor (music-key-buttons editor))
@@ -188,7 +198,7 @@
 
 (defmethod editor-cart-opened ((editor music-editor))
   "Begin at the first pattern the cart has, on its first channel, with no
-channel muted (items 173 and 191). The song list scrolls to it at the next
+channel muted (items 173 and 191). The song's cards scroll to it at the next
 EDITOR-UPDATE."
   (show-channel-overview editor nil)
   (setf (music-muted editor) '()
@@ -301,13 +311,32 @@ EDITOR-UPDATE."
     (setf (sfx-overview-selected (music-overview editor)) (selected-slot editor channel)))
   (request-redraw))
 
+(defun hear-sfx (id channel)
+  "Play sound effect ID once on CHANNEL, unless the song holds it."
+  (let ((sfx (svref *sfx-bank* id)))
+    (when (and sfx (not (music-holds-channel-p channel)))
+      (audio-command :sfx sfx channel nil))))
+
 (defun choose-channel-sfx (editor channel id)
   "Put sound effect ID on CHANNEL, as one undoable change, and let it be heard once."
   (show-channel-overview editor nil)
   (set-slot editor channel id)
-  (let ((sfx (svref *sfx-bank* id)))
-    (when (and sfx (not (music-holds-channel-p channel)))
-      (audio-command :sfx sfx channel nil))))
+  (hear-sfx id channel))
+
+(defun channel-at (editor x y)
+  "The channel whose widgets or notes are at window pixel X, Y, or nil."
+  (loop for view in (channel-views editor)
+        for field in (slot-fields editor)
+        when (and (<= (widget-x field) x (+ (widget-x view) (widget-width view) -1))
+                  (<= (widget-y field) y (+ (widget-y view) (widget-height view) -1)))
+          return (channel-view-channel view)))
+
+(defun drop-sfx (editor id x y)
+  "Sound effect ID, carried from the list, was let go at X, Y: put it on the channel there, if one is."
+  (let ((channel (channel-at editor x y)))
+    (when channel
+      (select-channel editor channel)
+      (choose-channel-sfx editor channel id))))
 
 (defmethod editor-cancel ((editor music-editor))
   (when (overview-channel editor)
@@ -322,129 +351,7 @@ EDITOR-UPDATE."
       (show-sfx (tab-editor :sfx) id)
       t)))
 
-;;; Layout: a row of widgets, the song list on the left and the four channels.
-
-(defmethod layout-editor ((editor music-editor) x y width height)
-  (let* ((cell (ui-cell-width *ui*))
-         (left (+ x cell))
-         (below (place-groups (list (append (with-cells (append (list (pattern-field editor) (music-play-button editor)
-                                                                      (follow-toggle editor))
-                                                                (flag-toggles editor))
-                                                        '(14 10 9 14 14 10))
-                                            (key-button-group (music-key-buttons editor))))
-                              left (+ y cell) (- (+ x width) cell) (row-height)))
-         (top (+ below cell))
-         (list-width (* 24 cell))
-         (columns-left (+ left list-width cell))
-         (columns-width (- (+ x width) columns-left cell))
-         (column-width (floor columns-width +channels+)))
-    (place (music-overview editor) left top (- (+ x width) left cell) (- (+ y height) top cell))
-    (setf (list-rect editor) (list left top list-width (- (+ y height) top cell))
-          (channel-rects editor)
-          (loop for channel below +channels+
-                collect (layout-channel editor channel (+ columns-left (* channel column-width)) top
-                                        (- column-width cell) (- (+ y height) top cell)))
-          (editor-widgets editor)
-          (append (and (overview-channel editor) (list (music-overview editor)))
-                  (list (pattern-field editor) (music-play-button editor) (follow-toggle editor))
-                  (flag-toggles editor) (music-key-buttons editor)
-                  (slot-fields editor) (overview-buttons editor) (mute-toggles editor) (solo-toggles editor)))))
-
-(defun toggle-columns (toggle)
-  "Characters TOGGLE needs: its label with the \"[ ] \" before it."
-  (+ 4 (length (toggle-label toggle))))
-
-(defun toggles-side-by-side-p (mute solo half)
-  "True if MUTE and SOLO keep their whole labels in HALF pixels each (see LABEL-COLUMNS)."
-  (let ((columns (floor (- half 8) (ui-cell-width *ui*))))
-    (<= (max (toggle-columns mute) (toggle-columns solo)) columns)))
-
-(defun place-slot-field (editor channel x y width)
-  "Place CHANNEL's field and the button that opens the overview in its
-column, side by side where the field keeps room for its longest text and
-else the button under it; return the y below them."
-  (let* ((field (nth channel (slot-fields editor)))
-         (button (nth channel (overview-buttons editor)))
-         (opener-width (* (ui-cell-width *ui*) (key-button-cells button)))
-         (field-width (- width opener-width 2))
-         (row (+ 2 (row-height))))
-    (if (<= (length (format nil "~A ~A" (number-field-label field) (msg :slot-sfx 63)))
-            (floor (- field-width 8) (ui-cell-width *ui*)))
-        (progn (place field x y field-width (row-height))
-               (place button (+ x field-width 2) y opener-width (row-height))
-               (+ y row))
-        (progn (place field x y width (row-height))
-               (place button x (+ y row) width (row-height))
-               (+ y row row)))))
-
-(defun layout-channel (editor channel x y width height)
-  "Place CHANNEL's field, its overview button and its toggles in its column,
-the toggles side by side if their labels fit and else one under the other;
-return the rectangle left for its preview."
-  (let* ((half (floor (- width 2) 2))
-         (row (+ 2 (row-height)))
-         (mute (nth channel (mute-toggles editor)))
-         (solo (nth channel (solo-toggles editor)))
-         (toggles-top (place-slot-field editor channel x y width))
-         (preview-top (+ toggles-top row)))
-    (cond ((toggles-side-by-side-p mute solo half)
-           (place mute x toggles-top half (row-height))
-           (place solo (+ x half 2) toggles-top half (row-height)))
-          (t (place mute x toggles-top width (row-height))
-             (place solo x (+ toggles-top row) width (row-height))
-             (incf preview-top row)))
-    (list x preview-top width (- (+ y height) preview-top))))
-
-;;; Drawing.
-
-(defun pattern-row-text (id pattern)
-  "The song list's row for pattern ID: its sound effects and its flags."
-  (let ((channels (if pattern (pattern-channels pattern) '(nil nil nil nil)))
-        (flags (and pattern (pattern-flags pattern))))
-    (format nil "~2,'0D  ~{~:[--~;~:*~2,'0D~]~^ ~}  ~:[  ~;|:~]~:[  ~;:|~]~:[ ~;■~]"
-            id channels (member :loop-start flags) (member :loop-end flags) (member :stop flags))))
-
-(defun keep-pattern-visible (editor rows)
-  "Scroll the song list so the selected pattern is one of the ROWS shown."
-  (let* ((id (music-pattern editor))
-         (top (list-top editor))
-         (wanted (cond ((< id top) id)
-                       ((>= id (+ top rows)) (- id rows -1))
-                       (t top))))
-    (setf (list-top editor) (max 0 (min (- +pattern-count+ rows) wanted)))))
-
-(defun draw-song-list (editor)
-  (destructuring-bind (left top width height) (list-rect editor)
-    (let* ((line (ui-line-height *ui*))
-           (rows (max 1 (floor height line)))
-           (playing (and (music-playing editor) (playing-pattern))))
-      (ui-fill-rect left top width height :panel)
-      (loop for id from (list-top editor) below (min +pattern-count+ (+ (list-top editor) rows))
-            for y from top by line
-            do (when (= id (music-pattern editor))
-                 (ui-fill-rect left y width line :selection))
-               (ui-text (pattern-row-text id (svref *pattern-bank* id)) (+ left 4) y
-                        :color (cond ((eql id playing) :ok)
-                                     ((svref *pattern-bank* id) :text)
-                                     (t :dim)))))))
-
-(defun draw-channel (editor channel rect)
-  "A channel's sound effect as small pitch bars, with the note playing marked."
-  (destructuring-bind (x y width height) rect
-    (let* ((id (selected-slot editor channel))
-           (sfx (and id (svref *sfx-bank* id)))
-           (column (max 1 (floor width +sfx-notes+))))
-      (ui-fill-rect x y width height :panel)
-      (when (= channel (music-channel editor))
-        (ui-rect (1- x) (1- y) (+ 2 width) (+ 2 height) :cursor))
-      (when sfx
-        (draw-preview-bars sfx x y column height)
-        (draw-playing-note channel x y column)))))
-
-(defun draw-playing-note (channel x y column)
-  (let ((index (nth-value 1 (playing-position channel))))
-    (when index
-      (ui-fill-rect (+ x (* index column)) y column 3 :ok))))
+;;; The status line.
 
 (defmethod editor-status ((editor music-editor))
   (music-status editor))
@@ -453,32 +360,6 @@ return the rectangle left for its preview."
   (cond ((overview-channel editor) (msg :music-overview-status (overview-channel editor)))
         ((music-message editor))
         (t (msg :music-status (music-pattern editor) (music-channel editor)))))
-
-(defmethod draw-editor ((editor music-editor) x y width height)
-  (declare (ignorable x y width height))
-  (mapc #'draw-widget (remove (music-overview editor) (editor-widgets editor)))
-  (draw-song-list editor)
-  (loop for rect in (channel-rects editor)
-        for channel from 0
-        do (draw-channel editor channel rect))
-  (when (overview-channel editor)
-    (draw-widget (music-overview editor))))
-
-;;; The mouse: the song list selects a pattern, a preview a channel.
-
-(defmethod widget-press ((view song-view) x y)
-  (declare (ignore x))
-  (let ((editor (content-area-editor view))
-        (row (floor (- y (widget-y view)) (ui-line-height *ui*))))
-    (select-pattern editor (+ (list-top editor) row))))
-
-(defmethod widget-wheel ((view song-view) steps)
-  (let ((editor (content-area-editor view)))
-    (select-pattern editor (- (music-pattern editor) steps))))
-
-(defmethod widget-press ((view channel-view) x y)
-  (declare (ignore x y))
-  (select-channel (content-area-editor view) (channel-view-channel view)))
 
 ;;; Keys.
 
@@ -492,10 +373,10 @@ return the rectangle left for its preview."
   (let ((channel (music-channel editor))
         (pattern (music-pattern editor)))
     (case key
-      (:up (select-pattern editor (1- pattern)) t)
-      (:down (select-pattern editor (1+ pattern)) t)
-      (:left (select-channel editor (1- channel)) t)
-      (:right (select-channel editor (1+ channel)) t)
+      (:left (select-pattern editor (1- pattern)) t)
+      (:right (select-pattern editor (1+ pattern)) t)
+      (:up (select-channel editor (1- channel)) t)
+      (:down (select-channel editor (1+ channel)) t)
       (:pageup (step-slot editor 1) t)
       (:pagedown (step-slot editor -1) t)
       (:delete (set-slot editor channel nil) t)
@@ -517,12 +398,3 @@ return the rectangle left for its preview."
 (defmethod editor-help ((editor music-editor)) :music-help)
 
 (register-editor :music (lambda () (make-instance 'music-editor)))
-
-(defmethod editor-update :after ((editor music-editor))
-  "Keep the selected pattern in the song list's view, once a frame and not
-while drawing (item 160)."
-  (let ((rows (max 1 (floor (fourth (list-rect editor)) (ui-line-height *ui*))))
-        (top (list-top editor)))
-    (keep-pattern-visible editor rows)
-    (unless (= top (list-top editor))
-      (request-redraw))))

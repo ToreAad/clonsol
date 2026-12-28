@@ -44,28 +44,35 @@
 
 ;;; Drawing shapes.
 
-(defun ui-polyline (points x y scale color &key (thick 2))
-  "Lines through POINTS ((x y) in units of SCALE pixels) from X, Y, THICK pixels wide."
-  (loop for ((x0 y0) (x1 y1)) on points
-        while x1
-        do (dotimes (offset thick)
-             (ui-line (+ x offset (round (* scale x0))) (+ y (round (* scale y0)))
-                      (+ x offset (round (* scale x1))) (+ y (round (* scale y1))) color))))
+(defun between-points (before from to after part)
+  "The place PART of the way from FROM to TO, on a curve that goes through BEFORE and AFTER too (Catmull-Rom)."
+  (loop for a in before for b in from for c in to for d in after
+        collect (* 0.5 (+ (* 2 b)
+                          (* part (- c a))
+                          (* part part (+ (* 2 a) (* -5 b) (* 4 c) (- d)))
+                          (* part part part (+ (- a) (* 3 b) (* -3 c) d))))))
 
-(defun ellipse-half-width (rx ry dy)
-  "Half the width, rounded, of an ellipse with radii RX and RY at DY from its centre."
-  (let ((height (/ dy ry)))
-    (round (* rx (sqrt (max 0.0 (- 1.0 (expt height 2))))))))
+(defun curve-through (points &optional (pieces 5))
+  "POINTS with PIECES - 1 more between each two of them, so that lines through them all look like a curve."
+  (loop with last = (car (last points))
+        for before = from
+        for (from to after) on points
+        while to
+        append (loop for i below pieces
+                     collect (between-points (or before from) from to (or after to) (/ i (float pieces))))
+          into curve
+        finally (return (append curve (list last)))))
 
-(defun fill-ellipse (cx cy rx ry color &optional (hole-rx 0) (hole-ry 0))
-  "A filled ellipse; with HOLE-RX and HOLE-RY, a ring around a hole that size."
-  (loop for dy from (- ry) to ry
-        for half = (ellipse-half-width rx ry dy)
-        for hole = (if (< (abs dy) hole-ry) (ellipse-half-width hole-rx hole-ry dy) 0)
-        do (if (plusp hole)
-               (progn (ui-line (- cx half) (+ cy dy) (- cx hole) (+ cy dy) color)
-                      (ui-line (+ cx hole) (+ cy dy) (+ cx half) (+ cy dy) color))
-               (ui-line (- cx half) (+ cy dy) (+ cx half) (+ cy dy) color))))
+(defun draw-strokes (points x y scale color &key (thick 2))
+  "Lines through POINTS ((x y) in units of SCALE pixels) from X, Y, THICK pixels wide, with smooth edges."
+  (ui-smooth-line (loop for (px py) in points
+                        collect (+ x (* scale px))
+                        collect (+ y (* scale py)))
+                  :color color :thickness thick))
+
+(defun fill-ellipse (cx cy rx ry color &optional outline)
+  "A filled ellipse in the middle of the pixel CX, CY; with OUTLINE, a thickness, only its edge."
+  (ui-ellipse (+ cx 0.5) (+ cy 0.5) (+ rx 0.5) (+ ry 0.5) :color color :outline outline))
 
 (defun fill-dot (cx cy radius color)
   (fill-ellipse cx cy radius radius color))
@@ -80,38 +87,36 @@
   '((-0.5 0.0) (-0.5 -0.6) (0.0 -1.0) (0.6 -0.9) (1.0 -0.3) (0.9 0.5) (0.4 1.3) (-0.5 2.1))
   "The F clef's curve, in staff spaces from the F line.")
 
+(defun clef-thickness () (max 2 (* 0.16 (staff-space))))
+
 (defun draw-clef (clef x top)
   (let ((space (staff-space)))
     (if (eq clef :bass)
         (let ((y (position-y top 2)))
           (fill-dot (round (- x (* 0.4 space))) y (max 2 (round space 3)) *ink*)
-          (ui-polyline *bass-clef* x y space *ink*)
+          (draw-strokes (curve-through *bass-clef*) x y space *ink* :thick (clef-thickness))
           (fill-dot (round (+ x (* 1.4 space))) (- y (round space 2)) (max 1 (round space 5)) *ink*)
           (fill-dot (round (+ x (* 1.4 space))) (+ y (round space 2)) (max 1 (round space 5)) *ink*))
-        (ui-polyline *treble-clef* x (position-y top 6) space *ink*))))
+        (draw-strokes (curve-through *treble-clef*) x (position-y top 6) space *ink* :thick (clef-thickness)))))
 
 (defun draw-sharp (x y color)
   (let ((space (staff-space)))
-    (flet ((at (dx dy) (list (+ x (round (* dx space))) (+ y (round (* dy space))))))
-      (destructuring-bind ((ax ay) (bx by)) (list (at -0.2 -1.0) (at -0.2 1.1)) (ui-line ax ay bx by color))
-      (destructuring-bind ((ax ay) (bx by)) (list (at 0.2 -1.1) (at 0.2 1.0)) (ui-line ax ay bx by color))
-      (dotimes (thick 2)
-        (destructuring-bind ((ax ay) (bx by)) (list (at -0.45 -0.25) (at 0.45 -0.45))
-          (ui-line ax (+ ay thick) bx (+ by thick) color))
-        (destructuring-bind ((ax ay) (bx by)) (list (at -0.45 0.45) (at 0.45 0.25))
-          (ui-line ax (+ ay thick) bx (+ by thick) color))))))
+    (draw-strokes '((-0.2 -1.0) (-0.2 1.1)) x y space color :thick 1.2)
+    (draw-strokes '((0.2 -1.1) (0.2 1.0)) x y space color :thick 1.2)
+    (draw-strokes '((-0.45 -0.25) (0.45 -0.45)) x y space color)
+    (draw-strokes '((-0.45 0.45) (0.45 0.25)) x y space color)))
 
 (defun draw-flat (x y color)
   (let ((space (staff-space)))
-    (ui-polyline '((-0.3 -1.6) (-0.3 0.5)) x y space color :thick 1)
-    (ui-polyline '((-0.3 0.0) (0.0 -0.3) (0.35 -0.2) (0.3 0.1) (-0.3 0.5)) x y space color)))
+    (draw-strokes '((-0.3 -1.6) (-0.3 0.5)) x y space color :thick 1.2)
+    (draw-strokes '((-0.3 0.0) (0.0 -0.3) (0.35 -0.2) (0.3 0.1) (-0.3 0.5)) x y space color)))
 
 (defun draw-natural (x y color)
   (let ((space (staff-space)))
-    (ui-polyline '((-0.25 -1.1) (-0.25 0.5)) x y space color :thick 1)
-    (ui-polyline '((0.25 -0.5) (0.25 1.1)) x y space color :thick 1)
-    (ui-polyline '((-0.25 -0.25) (0.25 -0.45)) x y space color)
-    (ui-polyline '((-0.25 0.45) (0.25 0.25)) x y space color)))
+    (draw-strokes '((-0.25 -1.1) (-0.25 0.5)) x y space color :thick 1.2)
+    (draw-strokes '((0.25 -0.5) (0.25 1.1)) x y space color :thick 1.2)
+    (draw-strokes '((-0.25 -0.25) (0.25 -0.45)) x y space color)
+    (draw-strokes '((-0.25 0.45) (0.25 0.25)) x y space color)))
 
 (defun draw-accidental (kind x y color)
   (ecase kind
@@ -165,7 +170,7 @@
       (ui-line stem-x y stem-x end color)
       (dotimes (i flags)
         (let ((from (if up (+ end (* i (round space 1.4))) (- end (* i (round space 1.4))))))
-          (ui-polyline (if up '((0 0) (0.8 1.0) (0.7 1.8)) '((0 0) (0.8 -1.0) (0.7 -1.8)))
+          (draw-strokes (if up '((0 0) (0.8 1.0) (0.7 1.8)) '((0 0) (0.8 -1.0) (0.7 -1.8)))
                        stem-x from space color))))))
 
 (defun draw-tie (x0 x1 y below color)
@@ -173,12 +178,11 @@
   (let* ((space (staff-space))
          (base (+ y (if below (round (* 3 space) 4) (- (round (* 3 space) 4)))))
          (sag (if below (round space 2) (- (round space 2)))))
-    (loop for i from 0 below 8
-          do (flet ((point (k) (let ((u (/ k 8.0)))
-                                 (list (round (+ x0 (* u (- x1 x0))))
-                                       (round (+ base (* sag 4 u (- 1 u))))))))
-               (destructuring-bind ((ax ay) (bx by)) (list (point i) (point (1+ i)))
-                 (ui-line ax ay bx by color))))))
+    (ui-smooth-line (loop for i from 0 to 8
+                          for u = (/ i 8.0)
+                          collect (+ x0 (* u (- x1 x0)))
+                          collect (+ base (* sag 4 u (- 1 u))))
+                    :color color :thickness 1.5)))
 
 (defun draw-rest (cx top length color)
   (let* ((space (staff-space))
@@ -187,12 +191,12 @@
     (case length
       ((16) (ui-fill-rect (- cx (floor width 2)) (position-y top 2) width (max 2 (floor space 2)) color))
       ((8 12) (ui-fill-rect (- cx (floor width 2)) (- middle (max 2 (floor space 2))) width (max 2 (floor space 2)) color))
-      ((4 6) (ui-polyline '((-0.1 -1.5) (0.4 -0.8) (-0.2 -0.2) (0.4 0.5) (-0.1 0.4) (0.2 1.1)) cx middle space color))
+      ((4 6) (draw-strokes '((-0.1 -1.5) (0.4 -0.8) (-0.2 -0.2) (0.4 0.5) (-0.1 0.4) (0.2 1.1)) cx middle space color))
       ((2 3) (fill-dot (- cx (round space 3)) (- middle (round space 2)) (max 1 (round space 4)) color)
-       (ui-polyline '((-0.3 -0.4) (0.4 -0.6) (-0.1 1.0)) cx middle space color))
+       (draw-strokes '((-0.3 -0.4) (0.4 -0.6) (-0.1 1.0)) cx middle space color))
       (t (fill-dot (- cx (round space 3)) (- middle (round space 2)) (max 1 (round space 4)) color)
        (fill-dot (- cx (round space 2)) (+ middle (round space 4)) (max 1 (round space 4)) color)
-       (ui-polyline '((-0.3 -0.4) (0.5 -0.6) (-0.3 1.6)) cx middle space color)))
+       (draw-strokes '((-0.3 -0.4) (0.5 -0.6) (-0.3 1.6)) cx middle space color)))
     (when (member length '(12 6 3))
       (fill-dot (+ cx width) (- middle (floor space 2)) (max 1 (floor space 5)) color))))
 
@@ -294,9 +298,10 @@ last tied on when the event is."
            (b1 (+ b0 (clamp (- (car (last ys)) (first ys)) (- space) space))))
       (labels ((beam-y (x) (if (= x1 x0) b0 (round (+ b0 (* (- b1 b0) (/ (- x x0) (- x1 x0)))))))
                (thick-line (from to offset)
-                 (dotimes (i (max 2 (round (* 9 space) 20)))
-                   (let ((d (* (- sign) (+ offset i))))
-                     (ui-line from (+ (beam-y from) d) to (+ (beam-y to) d) *ink*)))))
+                 (let* ((thick (max 2 (round (* 9 space) 20)))
+                        (d (* (- sign) (+ offset (/ thick 2.0)))))
+                   (ui-smooth-line (list from (+ (beam-y from) d) (1+ to) (+ (beam-y to) d))
+                                   :color *ink* :thickness thick))))
         ;; Keep every stem at least two and a half spaces long.
         (let ((shift (loop for glyph in group
                            for y in ys
@@ -330,7 +335,7 @@ accidental (stems and flags come after)."
                  (length (mark-length glyph)))
             (draw-ledger-lines x top position ledger)
             (if (>= length 8)
-                (fill-ellipse x y rx ry color (- rx 2) (- ry 1))
+                (fill-ellipse x y rx ry color (max 1.5 (* 0.15 (staff-space))))
                 (fill-ellipse x y rx ry color))
             (when (member length '(12 6 3))
               (fill-dot (+ x rx (floor (staff-space) 2)) (if (evenp position) (- y (floor (staff-space) 2)) y)
@@ -379,7 +384,7 @@ accidental (stems and flags come after)."
       (t (let ((value (if (eq picture :dot) 6 picture)))
            (multiple-value-bind (rx ry) (head-radii)
              (if (>= value 8)
-                 (fill-ellipse cx head-y rx ry color (- rx 2) (- ry 1))
+                 (fill-ellipse cx head-y rx ry color (max 1.5 (* 0.15 space)))
                  (fill-ellipse cx head-y rx ry color))
              (when (eq picture :dot)
                (fill-dot (+ cx rx (floor space 2) 1) head-y (max 1 (floor space 4)) color))

@@ -21,8 +21,8 @@
 
 (defun arrange (editor)
   "Pattern 0: sound effects 1 and 2, loop start; pattern 1: 3 and nothing, loop end."
-  (sfx-keys editor :pageup :pageup :right :pageup :pageup :pageup :l
-            :down :left :pageup :pageup :pageup :pageup :e))
+  (sfx-keys editor :pageup :pageup :down :pageup :pageup :pageup :l
+            :right :up :pageup :pageup :pageup :pageup :e))
 
 (test arranging-patterns-from-the-keyboard
   (with-music-editor (editor)
@@ -78,7 +78,7 @@
         (let ((in-game (list (heard) (progn (audio-samples 1600) (heard)) (progn (audio-samples 1600) (heard)))))
           (is (equal '((0 (1 2 nil nil)) (1 (3 nil nil nil)) (0 (1 2 nil nil))) in-game) "~S" in-game)
           (clonsol:music-stop)
-          (sfx-keys editor :up :space)
+          (sfx-keys editor :left :space)
           (is (eq t (clonsol::music-playing editor)))
           (let ((in-editor (list (heard) (progn (audio-samples 1600) (heard)) (progn (audio-samples 1600) (heard)))))
             (is (equal in-game in-editor) "the editor plays it the same way")))))))
@@ -86,14 +86,14 @@
 (test mute-solo-and-follow
   (with-music-editor (editor)
     (arrange editor)
-    (sfx-keys editor :up :space)
+    (sfx-keys editor :left :space)
     (audio-samples 512)
     (let ((gains (clonsol::audio-gains clonsol::*audio-state*)))
       (is (every (lambda (g) (= g 1.0)) gains))
       (sfx-keys editor :m)
       (audio-samples 512)
       (is (equal '(0.0 1.0 1.0 1.0) (coerce gains 'list)) "m mutes the channel")
-      (sfx-keys editor :right :o)
+      (sfx-keys editor :down :o)
       (audio-samples 512)
       (is (equal '(0.0 1.0 0.0 0.0) (coerce gains 'list)) "o plays only that channel"))
     (audio-samples 1000)
@@ -128,7 +128,7 @@
 (test the-tracker-draws
   (with-music-editor (editor)
     (arrange editor)
-    (sfx-keys editor :up :space)
+    (sfx-keys editor :left :space)
     (finishes (clonsol::draw-editor editor 0 30 800 370))
     (is (inked-box))))
 
@@ -156,13 +156,13 @@
              (let ((clonsol::*tab* :music)
                    (clonsol::*editors* (list (cons :sfx (make-instance 'clonsol::sfx-editor)))))
                (arrange editor)
-               (sfx-keys editor :up)
-               (funcall press editor '(:ctrl :c))
-               (sfx-keys editor :down :down)
-               (funcall press editor '(:ctrl :v))
-               (sfx-keys editor :right)
-               (funcall press editor :delete)
                (sfx-keys editor :left)
+               (funcall press editor '(:ctrl :c))
+               (sfx-keys editor :right :right)
+               (funcall press editor '(:ctrl :v))
+               (sfx-keys editor :down)
+               (funcall press editor :delete)
+               (sfx-keys editor :up)
                (funcall press editor :return)
                (list (pattern-data 2) clonsol::*tab*
                      (clonsol::sfx-editor-id (clonsol::tab-editor :sfx)))))))
@@ -206,30 +206,3 @@
       (press-release-at editor 2 (- (clonsol::widget-y overview) 4))
       (is (null (clonsol::overview-channel editor)) "a press outside closes it")
       (is (null (pattern-data 0))))))
-
-(test the-overview-buttons-fit-in-the-channels
-  (dolist (columns (list 140 clonsol::*narrowest-columns*))
-    (with-surface-ui (:width 2000 :height 700 :size 17)
-      (let ((width (* columns (clonsol::ui-cell-width clonsol::*ui*))))
-        (with-test-audio
-          (let ((clonsol::*cart* nil)
-                (editor (make-instance 'clonsol::music-editor)))
-            (clonsol::layout-editor editor 0 30 width 670)
-            (loop for field in (clonsol::slot-fields editor)
-                  for button in (clonsol::overview-buttons editor)
-                  for mute in (clonsol::mute-toggles editor)
-                  for rect in (clonsol::channel-rects editor)
-                  do (is (<= (length (clonsol::button-label button)) (clonsol::label-columns button))
-                         "~D columns: the button's label is whole" columns)
-                     (is (not (clonsol::inside-p field (clonsol::widget-x button) (clonsol::widget-y button)))
-                         "it is beside or under the field")
-                     (is (<= (clonsol::widget-x field) (clonsol::widget-x button)
-                             (+ (clonsol::widget-x button) (clonsol::widget-width button))
-                             (+ (first rect) (third rect)))
-                         "in the channel's column")
-                     (is (< (+ (clonsol::widget-y button) (clonsol::widget-height button)) (clonsol::widget-y mute))
-                         "above the toggles")
-                     (is (<= (+ (clonsol::widget-y mute) (clonsol::widget-height mute)) (second rect))
-                         "and the picture")
-                     (is (<= (+ (second rect) (fourth rect)) 700) "which ends inside the editor"))))))))
-

@@ -51,7 +51,7 @@ the watches (item 089); a press on the stop button stops the game instead."
 
 (defun draw-screen ()
   "Draw the current screen: the game every frame, the UI only when something changed."
-  (cond ((and (eq *mode* :game) (not *panel*) (not (console-waiting-p)))
+  (cond ((and (game-fills-window-p) (not *panel*) (not (console-waiting-p)))
          (if *ui*
              (present-game :reserve (watch-strip-height) :after #'draw-game-extras)
              (present-game)))
@@ -66,9 +66,11 @@ the watches (item 089); a press on the stop button stops the game instead."
 ;;; Keys the whole console answers to.
 
 (defun resume-game ()
-  "Go back to the stopped cart where it was, without calling INIT."
+  "Go back to the stopped cart where it was, without calling INIT: beside its
+code if it ran there and there still is room, else in the whole window."
   (when (game-of-open-cart-p)
-    (setf *mode* :game))
+    (setf *mode* :game
+          *game-beside* (and *game-beside* (shown-beside) t)))
   nil)
 
 (defun escape-key (event)
@@ -77,8 +79,9 @@ what is open there (item 128), and only then goes back to the game. Its key
 repeat is taken and ignored (item 058)."
   (when (eq (key-event-key event) :escape)
     (unless (key-event-repeat event)
-      (cond ((eq *mode* :game) (stop-game))
+      (cond ((game-fills-window-p) (stop-game))
             ((and *console* (shell-escape)))
+            ((eq *mode* :game) (stop-game))
             (t (resume-game))))
     t))
 
@@ -102,7 +105,7 @@ Key repeat changes the font size again, but never repeats Esc or Ctrl-R."
   "Take this frame's key events and typed text: the global keys first, then
 the console when no game is running."
   (let ((events (remove-if #'handle-global-key (take-key-events))))
-    (if (and *console* (not (eq *mode* :game)))
+    (if (and *console* (not (game-fills-window-p)))
         (handle-shell-input events)
         (take-text)))
   (when *platform* (set-window-title (window-title))))
@@ -115,7 +118,13 @@ a loop that waits for the user in the window, its input is held (item 159)."
   (when *web* (web-frame :hold-input *nested-loop*)))
 
 (defun game-part ()
-  (when (eq *mode* :game) (run-game-frame)))
+  "A frame of the game, in the whole window or beside its code; one beside
+its code stops when that is no longer shown."
+  (let ((place (and *game-beside* (shown-beside))))
+    (cond ((not (eq *mode* :game)))
+          (place (run-beside-frame place))
+          (*game-beside* (stop-game))
+          (t (run-game-frame)))))
 
 (defun screen-part ()
   (when *platform* (draw-screen)))

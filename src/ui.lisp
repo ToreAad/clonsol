@@ -175,15 +175,6 @@ one test of being inside every widget and content area has (item 161)."
   (:documentation "Make WIDGET show what GETTER, a function of no arguments,
 returns, and call SETTER with the value it is changed to; return WIDGET."))
 
-(defun grid-cell (widget x y size cells)
-  "The column and row of the SIZE-pixel cell of WIDGET's CELLS by CELLS grid at X, Y."
-  (let* ((dx (- x (widget-x widget)))
-         (dy (- y (widget-y widget)))
-         (column (floor dx size))
-         (row (floor dy size))
-         (last (1- cells)))
-    (values (min last column) (min last row))))
-
 (defun widget-at (widgets x y)
   (find-if (lambda (widget) (inside-p widget x y)) widgets))
 
@@ -210,6 +201,25 @@ counted in pixels (the map's zoom, the smallest sprite in a picker): one at
 the fonts a window on a desk gets, two or three on a phone's dense screen,
 where the font is that much larger and a pixel that much smaller (item 190)."
   (if *ui* (max 1 (round (ui-line-height *ui*) 24)) 1))
+
+(defun editor-gap ()
+  "The room between the panels of an editor, and around what is in them."
+  (max 4 (round (ui-line-height *ui*) 3)))
+
+(defun icon-button-size ()
+  "The width and height of a button with an icon: half as high again as a
+line for the mouse, a row of widgets for a pen or a finger."
+  (max (row-height) (round (* 3/2 (ui-line-height *ui*)))))
+
+(defun place-icons (widgets x y columns &optional (width (icon-button-size)))
+  "Place WIDGETS, buttons with icons, in rows of COLUMNS from X, Y, each WIDTH
+pixels wide; return the y below them."
+  (let ((height (icon-button-size)))
+    (loop for widget in widgets
+          for i from 0
+          do (multiple-value-bind (row column) (floor i columns)
+               (place widget (+ x (* column (+ 2 width))) (+ y (* row (+ 2 height))) width height)))
+    (+ y (* (+ 2 height) (ceiling (length widgets) columns)))))
 
 (defun place-in-columns (widgets x y columns width)
   "Place WIDGETS in rows of COLUMNS widgets, each WIDTH pixels wide, from X,
@@ -266,16 +276,42 @@ numbers them: the left one alone but for the editors' content areas.")
   (let ((room (- (widget-width widget) 8)))
     (max 0 (floor room (ui-cell-width *ui*)))))
 
+(defun label-top (widget)
+  "The top of a line of text in the middle of WIDGET's height."
+  (+ (widget-y widget) (floor (- (widget-height widget) (ui-line-height *ui*)) 2)))
+
 (defun draw-label (widget text &optional (color :text))
   "TEXT centred vertically, a little in from the left."
-  (let ((y (+ (widget-y widget) (floor (- (widget-height widget) (ui-line-height *ui*)) 2))))
-    (ui-text (truncate-text text (label-columns widget))
-             (+ (widget-x widget) 4) y :color color)))
+  (ui-label (fit-label text (- (widget-width widget) 8)) (+ (widget-x widget) 4) (label-top widget)
+            :color color))
+
+(defun draw-centred-label (widget text &optional (color :text))
+  "TEXT in the middle of WIDGET."
+  (let ((text (fit-label text (- (widget-width widget) 4))))
+    (ui-label text (+ (widget-x widget) (floor (- (widget-width widget) (label-pixels text)) 2)) (label-top widget)
+              :color color)))
+
+(defun widget-hot-p (widget)
+  "True while the mouse is on WIDGET, which then lights up a little; a finger does not hover."
+  (and *input* (eq (pointer-kind) :mouse) (eq widget (hover-widget (seat-hover *seat*)))))
+
+(defun draw-button-ground (widget &key chosen pressed (active t) (ground :control))
+  "What is behind the label of a button, a toggle or a field: GROUND, or
+nothing where that is nil, lighter while the mouse is on it. The one chosen
+of a group is in the selection's colour with a frame."
+  (flet ((fill-with (color &optional outline)
+           (ui-round-rect (widget-x widget) (widget-y widget) (widget-width widget) (widget-height widget)
+                          :color color :outline outline)))
+    (cond ((or chosen pressed) (fill-with :selection))
+          ((and active (widget-hot-p widget)) (fill-with :control-hot))
+          (ground (fill-with ground)))
+    (when chosen (fill-with :accent 2))))
 
 ;;; Button.
 
 (defstruct (button (:include widget))
   (label "")
+  (icon nil)                            ; the icon drawn in place of the label (icons.lisp), or nil
   (action nil)
   (pressed nil)
   (chosen nil)                          ; true: the one chosen of its group, drawn filled (item 135)
@@ -297,14 +333,17 @@ numbers them: the left one alone but for the editors' content areas.")
     (notify (button-action button))
     t))
 
-(defun draw-chosen-frame (widget chosen pressed &optional (border :accent))
-  "The frame every button has (item 135): filled and outlined twice while
-it is the one chosen of its group, as the sheet music editor's palette is;
-lit while pressed."
-  (draw-frame widget (if (or chosen pressed) :selection :panel) (if chosen :cursor border))
-  (when chosen
-    (ui-rect (1+ (widget-x widget)) (1+ (widget-y widget))
-             (- (widget-width widget) 2) (- (widget-height widget) 2) :cursor)))
+(defun draw-button-icon (button active)
+  "BUTTON's icon alone, on nothing until the mouse is on it; the one chosen
+of its group is dark on the accent colour, so the tool in hand is seen at once."
+  (let* ((chosen (button-chosen-p button))
+         (size (icon-pixels))
+         (x (+ (widget-x button) (floor (- (widget-width button) size) 2)))
+         (y (+ (widget-y button) (floor (- (widget-height button) size) 2))))
+    (if chosen
+        (ui-round-rect (widget-x button) (widget-y button) (widget-width button) (widget-height button) :color :accent)
+        (draw-button-ground button :pressed (and active (button-pressed button)) :active active :ground nil))
+    (draw-icon (button-icon button) x y size (cond (chosen :well) (active :text) (t :off)))))
 
 (defun button-text (button)
   "BUTTON's label as it is now (it may be bound to its editor)."
@@ -314,8 +353,9 @@ lit while pressed."
   (bound-value (button-chosen button)))
 
 (defmethod draw-widget ((button button))
-  (draw-chosen-frame button (button-chosen-p button) (button-pressed button))
-  (draw-label button (button-text button) (bound-value (button-color button))))
+  (cond ((button-icon button) (draw-button-icon button t))
+        (t (draw-button-ground button :chosen (button-chosen-p button) :pressed (button-pressed button))
+           (draw-centred-label button (button-text button) (bound-value (button-color button))))))
 
 ;;; Key button: a button that does what a key does (item 090), so an
 ;;; editor can be used with a pointer alone and the button and the key
@@ -346,8 +386,9 @@ lit while pressed."
 
 (defmethod draw-widget ((button key-button))
   (let ((active (key-button-active-p button)))
-    (draw-frame button (if (and active (button-pressed button)) :selection :panel) (if active :accent :border))
-    (draw-label button (button-text button) (if active :text :dim))))
+    (cond ((button-icon button) (draw-button-icon button active))
+          (t (draw-button-ground button :pressed (and active (button-pressed button)) :active active)
+             (draw-centred-label button (button-text button) (if active :text :dim))))))
 
 (defun key-button-cells (button)
   "Cells for BUTTON: its label and a little room, and at least four, so a
@@ -404,17 +445,17 @@ of no arguments, returns false."
 
 (defmethod draw-widget ((toggle toggle))
   "A box, filled while the toggle is on, and its label (item 135)."
-  (draw-frame toggle :panel)
+  (draw-button-ground toggle :ground nil)
   (let* ((size (toggle-box-size toggle))
          (x (+ (widget-x toggle) 4))
          (y (+ (widget-y toggle) (floor (- (widget-height toggle) size) 2))))
-    (ui-fill-rect x y size size (if (toggle-on-p toggle) :accent :background))
-    (ui-rect x y size size :text)
-    (let ((label-x (+ x size 4)))
-      (ui-text (truncate-text (toggle-label toggle)
-                              (max 0 (floor (- (+ (widget-x toggle) (widget-width toggle)) label-x 2)
-                                            (ui-cell-width *ui*))))
-               label-x (+ (widget-y toggle) (floor (- (widget-height toggle) (ui-line-height *ui*)) 2))))))
+    (ui-round-rect x y size size :color (if (toggle-on-p toggle) :accent :background) :radius 3)
+    (if (toggle-on-p toggle)
+        (draw-icon :check x y size :well)
+        (ui-round-rect x y size size :color :dim :radius 3 :outline 1))
+    (let ((label-x (+ x size 6)))
+      (ui-label (fit-label (toggle-label toggle) (- (+ (widget-x toggle) (widget-width toggle)) label-x 1))
+                label-x (label-top toggle)))))
 
 ;;; Heading: a small name over a group of widgets (item 135); it does nothing.
 
@@ -433,10 +474,10 @@ of no arguments, returns false."
   (label ""))
 
 (defmethod draw-widget ((heading heading))
-  (ui-text (truncate-text (heading-label heading) (label-columns heading))
-           (widget-x heading)
-           (+ (widget-y heading) (floor (- (widget-height heading) (ui-line-height *ui*)) 2))
-           :color :dim))
+  "The label; a heading its layout left out has no height."
+  (when (plusp (widget-height heading))
+    (ui-label (fit-label (heading-label heading) (widget-width heading)) (widget-x heading) (label-top heading)
+              :color :dim)))
 
 ;;; Rows of widgets (item 164): every editor places its rows of widgets the
 ;;; same way, in groups that go on to a new line rather than past the
@@ -472,6 +513,27 @@ widget; return the y below them."
                  (place widget x y (* cell cells) height)
                  (incf x (pixels cells)))
         (incf x cell)))
+    (+ y height 2)))
+
+(defun row-cells (items)
+  "The cells ITEMS, a row for PLACE-ROW, take side by side, with the room between them."
+  (+ (reduce #'+ items :key #'second) (ceiling (* 2 (length items)) (ui-cell-width *ui*))))
+
+(defun place-row (items x y width &key (height (row-height)) (most 1))
+  "Place ITEMS, each (widget cells), in one row from X, Y that is never wider
+than WIDTH pixels: each is as wide as its cells say, up to MOST times that
+(nil: as wide as it takes to fill the row), and all are narrower where there
+is less room. A widget of nil leaves its place empty. Return the y below."
+  (let* ((total (max 1 (reduce #'+ items :key #'second)))
+         (free (max 0 (- width (* 2 (1- (length items))))))
+         (room (if most (min free (round (* most total (ui-cell-width *ui*)))) free))
+         (done 0))
+    (loop for (widget cells) in items
+          for between from 0 by 2
+          for start = (floor (* room done) total)
+          do (incf done cells)
+             (when widget
+               (place widget (+ x start between) y (max 1 (- (floor (* room done) total) start)) height)))
     (+ y height 2)))
 
 ;;; Number field (item 134): a value between two small arrow buttons. A
@@ -642,14 +704,13 @@ a number field's arrows step and repeat instead (item 134).")
 middle of one that cannot steps it on.")
   (:method ((field number-field)) t))
 
-(defun draw-arrow-button (x y width height text pressed)
-  (ui-fill-rect x y width height (if pressed :selection :background))
-  (ui-rect x y width height :border)
-  (ui-text text (+ x (max 0 (floor (- width (ui-cell-width *ui*)) 2)))
-           (+ y (floor (- height (ui-line-height *ui*)) 2)) :color :accent))
+(defun draw-arrow-button (x y width height icon pressed)
+  (when pressed (ui-round-rect x y width height :color :selection))
+  (let ((size (min width (icon-pixels))))
+    (draw-icon icon (+ x (floor (- width size) 2)) (+ y (floor (- height size) 2)) size :accent)))
 
 (defmethod draw-widget ((field number-field))
-  (draw-frame field :panel)
+  (draw-button-ground field)
   (let* ((arrow (arrow-width field))
          (x (widget-x field)) (y (widget-y field))
          (width (widget-width field)) (height (widget-height field))
@@ -658,62 +719,74 @@ middle of one that cannot steps it on.")
          (text (if typing
                    (format nil "~A ~A_" (number-field-label field) typing)
                    (field-text field)))
-         (columns (max 0 (floor (- width (* 2 arrow) 4) (ui-cell-width *ui*))))
-         (text-width (* (ui-cell-width *ui*) (min columns (length text)))))
-    (draw-arrow-button x y arrow height "◂" (eql held -1))
-    (draw-arrow-button (+ x width (- arrow)) y arrow height "▸" (eql held 1))
-    (ui-text (truncate-text text columns)
-             (+ x arrow 2 (max 0 (floor (- width (* 2 arrow) 4 text-width) 2)))
-             (+ y (floor (- height (ui-line-height *ui*)) 2))
-             :color (if typing :accent :text))))
+         (text (fit-label text (- width (* 2 arrow) 4))))
+    (draw-arrow-button x y arrow height :step-down (eql held -1))
+    (draw-arrow-button (+ x width (- arrow)) y arrow height :step-up (eql held 1))
+    (ui-label text (+ x (max 0 (floor (- width (label-pixels text)) 2))) (label-top field)
+              :color (if typing :accent :text))))
 
-;;; Palette picker: the 16 colours in a 4 by 4 grid.
+;;; Palette picker: the 16 colours in a grid, 4 by 4 or as many across as COLUMNS says.
 
 (defstruct (palette-picker (:include widget))
   (selected 7)
+  (columns 4)                           ; 2, 4 or 8
   (on-change nil))
 
 (defun swatch-size (picker)
-  "The step from one swatch to the next; one pixel is left for the frame's far edge."
-  (max 1 (floor (1- (min (widget-width picker) (widget-height picker))) 4)))
+  "The steps from one swatch to the next, across and down; one pixel is left
+for the frame's far edge."
+  (let ((columns (palette-picker-columns picker)))
+    (values (max 1 (floor (1- (widget-width picker)) columns))
+            (max 1 (floor (1- (widget-height picker)) (/ 16 columns))))))
+
+(defun swatch-rect (picker colour)
+  "The left, top, width and height of COLOUR's swatch in PICKER."
+  (multiple-value-bind (width height) (swatch-size picker)
+    (multiple-value-bind (row column) (floor colour (palette-picker-columns picker))
+      (list (+ (widget-x picker) (* column width)) (+ (widget-y picker) (* row height)) width height))))
 
 (defun pick-colour (picker colour)
   (setf (palette-picker-selected picker) colour)
   (notify (palette-picker-on-change picker) colour))
 
 (defmethod widget-press ((picker palette-picker) x y)
-  (let ((size (swatch-size picker)))
-    (multiple-value-bind (column row) (grid-cell picker x y size 4)
-      (pick-colour picker (+ column (* 4 row))))))
+  (multiple-value-bind (width height) (swatch-size picker)
+    (let* ((columns (palette-picker-columns picker))
+           (column (floor (- x (widget-x picker)) width))
+           (row (floor (- y (widget-y picker)) height)))
+      (pick-colour picker (+ (min column (1- columns)) (* columns (min row (1- (/ 16 columns)))))))))
 
 (defmethod widget-key ((picker palette-picker) event)
-  (let ((delta (case (key-event-key event) (:left -1) (:right 1) (:up -4) (:down 4))))
+  (let ((delta (case (key-event-key event)
+                 (:left -1) (:right 1)
+                 (:up (- (palette-picker-columns picker))) (:down (palette-picker-columns picker)))))
     (when delta
       (let ((colour (+ (palette-picker-selected picker) delta)))
         (pick-colour picker (mod colour 16)))
       t)))
 
 (defmethod draw-widget ((picker palette-picker))
-  "Sixteen swatches in a 4 by 4 grid, each framed by a one-pixel line in the
-border colour, so a colour that matches the background still shows its
-square (item 046). The selected one is framed in the cursor colour. Colour
-0 is a checker, as it is see-through in a game, and the swatches carry their
-numbers where they are large enough (item 137)."
-  (let ((size (swatch-size picker))
-        (selected (palette-picker-selected picker)))
-    (ui-fill-rect (widget-x picker) (widget-y picker) (1+ (* 4 size)) (1+ (* 4 size)) :border)
-    (dotimes (colour 16)
-      (multiple-value-bind (row column) (floor colour 4)
-        (let ((x (+ (widget-x picker) (* column size)))
-              (y (+ (widget-y picker) (* row size))))
-          (if (zerop colour)
-              (draw-checker (1+ x) (1+ y) (1- size) (1- size) 4 4)
-              (ui-fill-rect (1+ x) (1+ y) (1- size) (1- size) colour))
-          (when (swatch-numbers-p size)
-            (ui-text (princ-to-string colour) (+ x 3) (+ y 1) :color (contrasting-colour colour)))
-          (when (= colour selected)
-            (ui-rect x y (1+ size) (1+ size) :cursor)
-            (ui-rect (1+ x) (1+ y) (1- size) (1- size) 0)))))))
+  "Sixteen swatches, each framed by a line in the border colour, so a
+colour that matches the background still shows its square (item 046). The
+selected one is framed in white. Colour 0 is a checker, as it is
+see-through in a game, and the swatches carry their numbers where they are
+large enough (item 137)."
+  (dotimes (colour 16)
+    (apply #'draw-swatch colour (swatch-rect picker colour)))
+  (destructuring-bind (x y width height) (swatch-rect picker (palette-picker-selected picker))
+    (let ((thick (max 2 (floor (min width height) 14))))
+      (ui-round-rect (+ x thick) (+ y thick) (- width thick thick) (- height thick thick) :color :well :outline thick)
+      (ui-round-rect x y width height :color :text :outline thick))))
+
+(defun draw-swatch (colour x y width height)
+  "The swatch of COLOUR in WIDTH by HEIGHT pixels at X, Y."
+  (ui-round-rect x y width height :color :border)
+  (if (zerop colour)
+      (draw-checker (+ x 2) (+ y 2) (- width 4) (- height 4) 4 4)
+      (ui-round-rect (1+ x) (1+ y) (- width 2) (- height 2) :color colour))
+  (when (swatch-numbers-p (min width height))
+    (ui-label (princ-to-string colour) (+ x (floor width 6)) (+ y (floor height 8))
+              :color (contrasting-colour colour) :size (* 3/4 (ui-size *ui*)))))
 
 (defun swatch-numbers-p (size)
   "True if a swatch SIZE pixels wide has room for its number with the colour around it."
@@ -958,8 +1031,8 @@ uploaded again only when the sheet is not as it was then (item 148)."
                 (y (+ (widget-y picker) (* (- top scroll) size)))
                 (width (* size (- right column)))
                 (height (* size (- bottom top))))
-            (ui-rect x y width height :cursor)
-            (ui-rect (1+ x) (1+ y) (- width 2) (- height 2) 0)))))))
+            (dotimes (i (if (< size 16) 1 2))
+              (ui-rect (+ x i) (+ y i) (- width i i) (- height i i) :cursor))))))))
 
 (defun draw-picker-lines (picker)
   "Faint lines between the sprites, where they are large enough to need them."
@@ -996,7 +1069,8 @@ uploaded again only when the sheet is not as it was then (item 148)."
                         x y width height)
     (draw-picker-lines picker)
     (draw-sprite-frame picker)
-    (draw-sheet-scroll-bar picker)))
+    (when (plusp (last-scroll picker))
+      (draw-sheet-scroll-bar picker))))
 
 ;;; Scroller (item 139): a scroll bar for for something TOTAL long of which SHOWN
 ;;; is in view from POSITION; its thumb is that part, and dragging it, or
@@ -1145,15 +1219,15 @@ at index SELECTED is marked, if it can be made, else the first that can."
          (row (menu-item-height))
          (x (widget-x menu))
          (pad (floor (- row line) 2)))
-    (draw-frame menu :panel :accent)
+    (draw-frame menu :control :border)
     (when (menu-title menu)
-      (ui-text (menu-title menu) (+ x cell) (+ (widget-y menu) 2 pad) :color :accent))
+      (ui-label (menu-title menu) (+ x cell) (+ (widget-y menu) 2 pad) :color :accent))
     (loop for (label action) in (menu-items menu)
           for index from 0
           for y from (+ (widget-y menu) 2 (menu-title-height menu)) by row
           do (when (eql index (menu-selected menu))
                (ui-fill-rect (1+ x) y (- (widget-width menu) 2) row :selection))
-             (ui-text label (+ x cell) (+ y pad) :color (if action :text :dim)))))
+             (ui-label label (+ x cell) (+ y pad) :color (if action :text :dim)))))
 
 ;;; Tooltips.
 
@@ -1166,12 +1240,11 @@ lines, broken at spaces, where the window is narrower than TEXT (item 190)."
          (lines (or (loop for (start . end) in (word-breaks text columns)
                           collect (subseq text start end))
                     (list text)))
-         (width (* cell (+ 2 (reduce #'max lines :key #'length))))
-         (height (* line (length lines)))
+         (width (+ (* 2 cell) (reduce #'max lines :key #'label-pixels)))
+         (height (+ 6 (* line (length lines))))
          (left (max 0 (min x (- (ui-width *ui*) width))))
          (top (max 0 (min (+ y line) (- (ui-height *ui*) height)))))
-    (ui-fill-rect left top width height :panel)
-    (ui-rect left top width height :accent)
+    (ui-round-rect left top width height :color :control-hot)
     (loop for text in lines
-          for text-y from top by line
-          do (ui-text text (+ left cell) text-y))))
+          for text-y from (+ top 3) by line
+          do (ui-label text (+ left cell) text-y))))

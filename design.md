@@ -107,7 +107,7 @@ Flat `src/` directory in serial load order, as in spectacl and clint:
 | `game.lisp`, `cart-data.lisp`, `player.lisp` | the game's clock and callbacks; what a cart holds, read from text; the player that runs a cart a frame at a time (items 097, 098) |
 | `places.lisp` | where clonsol keeps files: the data directory, carts, backups, examples, the user's own files (item 110) |
 | `platform.lisp` | window, events, presentation, audio device (with `ui-render.lisp`, the only code of the console that calls raclette) |
-| `ui-render.lisp` | the UI layer: window-resolution drawing, text in cells, themes, scaling of pixel canvases |
+| `ui-render.lisp` | the UI layer: window-resolution drawing, text in cells, labels, rounded shapes, themes, scaling of pixel canvases |
 | `audio.lisp` | the audio thread |
 | `seat.lisp` | the shell's state per screen and pointer: the window's and the phone's seats (item 108) |
 | `scrollback.lisp` | the console's model and writing lines into its scrollback (`console-say`), for everything that tells the user something (item 110) |
@@ -121,12 +121,12 @@ Flat `src/` directory in serial load order, as in spectacl and clint:
 | `console.lisp`, `console-draw.lisp`, `help.lisp` | the REPL: editing, history, evaluation, keys; wrapping, drawing and the argument hint; `help` (item 165) |
 | `toolkit/dtrace.lisp`, `toolkit/ppmx.lisp`, `toolkit/step.lisp`, `toolkit/dribble.lisp` | the book's DTRACE, PPMX, STEP, DRIBBLE |
 | `inspector.lisp`, `watch.lisp` | the inspector; values watched while the game runs |
-| `ui.lisp`, `games.lisp`, `editors.lisp` | shared widgets and undo model; the list of games (item 126); the editor shell with its tabs |
-| `sfx-overview.lisp`, `piano.lisp` | pictures of sound effects in their waveforms' colours, and the overview of the 64 the sound effect and music editors open (item 141; loads after `ui.lisp`); the piano on the keyboard and on screen that the sound effect and sheet music editors share (item 164) |
-| `grid.lisp` | editing a grid of cells, which the sprite and map editors share (item 163): selections, the grid with the arrays an edit writes to, put, fill, lines, copy and paste, undo that keeps only the rectangle changed, the tool buttons and keys, and strokes |
+| `icons.lisp`, `ui.lisp`, `games.lisp`, `editors.lisp` | the pictures on buttons; shared widgets and undo model; the list of games (item 126); the editor shell with its tabs |
+| `sfx-overview.lisp`, `sound-list.lisp`, `piano.lisp` | pictures of waveforms and of sound effects in their waveforms' colours; the list of the sound effects there are, at the left of the two editors; and the overview of the 64 the sound effect and music editors open (item 141; loads after `ui.lisp`); the piano on the keyboard and on screen that the sound effect and sheet music editors share (item 164) |
+| `grid.lisp` | editing a grid of cells, which the sprite and map editors share (item 163): selections, the grid with the arrays an edit writes to, put, fill, lines, copy and paste, undo that keeps only the rectangle changed, the tool buttons and keys, strokes, and placing the strip of tools and the sheet of sprites |
 | `editor-sprite.lisp`, `editor-map.lisp` | editors |
-| `buffer.lisp`, `hints.lisp`, `editor-lisp.lisp`, `editor-code.lisp` | the code editor's buffer (pure Lisp); code hints from clint; its Lisp: closing parentheses, indentation, evaluating in place, unbalanced parentheses, jumping to a definition, help from the live image (item 112); the code editor |
-| `sound-editors.lisp`, `editor-sfx.lisp`, `editor-sfx-draw.lisp`, `editor-music.lisp` | what the sound editors share: a cart's lists, names from a message, the mixin of an editor that plays music (item 164); the sound effect editor, and its layout and drawing; the music editor |
+| `buffer.lisp`, `hints.lisp`, `editor-lisp.lisp`, `beside.lisp`, `editor-code.lisp` | the code editor's buffer (pure Lisp); code hints from clint; its Lisp: closing parentheses, indentation, evaluating in place, unbalanced parentheses, jumping to a definition, help from the live image (item 112); the running game and the console beside the code; the code editor |
+| `sound-editors.lisp`, `editor-sfx.lisp`, `editor-sfx-draw.lisp`, `editor-music.lisp`, `editor-music-draw.lisp` | what the sound editors share: a cart's lists, names from a message, the mixin of an editor that plays music (item 164); the sound effect editor, and its layout and drawing; the music editor |
 | `score-notation.lisp`, `editor-score-shapes.lisp`, `editor-score-widgets.lisp`, `editor-score.lisp`, `editor-score-draw.lisp`, `editor-score-mouse.lisp` | the sheet music editor: notation and editing a piece (item 165), what notes look like, its own widgets, the editor with its pieces and keys, layout and drawing, and the pointer (items 112, 125) |
 | `panel.lisp` | the restart panel's input, loop and drawing (after the editors it shows and goes to) |
 | `toolkit/ed.lisp` | the book's ED |
@@ -246,7 +246,7 @@ the input frame step, the work queue, Slynk, then the console's parts in
 `*frame-parts*` (keys, the phone, the cart's `update` and `draw`) and
 `*finish-parts*` (the screen and its presentation, autosave, the check for
 unsaved changes, the disk check, the settings), which `screens.lisp` sets.
-While a game runs, the autosave, the check for unsaved changes and the disk
+While a game has the window, the autosave, the check for unsaved changes and the disk
 check wait until it stops, so a game's frames touch no files and never
 write the cart out as text (item 153); the game changes only the runtime's
 copies of the cart's data. Frames are paced by
@@ -338,11 +338,12 @@ panel, the inspector, menus and tooltips draw here.
   changed since the last draw, and only the rectangle around those is
   uploaded (`update-canvas-region`); the flag dots are drawn on top, for
   the tiles in view.
-- **Theme:** UI colours are taken from the 16-colour palette (dark
-  background, light text, palette accents for syntax and highlights), so the
-  UI and the games look like one system.
+- **Theme:** text, syntax and highlights are in colours of the 16-colour
+  palette, so the UI and the games look like one system. The surfaces are
+  shades around the palette's night blue, which the palette has too few of
+  to tell a panel, a button and the background from each other.
 - **Redraw:** the UI redraws only when something changed (input, a new
-  frame from a running game preview, cursor blink), not on every frame. An
+  frame from the game running beside its code, cursor blink), not on every frame. An
   editor that plays asks for a redraw once a frame only when what it shows
   of the sound changed: the note playing in F5, the pattern or a channel's
   note in F6, the sixteenth in F7 (`editor-update`, item 144).
@@ -364,11 +365,24 @@ Details settled in item 034 (`src/ui-render.lisp`):
   kept when the window is resized. The file is written once the key is let
   go (the `:settings` finish part) or on the way out, not at every repeat
   of a key held down (item 153).
-- Theme roles map to palette colours: `:background` 1, `:panel` 0, `:border`
-  5, `:text` 7, `:dim` 6, `:selection` 2, `:cursor` 10, `:accent` 12, `:error`
-  8, `:warning` 9, `:ok` 11, `:comment` 6, `:string` 11, `:number` 14,
-  `:keyword` 13, `:definition` 12, and `:parens` (12 11 10 9 14 13) for
-  rainbow parentheses.
+- Theme roles (`*default-theme*`) map to palette colours, or to a shade written
+  `(:rgb value)`. The palette's: `:panel` 1, `:text` 7, `:cursor` 10, `:accent`
+  12, `:error` 8, `:warning` 9, `:ok` 11, `:string` 11, `:number` 14, `:keyword`
+  13, `:definition` 12, and `:parens` (10 9 12 11 14 13) for rainbow
+  parentheses. The shades: `:background` behind everything, `:well` where
+  something is drawn or played, `:border`, `:control` and `:control-hot` for
+  buttons, `:selection`, `:dim` and `:comment` for quieter text, and `:off` for
+  what cannot be chosen now.
+- **Two fonts.** Code, the console and lists of numbers are text in cells.
+  Words on widgets, tabs, headings, the status row and tooltips are *labels*
+  (`ui-label`, `label-pixels`, `fit-label`) in raclette's proportional font,
+  with the cells' font for signs it lacks. A label's size is a whole number of
+  pixels: there letters are sharpest, and in memory they are drawn several
+  times faster. Layouts still count in cells: a label is narrower than the
+  same words in cells, so what fits in cells fits.
+- **Rounded corners are for small things** (`ui-round-rect`): buttons, tabs and
+  swatches. Panels are square, and nothing has a shadow: in memory, as for the
+  phone, a large rounded panel cost 40 ms and a shadow 250.
 - Canvases are raclette images with nearest-neighbour scaling, drawn at
   an integer zoom (`fit-zoom`) or stretched.
 - When no game runs, the frame loop draws the UI only when it is marked
@@ -379,7 +393,9 @@ Details settled in item 034 (`src/ui-render.lisp`):
 - Measured 2026-12-27 on the development machine (Intel UHD 620, Wayland, a
   1280×800 window), drawing a tab and presenting it: the console 0.2 ms, the map
   0.6 ms, a screen of code 0.7 ms, about as with SDL2. In memory, with the picture read
-  back: from 3.5 to 8.5 ms, and the phone's from 9 to 16 ms.
+  back: from 3.5 to 8.5 ms, and the phone's from 9 to 16 ms. With the new look
+  (2026-12-28), in memory: the sprite editor 11 ms at 1920×1080 and 6 at
+  1280×800, the other tabs at most 14 and 7, and the phone's from 8 to 15 ms.
 
 **Presentation.** The game framebuffer is converted from palette indices to
 RGBA in Lisp and uploaded as an image. raclette draws with OpenGL 3.3, and
@@ -964,7 +980,11 @@ loads the cart afresh and runs it.
 
 The console is a REPL drawn on the UI layer: scrollback, a prompt with
 the current package, history, multi-line input (Enter evaluates only once
-the parentheses balance), paren matching and rainbow parentheses.
+the parentheses balance), paren matching and rainbow parentheses. It is
+drawn in any rectangle (`draw-console`): in a panel that fills its tab, and
+under the game beside the code. The input has a lighter ground than what is
+above it, so it is seen where to type, and the cursor shows only while the
+console has the keys.
 
 While evaluating in the console, and while a cart runs:
 
@@ -1619,8 +1639,18 @@ theme above, share widgets (buttons, toggles, number fields, palette and
 sprite pickers, lists) and one undo/redo model. The *content* they edit
 keeps the game's limits (8×8 sprites on a 128×128 sheet, 16 colours, a
 128×64 map, 32-note sound effects, 4 channels); the *view* is as large and
-readable as the window allows. The code editor can show a live game preview
-beside the code when the window is wide enough.
+readable as the window allows. The code editor shows the game, running, and
+the console beside the code when the window is wide enough.
+
+**Why the widgets are clonsol's own.** raclette has widgets and a layout too
+(`raclette.ui`, `raclette.layout`), and the editors were considered moved to
+them in December 2026. They stay with `ui.lisp`: its widgets take a mouse, a pen
+and a finger, show a tooltip on a long press, belong to one of two seats, group
+a drag or a held arrow into one undo step, and are tested with made-up events.
+raclette's have none of this, and are drawn anew by each frame's code, which the
+editors are not written for. What makes the look is in how the widgets are drawn
+and placed, so that is what changed. raclette's font and smooth shapes reach
+them through `ui-render.lisp`, so the rule for who may call raclette is as it was.
 
 | Key | Screen |
 |---|---|
@@ -1631,6 +1661,7 @@ beside the code when the window is wide enough.
 | F5 | sound effects |
 | F6 | music |
 | F7 | sheet music |
+| F8, F9, F10 | in the code: the keys to the console, the game or the code; play or pause the game beside the code; run one frame of it |
 | Ctrl-R | run the cart |
 | Esc | from the game: back to the editors; in an editor: close what is open, else back to the game; in stuck code: interrupt |
 | F11 | fullscreen |
@@ -1639,7 +1670,11 @@ beside the code when the window is wide enough.
 game runs, the window shows a tab bar (F1 Konsoll, F2 Kode, F3 Figurer,
 F4 Kart, F5 Lyder, F6 Musikk, F7 Noter, and a run button "▶ Kjør Ctrl-R" on the
 right) above the current tab. Tabs are chosen with their function key or a
-click; Ctrl-R and the button run the cart from any tab. Between the tabs
+click; Ctrl-R and the button run the cart from any tab. The tab shown stands
+on the panels' colour with a line under its name, its function key is small
+beside it, undo, redo and save have an icon, and the run button is filled
+with the accent colour (`draw-tab-label`, `draw-bar-button`). Each has the
+room its words take in cells, which is what the counts below are of. Between the tabs
 and the buttons the bar shows the open game's name, with • while it has
 unsaved changes, or "ingen spill" (item 127), and a ▾, since a press on it
 opens the list of games. The name says which game is open and whether it
@@ -1663,7 +1698,7 @@ in the first, with their keys where they fit, and in the second the name
 at the left and the buttons, with their words where they fit, at the
 right. The count is the same in every tab and for every name, so the bar
 does not change its height as they do. A row of the bar is a row of
-widgets (`bar-row-height`): a line and a little room for the mouse, two
+widgets (`bar-row-height`): nearly two lines for the mouse, two
 lines for a pen or a finger. A seat's bar leaves out the tabs and buttons
 the seat may not use (`seat-hidden`; the phone's: the console, the code
 and run), and then writes no function keys, which such a seat does not
@@ -1731,11 +1766,11 @@ Decided with the review's recommendation: the list does not open by itself
 at start; the console stays the first screen, since the book's first
 chapters need only the console, and the greeting names Ctrl-O and the
 name in the bar. The system mouse
-cursor is hidden and an arrow in the theme's colours is drawn instead.
+cursor is hidden and a light arrow with a dark edge is drawn instead.
 Editors are CLOS objects of class `editor` with generic functions for
 layout, drawing, keys, typed text, and mouse presses, releases, drags and
 wheel turns; these go to the editor's widgets. An editor's own content (the
-sprite canvas, the map, the sound effect's bars or rows, the song list and
+sprite canvas, the map, the sound effect's bars or rows, the song's cards and
 the channels' pictures, the staves, and the code editor's text, line
 numbers, scroll bar and file tabs) is a widget too, a *content area*
 (item 161): a `content-area` that knows its editor, which the editor lists
@@ -1769,21 +1804,27 @@ pen or finger shows the tooltip only in the middle, so the arrows can be
 held, and a pen or finger steps it from the whole first and last third of
 the field, the arrows being two cells wide (`arrow-reach`, item 190); a
 field that names its values, such as an instrument, steps on at a
-press in the middle instead), palette picker (4×4, each swatch framed by a
-one-pixel line in the border colour so colour 1, the background's own, still
+press in the middle instead), palette picker (four or eight columns, each swatch framed by a
+one-pixel line in the border colour so colour 1, the panels' own, still
 shows its square; item 046; colour 0 a checker, and each swatch its number
 where it is large enough), sprite picker (the sheet as it is, 16 sprites a
 row, as many rows as fit, scrolled by the wheel, a drag and a scroll bar;
 item 137), scroller (a scroll bar for a view of something longer; item
-139), scrollable list, heading (a small dim name over a group: "Verktøy",
-"Flagg", "Bølgeform", "Effekt"; item 135), and tooltips shown after
+139), scrollable list, heading (a dim name over or beside a group: "Verktøy",
+"Flagg", "Alle figurene", "Bølgeform", "Effekt"; item 135), and tooltips shown after
 half a second over a widget, on more lines where the window is narrower
-than the text (item 190). Item 135 gave each kind one look: a button
-is a box with a blue frame; the one chosen of a group (a tool, a waveform,
-an effect, the score editor's palette) is filled and framed twice
-(`button-chosen`, `choose-button`, `draw-chosen-frame`); a toggle draws a
-box that is filled while it is on; a number field has a grey frame and its
-arrow buttons; a key button that would do nothing now is dim. Headings are
+than the text (item 190). Each kind has one look (item 135): a button
+is a rounded box, lighter under the mouse; the one chosen of a group (a
+waveform, an effect, the score editor's palette) is filled with the
+selection's colour and framed (`button-chosen`, `choose-button`,
+`draw-button-ground`). A button can have an icon in place of its words
+(`button-icon`; `icons.lisp` has them as shapes in a square of 20, drawn at any
+size), and then stands on the panel without a box, is filled with the accent
+colour while chosen, and has its words and its key in the tooltip
+(`place-icons` puts them in columns). A toggle draws a
+box that is filled and ticked while it is on; a number field is a box with its
+arrow buttons; a key button that would do nothing now is dim. An editor can put
+panels under its widgets (`add-panel`, `draw-panels`), `editor-gap` apart. Headings are
 placed by the layouts and are the first thing left out when the window is
 low. Only a number field takes the keyboard after a click (decided with the
 review's recommendation): a button or toggle does not, so the editors' own
@@ -1859,29 +1900,39 @@ as one step, and `perform-changes` does the same around a single command.
 
 **Sprite editor** (item 021, `src/editor-sprite.lisp`). A zoomed view of
 one sprite or a block of up to 4×4 sprites (the "Blokk" field), the
-palette, the tools as buttons, the sprite's eight flags as toggles and the
-sheet as a sprite picker.
+palette, the tools as buttons with icons, the sprite's eight flags as round
+buttons (in the colours from 8 while they are on), the sheet as a sprite
+picker, and the picture three by three beside itself (`sprite-tiles`), which
+shows whether ground and walls fit to themselves and how it looks when small.
+They stand on panels, and the window's shape decides where (`layout-editor`):
+
+- **Wide** (`lay-out-wide`): the tools and what acts at once in a strip at the
+  left, in as many columns as its height needs; the canvas with its options
+  over it; the sheet at the right. In a window high enough the colours and the
+  flags go under the canvas (the user's 960×1011), else over the sheet, the
+  canvas having at most three fifths of the room. The three by three is beside
+  the colours, or under the sheet.
+- **Tall** (`lay-out-tall`; narrower than four fifths of its height, a phone on
+  its end): the tools in two rows, the canvas as wide as leaves the sheet three
+  rows, the colours and flags, and the sheet.
+
+The sheet is drawn a little narrower than its panel where all sixteen rows
+then show (`place-sheet`).
 The canvas shows where one pixel ends and the next begins (item 137): with
 "Rutenett" on (the default) and pixels at least six screen pixels wide,
 faint lines (`ui-faint-line`: half way from what is under them to grey, so
 they show on every palette colour) lie between the pixels, and the lines
 between the sprites of a block stay stronger. Colour 0, which `palt` makes
-see-through in a game, is drawn as a checker of black and a grey that is no
+see-through in a game, is drawn as a checker of two greys that are no
 palette colour (`*checker-rgb*`) in the canvas, the picker and its swatch:
 the sheet is drawn with colour 0 transparent over the checker. The picker
 is the sheet laid out as the game and the map number it, 16 sprites a row
 (sprite n at column n mod 16, row n div 16), as many rows as fit; the wheel,
 a drag on the sprites (a tap still chooses, on release) and a scroll bar at
 its right edge, which shows where in the sheet the view is, scroll it. Its
-frame covers the block being edited. It takes the room right of the
-palette, tools and flags where sprites 16 pixels wide fit there, else the
-room under them. The palette's swatches are a row of widgets high where
-that is more than their 40 pixels (a pen, a finger, a large font). In a
-window too low for the controls in one column with three rows of the sheet
-(a phone, whose rows are high), the buttons that act at once, the options
-and the flags move beside the tools, the canvas giving them the room, or
-under the canvas, whichever leaves the canvas larger, and the headings go
-(item 190, `lay-out-sprite-editor`). A sprite chosen from outside the picker (the arrows, the
+frame covers the block being edited. The palette's swatches, eight a row
+here (`palette-picker-columns`), are at least a row of widgets high, for a pen
+or a finger (item 190). A sprite chosen from outside the picker (the arrows, the
 map editor's pipette) is scrolled into view and marked (`show-sprite`, item
 158), without the picker's `on-change`. The status line names the pixel
 under the pointer in the canvas, from the block's corner, and its colour
@@ -1896,7 +1947,7 @@ puts them down (the whole drag one change, `move-held-selection`). Ctrl-C and Ct
 paste; h and v mirror, t turns a quarter clockwise and Shift with an arrow
 shifts the pixels (wrapping), all on the selection or, without one, the
 whole view; the plain arrows go to the neighbouring sprite. Every command
-can be reached with a pointer (item 138): key buttons (`key-button`) under
+can be reached with a pointer (item 138): key buttons (`key-button`) after
 the tools mirror sideways (h) and upside down (v), turn (t), copy (Ctrl-C),
 cut (Ctrl-X), paste (Ctrl-V, dim with nothing copied) and empty (Delete),
 each sending its key, with the key in its tooltip. Delete empties the
@@ -1908,7 +1959,7 @@ corner there, as one change; Esc or another tool drops them. The right
 mouse button on the canvas takes the colour under it whatever the tool,
 drawing nothing, and so does a pen's barrel button where the browser
 reports it. Shift held with the rectangle or the circle fills it, as the
-"Fylt" toggle beside the tools does. Drawing never
+"Fylt" toggle over the canvas does. Drawing never
 leaves the sprites in view, and a selection stays inside them: a move stops
 at the edge, and t on a selection that is not square clears it and leaves
 the turned pixels and selection, cut to the view (item 064). Undoing a move
@@ -1951,8 +2002,9 @@ between two positions, so it tiles without gaps or overlaps; a stroke is
 one undoable change. What will be put down shows under the pointer, half
 bright (`draw-faded-canvas-region`), for a mouse and a pen that hovers,
 not for a finger; the status line says the stamp's size when it is more
-than one tile ("stempel 2×3"). Key buttons for copy, cut and paste sit
-with the tools. Moving over the map takes no keys (item
+than one tile ("stempel 2×3"). The tools, and copy, cut and paste, are
+buttons with icons in a strip at the left, as the sprite editor's
+(`place-strip`). Moving over the map takes no keys (item
 139): a drag with the middle button, with the right one (but with the
 place tool and the eraser, where the right button erases, as one stroke),
 or with the left one while Space is held moves the map with the pointer;
@@ -1963,10 +2015,14 @@ show where the view is in the map and move it when pressed or dragged.
 The view stops where the map's last column and row are wholly in view
 (`last-view`). A toggle "Skjermer", on by default, draws a stronger line
 every 16 tiles, the size of the game's screen, at the map's own multiples
-of 16. The side column is as wide as the window can spare, a third of it
+of 16. At the right is a column as wide as the window can spare, a third of it
 (at least 28 columns of the UI font, at most a sheet of sprites 32 pixels
-wide), with the tools and options two a row, and the sprite picker is the
-sprite editor's, the sheet 16 sprites wide and scrolled, below them. A drag that leaves the map
+wide; `map-side-width`): on top the whole map, small, with a frame around what is in
+view (`map-overview`; a press or a drag on it takes the view there), and
+under it the sheet, as in the sprite editor. In a window too low for eight
+rows of the sheet under it the whole map is left out. In a window narrower
+than four fifths of its height (`lay-out-map-tall`) the tools and options are
+on top, then the map at the window's full width, and five rows of the sheet. A drag that leaves the map
 or the view holds to its edge tile, and past the view's edge pans the view
 a tile at each move; placing fills every tile between two mouse positions,
 so a fast stroke has no gaps (item 065). The status line names the tile
@@ -2050,6 +2106,42 @@ lines, 2.2 ms in one of 20, against 7.2 ms in the 2,000 lines before).
 Whether the cart's code was changed outside the editor is checked against
 what the buffers last wrote, without writing them.
 
+**The game and the console beside the code** (`src/beside.lisp`, December 2026).
+In a window wide enough the code tab has two panels at the right: the game,
+at a whole number of pixels for each of its own, with buttons to play and
+pause it, run one frame, start it again and go on in the whole window; and
+under it the console, the same one F1 shows. The game is as large as leaves
+the code 88 columns (`*code-columns*`) and is no higher than 55 percent of
+the tab: three times its size in a window of 1280 by 800, four times at 1920
+by 1080. At less than twice its size there are no panels, and the code tab is
+the code alone, as it is in a window 960 pixels wide. A seat that may not use
+the console, the phone's, never has them. An earlier decision was to have no
+console in the code tab, so that F1 was the one place with a prompt; it was
+changed because seeing a change in the running game, and asking about a
+variable while it runs, is what makes a live image worth having.
+
+- **Who has the keys.** One of the code, the console and the game
+  (`keys-of`). A press on one gives them to it, F8 goes to the next, F9 plays
+  and pauses, F10 runs a frame. A game that starts gets them, since the next
+  thing done is to play it, and a frame round it and the words beside the
+  buttons say so. While it does not have them it runs on, but hears nothing:
+  `*game-deaf*` makes `btn`, `btnp` and the mouse functions say that nothing
+  is pressed, so the letters typed in the code do not steer the player. The
+  input itself is not replaced, since the restart panel, which an error in the
+  game opens inside its frame, reads it; `nested-frames` hears everything.
+- **Which way the game runs.** `*game-beside*` says that the game which runs, or
+  was stopped, is beside its code. `game-fills-window-p` is asked where it
+  matters that the game has the window: drawing it instead of the shell, giving
+  it every key, and keeping autosave and looks at the disk out of its frames
+  (item 153). Beside the code these go on, since a game can run there for as
+  long as one writes. Ctrl-R and "▶ Kjør" play in the whole window as in every
+  tab, but a game that runs beside its code is started again there. Esc closes
+  what is open, goes from the console to the code, and else pauses the game;
+  Esc again lets it go on in the place it was. When the code tab, or the room for
+  the panels, goes away, the game pauses (`game-part`).
+- **Frames.** While the game runs beside the code the whole tab is drawn at the
+  game's frame rate. Watches are drawn only when it has the whole window.
+
 **Lisp-aware editing** (item 024, `src/editor-lisp.lisp`). Typing ( gives (), " gives "" (not
 inside strings and comments); typing ) or " where one already is steps
 over it; Backspace between an empty pair deletes both. Enter indents the
@@ -2102,9 +2194,8 @@ written since (`console-lines-since`, with their colours), and the editor
 shows the newest six of them (`*output-rows*`), wrapped, under a heading,
 in a strip between the code and the status row. The strip takes its lines
 from the text's room, so it covers no code and the cursor stays in view;
-it is left out in a window too low to spare them. This is in place of a
-console docked in the code editor: F1 stays the one place where Lisp is
-typed at a prompt.
+it is left out in a window too low to spare them, and in one wide enough to
+have the console beside the code, where the same is read.
 The note, and the strip with it, goes away at the next edit, undo or redo,
 when another file is shown (item 156), and with Esc. The first unbalanced parenthesis, open string or open `#|`
 comment is underlined in red and described in the status line, worked out
@@ -2150,10 +2241,19 @@ clint is said in the status line; nothing about the hints can stop saving
 or running.
 
 **Sound effect editor** (item 026, `src/editor-sfx.lisp`, laid out and
-drawn in `src/editor-sfx-draw.lisp`). Three rows of
-widgets: the sound effect's number, its speed, its loop points, a play
-button and a button that switches view; a button for each waveform; a
-button for each effect, the volume and the octave. The waveform, effect and
+drawn in `src/editor-sfx-draw.lisp`). In a window 112 columns wide or
+more, a panel at the left lists the sound effects there are
+(`src/sound-list.lisp`): number, name, and a small picture of the notes; the
+one edited is marked, and listed though it is still empty. A press opens one,
+the wheel or a drag scrolls, and the list follows the one edited. Under it
+«Ny lyd» opens the lowest free number and «Alle ▾» the overview. The panel
+beside it has the sound effect's own settings (play, its number, its speed,
+its loop points, the button that switches view, copy and paste) over its
+notes; the panel under that has the brush: a button for each waveform with a
+picture of it, one for each effect, the volume and the octave, what clears a
+note, and the piano. A narrower window has no list, and «Alle ▾» stands by the
+number; on a phone the waveforms and the effects take two rows each, four in a
+row, and every row fills the width (`place-row`). The waveform, effect and
 volume chosen are the brush. In the bar view each of the 32 notes is a
 column: dragging in the pitch area draws pitches (with the brush), in the
 volume area volumes, and in the waveform and effect strips below gives the
@@ -2174,16 +2274,19 @@ column at its left holds a word for each band (Tone, Styrke, Bølge, Effekt),
 and on the pitch band the name of each C at a faint line across the band
 that a bar of that C reaches (a name that would cover the word or the name
 above it is left out, so the top C usually has its line only). The
-waveform buttons have a stripe of their bars' colour along their foot, the
-key to the colours. The effect strip shows the effect's name where the
+waveform buttons' pictures are in their bars' colours, the key to the
+colours; in a low window, where a button has no room for a picture, a stripe
+along its foot has the colour. A pitch is drawn as a cap in full colour on a
+faded bar, over rows shaded where a piano has its black keys and a line before
+every fourth note. The effect strip shows the effect's name where the
 column is wide enough, else a short form (gli, vib, fall, inn, ut, rask,
 treg), else its number. The status line says the note under the pointer,
 in either view: its number, note name, waveform, volume and effect, or that
 it is a rest; the status row is sized for the longest. An empty sound
 effect says in its pitch band how to begin: draw there, or play the piano
 or the keys, then ▶ Spill, and that «Alle ▾» shows which sounds there are.
-The button «Alle ▾» by the "Lyd" field opens the overview of the 64 sound
-effects (`src/sfx-overview.lisp`) over the editor below the first row: 8
+The button «Alle ▾» opens the overview of the 64 sound
+effects (`src/sfx-overview.lisp`) over the notes and the brush: 8
 by 8 cells, each with the number, the name from `defsfx` when it has one,
 and the notes as small pitch bars in their waveforms' colours, empty ones
 dim and the one edited marked. A press on a cell (or the arrows and Enter)
@@ -2212,26 +2315,34 @@ when that note changes (item 144). Trailing rests are dropped, except up to the 
 key or field change is one undoable change; undoing shows the sound effect
 it changed. `(sfx-code n)` prints the result in the notation of item 019.
 
-**Music tracker** (item 027, `src/editor-music.lisp`). A row of widgets
-(the pattern's number, play, "Følg", and toggles for the pattern's flags
-`|: start`, `:| slutt` and `stopp`), the song list on the left (one row a
-pattern: its number, its four sound effects or `--`, and its flags), and a
-column for each channel: the sound effect (a field from "ingen" to 63),
-mute and solo toggles, and the sound effect's notes as small bars with the
-note playing marked. Keys: Up and Down choose the pattern, Left and Right
-the channel; Page Up and Page Down change the channel's sound effect,
+**Music tracker** (item 027, `src/editor-music.lisp`, laid out and drawn in
+`src/editor-music-draw.lisp`). The song is a row of cards, one for each
+pattern: its number, `|:`, `:|` and `■` for its flags, and its four
+channels' notes under each other. Over it are play and "Følg"; the row
+scrolls with the pattern selected, with the next one in view too. Under it is
+the selected pattern: its number, toggles for its flags (`|: start`,
+`:| slutt` and `stopp`), and its four channels under each other, each with
+its sound effect (a field from "ingen" to 63), mute and solo, and the sound
+effect's notes as in a piano roll, from its lowest to its highest, with the
+note playing marked and the notes faded while the channel is silent. A
+channel's widgets stand beside its notes, or over them on a phone. Keys: Left
+and Right choose the pattern and Up and Down the channel, as they lie on the
+screen; Page Up and Page Down change the channel's sound effect,
 Delete empties it and Enter opens it in the sound effect editor; l, e and x
 toggle the flags; m and o mute and solo the channel; f toggles following;
 Space plays from the selected pattern and stops; Ctrl-C and Ctrl-V copy and
-paste a pattern. A click on the song list chooses the pattern and one on a
-channel's column the channel; key buttons after the flags open the
+paste a pattern. A press on a card chooses the pattern and one on a
+channel's notes the channel; key buttons after the flags open the
 channel's sound effect (Enter), empty it (Delete), and copy and paste the
-pattern, dim while there is nothing to open, empty or paste (item 091). Each
-channel's field has a button «Alle ▾», beside it where the field keeps its
-longest text and else under it, that opens the overview of the 64 sound
-effects (item 141) over the song list and the channels, with the channel's
-sound marked: a press on a cell puts that sound effect on the channel, as
-one undoable change, plays it once on that channel (unless the song holds
+pattern, dim while there is nothing to open, empty or paste (item 091). In a
+wide window the list of sound effects is at the left, as in the sound effect
+editor, with the selected channel's marked: a press lets one be heard once,
+and a drag out of the list carries it to the channel it is let go on, which
+plays it from then on. Each
+channel also has a button «Alle ▾» that opens the overview of the 64 sound
+effects (item 141) over the song and the channels, with the channel's
+sound marked: a press on a cell puts that sound effect on the channel, as one
+undoable change, plays it once on that channel (unless the song holds
 it) and closes the overview. Playing sends the audio thread the same command as
 `(music n)`, so the song plays as it will in the game; while following, the
 selection moves with the pattern playing. Playing, following and noticing
@@ -2277,6 +2388,8 @@ proportional (a sixteenth is 1¼ staff spaces wide, a staff space is two
 thirds of a line of the UI font, so the lines and spaces are six pixels
 apart in the default window and easy to hit; item 125), so the same moment
 is at the same x on every staff.
+Clefs, notes, beams and ties are drawn with smooth edges, the clefs as curves
+through a few points (`curve-through`).
 Notes have open or filled heads, stems up below the middle line and down
 from it, flags, dots, ledger lines, and accidentals where the bar needs
 them: an accidental holds for that staff position to the end of the bar,
@@ -2403,11 +2516,15 @@ for the others (`set-part-instrument`); one with notes keeps its clef, so
 the notes stay where they are written. The names' column is 12 cells wide
 (`names-width`), so "Klarinett ▾" stands clear of the bracket.
 
-The widgets are in rows of groups (`score-rows`), a cell between groups; a
-group that does not fit goes on the next line whole. The top row has what
+The widgets are in a panel over the paper, in rows of groups (`score-rows`), a cell between groups; a
+group that does not fit goes on the next line whole, but a row that is less than a quarter too long
+is made narrower instead. In a window narrower than four fifths of its
+height, a phone's, they are four rows that fill the width instead
+(`place-tall-score-rows`), and the palette's buttons are little higher than the others, so that
+most of the screen is for the staves. The top row has what
 is used most: play (green), the piece and a button for a new one,
 *+ Instrument*, the tempo, repeat, and the toggle *Mer*. Nearest the staves is the palette, its buttons twice as high as the
-others: the three tools, lit while chosen; the five note values and the
+others (`palette-height`): the three tools, lit while chosen; the five note values and the
 dot, each a picture of the note drawn with the staff's own shapes and lit
 while chosen; and rest, ♯, ♭ (pictures too) and Slett, which do what the
 keys 0, +, - and Delete do. A picture button shows its key small in its
@@ -2623,8 +2740,8 @@ leave out what does not fit (headings, the piano, «Mer»), so at a phone's
 sizes, 1500 by 700 and 2000 by 900 with the font the phone gets, every
 widget of every editor is inside the window, two lines high, with the
 content areas still large; a test checks it, and that the mouse keeps
-one-line rows. The sprite editor's flag toggles have room for their number
-beside their box at every font size from 8.
+one-line rows. The sprite editor's flags have room for their number at every
+font size from 8.
 
 **Text and targets on the phone** (item 190, from the user's first hour
 with a folding phone and its pen: things were too small and hard to get
@@ -2650,11 +2767,11 @@ screen the 94 columns left a font of 7. Now:
   (see "Shell details").
 - A pen steps a number field from a third of it; the palette's swatches
   are a row high; a map tile and a picker's smallest sprite count pixels
-  by `pixel-scale`; the sprite editor's controls take two places in a low
-  window; a tooltip longer than the screen is wide is broken into lines;
-  the sound effect editor's waveform and effect buttons are seven cells
-  wide at least (six letters), taking a second row before that
-  (`choice-width`).
+  by `pixel-scale`; the sprite editor's tools take two columns in a low
+  window and two rows in a tall one; a tooltip longer than the screen is wide is broken into lines;
+  the sound effect editor's waveform and effect buttons share the width of
+  their panel, and the sheet music editor's widgets that of the window, in
+  rows that are filled (`place-row`).
 - Below 94 columns labels are still cut short in places (items 178, 044);
   the text size is the user's to trade against that.
 

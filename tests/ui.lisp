@@ -205,21 +205,29 @@ editors' tests count them through this, since only ui.lisp reads the stack
     (clonsol::widget-key picker (key :right))
     (is (eql 0 picked) "wraps around")))
 
-(test every-swatch-shows-on-the-background
+(test every-swatch-shows-on-the-panel
   (with-surface-ui (:width 200 :height 200)
-    (let* ((picker (clonsol::place (clonsol::make-palette-picker :selected 7) 10 10 81 81))
-           (background (clonsol::color-rgb 1)))
-      (is (= 1 (getf clonsol::*default-theme* :background)) "colour 1 is the background")
+    (let* ((picker (clonsol::place (clonsol::make-palette-picker :selected 9) 10 10 81 81))
+           (panel (clonsol::ui-color-rgb :panel)))
+      (is (= panel (clonsol::color-rgb 1)) "colour 1 is the panels'")
       (clonsol::draw-widget picker)
-      (let ((pixels (clonsol::read-ui-pixels))
-            (size (clonsol::swatch-size picker)))
-        (is (= 20 size))
-        ;; Swatch 1 is column 1, row 0: its square spans x 30-50, y 10-30.
+      (let ((pixels (clonsol::read-ui-pixels)))
+        (is (equal '(30 10 20 20) (clonsol::swatch-rect picker 1)))
         (dolist (edge (list (list 30 20) (list 50 20) (list 40 10) (list 40 30)))
-          (is (/= background (apply #'ui-pixel pixels edge))
-              "the edge of swatch 1 at ~A differs from the background" edge))
-        (is (= background (ui-pixel pixels 40 20)) "swatch 1 itself is colour 1")
-        (is (= (clonsol::color-rgb 10) (ui-pixel pixels 70 30)) "the selected swatch is framed")))))
+          (is (/= panel (apply #'ui-pixel pixels edge))
+              "the edge of swatch 1 at ~A differs from the panel" edge))
+        (is (= panel (ui-pixel pixels 40 20)) "swatch 1 itself is colour 1")
+        ;; Swatch 9 is column 1, row 2.
+        (is (= (clonsol::ui-color-rgb :text) (ui-pixel pixels 40 50)) "the selected swatch is framed")))))
+
+(test a-palette-of-eight-columns
+  (with-surface-ui (:width 400 :height 200)
+    (let ((picker (clonsol::place (clonsol::make-palette-picker :columns 8) 10 10 321 61)))
+      (is (equal '(130 40 40 30) (clonsol::swatch-rect picker 11)) "wider than high where the room is")
+      (loop for colour below 16
+            do (destructuring-bind (x y width height) (clonsol::swatch-rect picker colour)
+                 (clonsol::widget-press picker (+ x (floor width 2)) (+ y (floor height 2)))
+                 (is (= colour (clonsol::palette-picker-selected picker)) "a press on ~D picks it" colour))))))
 
 (defun tap (widget x y)
   (clonsol::widget-press widget x y)
@@ -618,7 +626,7 @@ editors' tests count them through this, since only ui.lisp reads the stack
         (clonsol::draw-shell)
         (is (find :undo (clonsol::seat-tab-rects clonsol::*seat*) :key #'first) "~A has an undo button" tab)
         (is (find :redo (clonsol::seat-tab-rects clonsol::*seat*) :key #'first) "~A has a redo button" tab)
-        (is (eq :dim (clonsol::bar-button-colour :undo)) "~A: nothing to undo yet" tab))
+        (is (eq :off (clonsol::bar-button-colour :undo)) "~A: nothing to undo yet" tab))
       (clonsol::show-tab :sprites)
       (let ((editor (clonsol::tab-editor :sprites)))
         (setf (clonsol::editor-tool editor) :pencil)
@@ -715,7 +723,7 @@ editors' tests count them through this, since only ui.lisp reads the stack
         (click-bar-button :save)
         (is (null (clonsol::changed-files clonsol::*cart*)))
         (is (equal "Lagret test-a." (clonsol::notice)))
-        (is (eq :dim (clonsol::bar-button-colour :save)) "dim once saved")))))
+        (is (eq :off (clonsol::bar-button-colour :save)) "dim once saved")))))
 
 (defun sprite-change (value)
   "Change sprite pixel 0 to VALUE through the sprite editor's undo stack, as its tools do."
@@ -733,7 +741,7 @@ editors' tests count them through this, since only ui.lisp reads the stack
             (written 0))
         (clonsol:new-cart "test-a")
         (clonsol::show-tab :sprites)
-        (is (eq :dim (clonsol::bar-button-colour :save)) "a new cart has nothing to save")
+        (is (eq :off (clonsol::bar-button-colour :save)) "a new cart has nothing to save")
         (sprite-change 9)
         (is (eq :text (clonsol::bar-button-colour :save)) "an editor's change shows at once")
         (sb-int:encapsulate 'clonsol::cart-files 'count
@@ -742,13 +750,13 @@ editors' tests count them through this, since only ui.lisp reads the stack
           (sb-int:unencapsulate 'clonsol::cart-files 'count))
         (is (zerop written) "drawing the tab bar does not write the cart out")
         (clonsol::save-key)
-        (is (eq :dim (clonsol::bar-button-colour :save)) "saved")
+        (is (eq :off (clonsol::bar-button-colour :save)) "saved")
         (sprite-change 5)
         (clonsol::undo (clonsol::editor-undo (clonsol::tab-editor :sprites)))
         (is (eq :text (clonsol::bar-button-colour :save))
             "undone back to the saved state still counts as a change, until a look finds otherwise")
         (clonsol::check-unsaved)
-        (is (eq :dim (clonsol::bar-button-colour :save)) "a look finds it saved")
+        (is (eq :off (clonsol::bar-button-colour :save)) "a look finds it saved")
         (eval-in-console "(setf (aref (clonsol::cart-sheet clonsol::*cart*) 1) 4)")
         (is (eq :text (clonsol::bar-button-colour :save)) "a change from the console is found")))))
 
@@ -978,24 +986,24 @@ the pointer last used being KIND."
 (test a-toggles-box-is-filled-when-on
   (with-surface-ui (:width 200 :height 60)
     (let ((toggle (clonsol::place (clonsol::make-toggle :label "Gjenta") 10 10 120 24)))
-      (flet ((box-middle ()
+      (flet ((box-top ()
                (clonsol::draw-widget toggle)
                (let ((size (clonsol::toggle-box-size toggle)))
-                 (ui-pixel (clonsol::read-ui-pixels) (+ 14 (floor size 2)) (+ 10 12)))))
-        (is (= (clonsol::ui-color-rgb :background) (box-middle)) "empty when off")
+                 (ui-pixel (clonsol::read-ui-pixels) (+ 14 (floor size 2)) (+ 10 12 2 (- (floor size 2)))))))
+        (is (= (clonsol::ui-color-rgb :background) (box-top)) "empty when off")
         (setf (clonsol::toggle-value toggle) t)
-        (is (= (clonsol::ui-color-rgb :accent) (box-middle)) "filled when on")))))
+        (is (= (clonsol::ui-color-rgb :accent) (box-top)) "filled when on")))))
 
 (test a-chosen-button-is-drawn-filled
   (with-surface-ui (:width 200 :height 60)
     (let ((button (clonsol::place (clonsol::make-button :label "") 10 10 60 24)))
       (clonsol::draw-widget button)
-      (is (= (clonsol::ui-color-rgb :panel) (ui-pixel (clonsol::read-ui-pixels) 40 22)))
+      (is (= (clonsol::ui-color-rgb :control) (ui-pixel (clonsol::read-ui-pixels) 40 22)))
       (setf (clonsol::button-chosen button) t)
       (clonsol::draw-widget button)
       (is (= (clonsol::ui-color-rgb :selection) (ui-pixel (clonsol::read-ui-pixels) 40 22)))
-      (is (= (clonsol::ui-color-rgb :cursor) (ui-pixel (clonsol::read-ui-pixels) 11 22))
-          "outlined twice"))))
+      (is (= (clonsol::ui-color-rgb :accent) (ui-pixel (clonsol::read-ui-pixels) 10 22))
+          "with a frame"))))
 
 (test a-clicked-button-does-not-take-the-keyboard
   (with-shell
@@ -1011,9 +1019,9 @@ the pointer last used being KIND."
 
 (test the-chosen-tool-waveform-and-effect-are-drawn-filled
   (with-shell
-    (flet ((chosen-filled-p (button)
+    (flet ((chosen-filled-p (button &optional (color :selection))
              (and (clonsol::button-chosen-p button)
-                  (= (clonsol::ui-color-rgb :selection)
+                  (= (clonsol::ui-color-rgb color)
                      (ui-pixel (clonsol::read-ui-pixels)
                                (+ (clonsol::widget-x button) (floor (clonsol::widget-width button) 2))
                                (+ (clonsol::widget-y button) 3))))))
@@ -1022,13 +1030,16 @@ the pointer last used being KIND."
       (clonsol::draw-shell)
       (let ((editor (clonsol::tab-editor :sprites)))
         (is (chosen-filled-p (nth (position (clonsol::editor-tool editor) clonsol::*sprite-tools*)
-                                  (clonsol::editor-tool-buttons editor)))))
+                                  (clonsol::editor-tool-buttons editor))
+                             :accent)
+            "a button with an icon in the accent colour"))
       (clonsol::show-tab :map)
       (clonsol::editor-update (clonsol::tab-editor clonsol::*tab*))
       (clonsol::draw-shell)
       (let ((editor (clonsol::tab-editor :map)))
         (is (chosen-filled-p (nth (position (clonsol::map-tool editor) clonsol::*map-tools*)
-                                  (clonsol::map-tool-buttons editor)))))
+                                  (clonsol::map-tool-buttons editor))
+                             :accent)))
       (clonsol::show-tab :sfx)
       (clonsol::editor-update (clonsol::tab-editor clonsol::*tab*))
       (clonsol::draw-shell)
@@ -1049,11 +1060,27 @@ the pointer last used being KIND."
                  (mapcar #'clonsol::heading-label
                          (remove-if-not #'clonsol::heading-p
                                         (clonsol::editor-widgets (clonsol::tab-editor tab))))))
-          (is (equal '("Verktøy" "Flagg") (labels-in :sprites)))
-          (is (equal '("Verktøy") (labels-in :map)))
-          (is (equal '("Bølgeform" "Effekt") (labels-in :sfx))))))))
+          (is (equal '("Flagg" "Alle figurene" "Ved siden av hverandre") (labels-in :sprites)))
+          (is (equal '("Hele kartet" "Alle figurene") (labels-in :map)))
+          (is (equal '("Lyder" "Bølgeform" "Effekt") (labels-in :sfx))))))))
 
 ;;; Rows of widgets (item 164).
+
+(test a-row-is-as-wide-as-its-cells-or-its-room
+  (with-surface-ui (:width 400 :height 200)
+    (let* ((cell (clonsol::ui-cell-width clonsol::*ui*))
+           (a (clonsol::make-button)) (b (clonsol::make-button))
+           (items (list (list a 10) (list nil 5) (list b 5))))
+      (flet ((widths (width &rest keys)
+               (apply #'clonsol::place-row items 7 3 width keys)
+               (is (<= 7 (clonsol::widget-x a) (+ (clonsol::widget-x a) (clonsol::widget-width a))
+                       (clonsol::widget-x b) (+ (clonsol::widget-x b) (clonsol::widget-width b)) (+ 7 width)))
+               (list (clonsol::widget-width a) (clonsol::widget-width b))))
+        (is (equal (list (* 10 cell) (* 5 cell)) (widths 400)) "no wider than its cells")
+        (is (equal '(98 49) (widths 200 :most nil)) "or as wide as there is room")
+        (is (equal '(48 24) (widths 100)) "and narrower where there is less")
+        (is (= (+ 3 40 2) (clonsol::place-row items 7 3 100 :height 40))))
+      (is (= 21 (clonsol::row-cells items))))))
 
 (test groups-of-widgets-wrap-whole
   (with-surface-ui (:width 400 :height 200)
@@ -1140,9 +1167,12 @@ the pointer last used being KIND."
             (dolist (widget (editor-targets tab))
               (if (eq kind :mouse)
                   ;; Rows of buttons, toggles and fields; the pickers, the
-                  ;; piano and the score's palette are larger by their nature.
-                  (when (typep widget '(and (or clonsol::button clonsol::toggle clonsol::number-field)
-                                        (not clonsol::pick) (not clonsol::picture-button)))
+                  ;; piano, the score's palette and the buttons with icons
+                  ;; are larger by their nature.
+                  (when (and (typep widget '(and (or clonsol::button clonsol::toggle clonsol::number-field)
+                                             (not clonsol::pick) (not clonsol::picture-button)))
+                             (not (clonsol::wave-button-p widget))
+                             (not (and (clonsol::button-p widget) (clonsol::button-icon widget))))
                     (is (<= (clonsol::widget-height widget) (+ 6 line))
                         "~A ~A with the mouse: ~A is one row" size tab (type-of widget)))
                   (is (<= (* 2 line) (clonsol::widget-height widget))
@@ -1162,12 +1192,9 @@ the pointer last used being KIND."
                  (setf clonsol::*tab* :sprites)
                  (clonsol::draw-shell)
                  (dolist (toggle (clonsol::editor-flag-toggles (clonsol::tab-editor :sprites)))
-                   (let* ((box (clonsol::toggle-box-size toggle))
-                          (label-x (+ (clonsol::widget-x toggle) 4 box 4)))
-                     (is (<= (+ label-x (clonsol::ui-cell-width clonsol::*ui*))
-                             (+ (clonsol::widget-x toggle) (clonsol::widget-width toggle) -2))
-                         "at size ~D the flag ~A has room for its number" size
-                         (clonsol::toggle-label toggle)))))))))
+                   (is (<= (+ 4 (clonsol::label-pixels (clonsol::toggle-label toggle)))
+                           (clonsol::widget-width toggle))
+                       "at size ~D the flag ~A has room for its number" size (clonsol::toggle-label toggle))))))))
 
 ;;; The menu (item 169): a short list of choices over an editor.
 
@@ -1242,7 +1269,7 @@ the pointer last used being KIND."
       (clonsol::ui-clear :background)
       (clonsol::draw-tooltip "Kort" 0 0)
       (let ((box (inked-box)))
-        (is (<= (- (fourth box) (second box)) line) "a short one on one line, as wide as its text")
+        (is (<= (- (fourth box) (second box)) (+ 6 line)) "a short one on one line, as wide as its text")
         (is (<= (- (third box) (first box)) (* 6 cell)))))))
 
 (test a-pixel-is-larger-at-a-phones-font

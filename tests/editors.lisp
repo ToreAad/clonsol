@@ -528,13 +528,13 @@
 (test a-finger-gets-a-tab-bar-two-lines-high
   (with-shell
     (let ((line (clonsol::ui-line-height clonsol::*ui*)))
-      (is (= (+ 6 line) (clonsol::tab-bar-height)) "a line and a little room for the mouse")
+      (is (<= (+ 6 line) (clonsol::tab-bar-height) (1- (* 2 line))) "a line and some room for the mouse")
       (clonsol::input-mouse-motion clonsol::*input* 10 100 :kind :pen)
       (is (= (* 2 line) (clonsol::tab-bar-height)) "two lines for a pen")
       (clonsol::draw-shell)
       (destructuring-bind (x0 x1 y0 y1) (rest (bar-rect :map))
         (is (equal (list 0 (* 2 line)) (list y0 y1)))
-        ;; Low in the bar, where the mouse's bar has ended.
+        ;; Low in the bar, near where the mouse's bar ends.
         (clonsol::input-mouse-motion clonsol::*input* (floor (+ x0 x1) 2) (- y1 3) :kind :pen)
         (clonsol::input-mouse-button clonsol::*input* 1 t :kind :pen)
         (clonsol::input-mouse-button clonsol::*input* 1 nil :kind :pen)

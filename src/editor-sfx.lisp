@@ -73,13 +73,17 @@ any channel playing it."
 
 (defparameter *sfx-key-buttons*
   '((:sfx-button-delete :delete) (:sfx-button-backspace :backspace)
-    (:sfx-button-copy (:ctrl :c)) (:sfx-button-paste (:ctrl :v)))
+    (:sfx-button-copy (:ctrl :c) :icon :copy) (:sfx-button-paste (:ctrl :v) :icon :paste))
   "The buttons that do what a key does (item 091), for MAKE-KEY-BUTTONS.")
 
 ;;; The bars or the rows of notes (item 161): a widget the editor draws,
 ;;; where strokes of the pointer paint the bars (editor-sfx-draw.lisp).
 
 (defstruct (note-view (:include content-area)))
+
+(defstruct (wave-button (:include button))
+  "A button that shows the shape of its waveform."
+  (wave 0))
 
 (defclass sfx-editor (editor)
   ((id :initform 0 :accessor sfx-editor-id)
@@ -96,6 +100,11 @@ any channel playing it."
    (notes :initform (make-note-view) :reader sfx-note-view) ; the bars or rows
    (id-field :reader id-field
              :initform (make-number-field :label (msg :sfx-label) :maximum 63))
+   (list :reader sfx-list :initform (make-sound-list))
+   (list-heading :reader sfx-list-heading :initform (make-heading :label (msg :tab-sfx)))
+   (new-button :reader new-sound-button
+               :initform (make-key-button :label (msg :new-sound) :tooltip (msg :new-sound-tooltip)
+                                          :active #'first-free-sound))
    (overview :reader sfx-editor-overview :initform (make-sfx-overview))
    (overview-shown :initform nil :accessor overview-shown)
    (overview-button :reader overview-button
@@ -154,13 +163,18 @@ any channel playing it."
     (bind-widget (id-field editor) (lambda () (sfx-editor-id editor)) (lambda (id) (show-sfx editor id)))
     (setf (button-label (play-button editor)) (lambda () (msg (if (sfx-playing editor) :stop-button :play-button)))
           (button-action (play-button editor)) (lambda () (toggle-playing editor))
+          (button-chosen (play-button editor)) (lambda () (sfx-playing editor))
+          (sound-list-selected (sfx-list editor)) (lambda () (sfx-editor-id editor))
+          (sound-list-on-choose (sfx-list editor)) (lambda (id) (show-sfx editor id))
+          (button-action (new-sound-button editor)) (lambda () (show-sfx editor (first-free-sound)))
           (button-label (view-button editor))
           (lambda () (msg (if (eq (sfx-view editor) :bars) :view-tracker :view-bars)))
           (button-action (view-button editor)) (lambda () (toggle-view editor))
           (button-action (overview-button editor)) (lambda () (show-overview editor (not (overview-shown editor))))
           (sfx-overview-on-choose (sfx-editor-overview editor)) (lambda (id) (choose-from-overview editor id))
           (wave-buttons editor)
-          (make-choice-buttons :wave-names (lambda () (brush-wave editor)) (lambda (n) (setf (brush-wave editor) n)))
+          (make-choice-buttons :wave-names (lambda () (brush-wave editor)) (lambda (n) (setf (brush-wave editor) n))
+                               (lambda (n &rest initargs) (apply #'make-wave-button :wave n initargs)))
           (effect-buttons editor)
           (make-choice-buttons :effect-names (lambda () (brush-effect editor))
                                (lambda (n) (setf (brush-effect editor) n)))
@@ -170,14 +184,16 @@ any channel playing it."
     (connect-key-buttons editor (sfx-key-buttons editor))
     (mark-active (sfx-key-buttons editor) '(:ctrl :v) (lambda () (sfx-clipboard editor)))))
 
-(defun make-choice-buttons (names-key chosen choose)
+(defun make-choice-buttons (names-key chosen choose
+                            &optional (make (lambda (n &rest initargs) (declare (ignore n)) (apply #'make-button initargs))))
   "A button for each name in the message NAMES-KEY, the one chosen while
-CHOSEN returns its number; pressing one calls CHOOSE with its number."
+CHOSEN returns its number; pressing one calls CHOOSE with its number. MAKE
+makes one, from its number and the arguments of MAKE-BUTTON."
   (loop for name in (msg-list names-key)
         for n from 0
         collect (let ((n n))
-                  (make-button :label name :chosen (lambda () (eql n (funcall chosen)))
-                               :action (lambda () (funcall choose n))))))
+                  (funcall make n :label name :chosen (lambda () (eql n (funcall chosen)))
+                                  :action (lambda () (funcall choose n))))))
 
 (defun show-sfx (editor id)
   "Edit sound effect ID, from its first note; if one was playing, play this one instead."
@@ -316,7 +332,9 @@ the editor's channel, as the sheet-music editor does (item 066)."
     (and (sfx-playing editor) (eql id (sfx-editor-id editor)) note)))
 
 (defmethod editor-update ((editor sfx-editor))
-  "A redraw when the note playing changes (item 144), not every frame."
+  "A redraw when the note playing changes (item 144), not every frame; and
+the list of sounds keeps the one edited in view."
+  (follow-selected-sound (sfx-list editor))
   (let ((note (playing-note editor)))
     (unless (eql note (sfx-playing-shown editor))
       (setf (sfx-playing-shown editor) note)

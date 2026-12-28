@@ -1,53 +1,118 @@
 (in-package #:clonsol.editors)
 
 ;;; Laying out and drawing the sound effect editor (design.md, "Editors";
-;;; items 026, 141 and 164): its rows of widgets and the piano, the bar
+;;; items 026, 141 and 164): its panels of widgets and the piano, the bar
 ;;; view with what a stroke of the pointer does on it, the tracker view,
 ;;; and the note under the pointer. The editor, its sound effects, the
 ;;; changes, playing and the keys are in editor-sfx.lisp.
 
-;;; Layout: three rows of widgets above the bars or the rows of notes.
+;;; Layout: at the left of a wide window the list of the sounds; then a
+;;; panel with the sound effect's own settings over its notes, and under it
+;;; a panel with the brush, which the notes are written with, and the piano.
 
-(defun choice-width (count width)
-  "Cells for each of COUNT buttons sharing WIDTH pixels, at most 11; and 7 at
-least, six letters of a label, so in a narrow window the buttons take a
-second row before their labels are cut to a few letters (item 190)."
-  (let ((cells (floor width (ui-cell-width *ui*))))
-    (max 7 (min 11 (floor cells count)))))
+(defun sounds-width (width)
+  "The width of the list of sounds in an editor WIDTH pixels wide, or 0 where
+the rest needs the room."
+  (let ((cell (ui-cell-width *ui*)))
+    (if (>= width (* 112 cell)) (min (* 30 cell) (floor width 5)) 0)))
+
+(defun lay-out-sound-list (editor heading list buttons x y width height)
+  "Give EDITOR a panel at X, Y with HEADING, LIST and at its foot BUTTONS, if any."
+  (let* ((gap (editor-gap))
+         (left (+ x gap)) (inner (- width gap gap))
+         (row (row-height))
+         (foot (- (+ y height) gap row)))
+    (add-panel editor x y width height)
+    (place heading left (+ y gap) inner row)
+    (place list left (+ y gap row) inner (max 1 (- foot gap y gap row)))
+    (if buttons
+        (place-row (with-cells buttons 10) left foot inner :most nil)
+        (setf (widget-height list) (max 1 (- (+ y height) gap (widget-y list)))))))
+
+(defun sound-rows (editor cells listed)
+  "The rows of the sound effect's own widgets, for PLACE-ROW: one where they
+have room in CELLS, else two."
+  (let ((first (append (with-cells (list (play-button editor) (id-field editor)) '(10 12))
+                       (and (not listed) (with-cells (list (overview-button editor)) 8))))
+        (fields (with-cells (list (speed-field editor) (loop-start-field editor) (loop-end-field editor)) '(12 16 10)))
+        (last (with-cells (cons (view-button editor) (last (sfx-key-buttons editor) 2)) '(9 4 4))))
+    (if (<= (* 9/10 (row-cells (append first fields last))) cells)
+        (list (append first fields last))
+        (list (append first last) fields))))
+
+(defun brush-rows (editor cells &optional low)
+  "The rows of the brush's widgets: the waveforms, the effects, and the
+volume, the octave and what clears a note, which go after the effects where
+they fit. In a narrow window the choices take two rows, four in each, unless
+it is LOW too."
+  (let* ((heads (loop for heading in (sfx-headings editor) collect (list heading 11)))
+         (each (max 1 (min 12 (floor (- cells 13) 8))))
+         (waves (with-cells (wave-buttons editor) each))
+         (effects (with-cells (effect-buttons editor) each))
+         (rest (with-cells (list* (volume-field editor) (octave-field editor) (subseq (sfx-key-buttons editor) 0 2))
+                 '(14 13 7 9))))
+    (cond ((and low (< each 8))
+           (list waves effects rest))
+          ((< each 8)
+           (list (subseq waves 0 4) (append (nthcdr 4 waves) (list (list nil each)))
+                 (subseq effects 0 4) (nthcdr 4 effects) rest))
+          ((<= (row-cells (append effects rest)) (- cells 11))
+           (list (cons (first heads) waves) (cons (second heads) (append effects rest))))
+          (t (list (cons (first heads) waves) (cons (second heads) effects) rest)))))
+
+(defun wave-row-p (row)
+  (find-if #'wave-button-p row :key #'first))
+
+(defun place-rows (rows x y width narrow wave-height)
+  "Place ROWS under each other; in a NARROW window each fills WIDTH. Return the y below them."
+  (dolist (row rows y)
+    (setf y (place-row row x y width :height (if (wave-row-p row) wave-height (row-height)) :most (if narrow nil 1)))))
+
+(defun lay-out-sound (editor x y width height listed)
+  "The sound effect's panel and the brush's in the WIDTH by HEIGHT pixels at X, Y."
+  (let* ((gap (editor-gap)) (line (ui-line-height *ui*))
+         (left (+ x gap)) (room (max 1 (- width gap gap)))
+         (cells (floor room (ui-cell-width *ui*)))
+         (narrow (< cells 77))
+         (low (< height (* 28 line)))
+         (wave-height (if low (row-height) (max (row-height) (round (* 9/4 line)))))
+         (below (place-rows (sound-rows editor cells listed) left (+ y gap) room narrow (row-height)))
+         (notes-top (+ below (floor gap 2)))
+         (brush (brush-rows editor cells low))
+         (brush-height (place-rows brush left 0 room narrow wave-height))
+         (piano (piano-strip-height (- (+ y height) notes-top brush-height (* 4 gap))))
+         (foot (+ gap brush-height (if (plusp piano) (+ (floor gap 2) piano) 0) gap))
+         (foot-top (max notes-top (- (+ y height) foot)))
+         (notes-height (max 1 (- foot-top gap gap notes-top))))
+    (add-panel editor x y width (- foot-top gap y))
+    (add-panel editor x foot-top width (- (+ y height) foot-top))
+    (place-rows brush left (+ foot-top gap) room narrow wave-height)
+    (place (sfx-piano editor) left (max 0 (- (+ y height) gap piano)) room piano)
+    (place (sfx-editor-overview editor) left below room (max 1 (- (+ y height) gap below)))
+    (setf (sfx-area editor) (list left notes-top room notes-height))))
 
 (defmethod layout-editor ((editor sfx-editor) x y width height)
-  (let* ((margin (ui-cell-width *ui*))
-         (left (+ x margin))
-         (room (- width margin margin))
-         (right (+ left room))
-         (headings (sfx-headings editor))
-         (row1 (place-groups (list (with-cells (list (id-field editor) (overview-button editor) (speed-field editor)
-                                                     (loop-start-field editor) (loop-end-field editor)
-                                                     (play-button editor) (view-button editor))
-                                     (list 12 (key-button-cells (overview-button editor)) 13 16 11 10 10)))
-                             left (+ y margin) right (row-height)))
-         (row2 (place-groups (list (cons (list (first headings) (heading-cells (first headings)))
-                                         (with-cells (wave-buttons editor) (choice-width 8 room))))
-                             left row1 right (row-height)))
-         (row3 (place-groups (list (append (list (list (second headings) (heading-cells (second headings))))
-                                           (with-cells (effect-buttons editor) (choice-width 11 room))
-                                           (with-cells (list (volume-field editor) (octave-field editor)) '(14 13))
-                                           (key-button-group (sfx-key-buttons editor))))
-                             left row2 right (row-height)))
-         (top (+ row3 margin))
-         (below (- (+ y height) top margin))
-         (piano (piano-strip-height below)))
-    (place (sfx-piano editor) left (- (+ y height) margin piano) room piano)
-    (place (sfx-editor-overview editor) left row1 room (- (+ y height) margin row1))
-    (setf (sfx-area editor) (list left top room (- below (if (plusp piano) (+ piano margin) 0)))
-          (editor-widgets editor)
+  (forget-panels editor)
+  (let* ((gap (editor-gap))
+         (list-width (sounds-width width))
+         (listed (plusp list-width))
+         (top (+ y gap)) (tall (max 1 (- height gap gap)))
+         (left (+ x gap (if listed (+ list-width gap) 0)))
+         (outer (max 1 (- (+ x width) left gap))))
+    (lay-out-sound editor left top outer tall listed)
+    (when listed
+      (lay-out-sound-list editor (sfx-list-heading editor) (sfx-list editor)
+                          (list (new-sound-button editor) (overview-button editor)) (+ x gap) top list-width tall))
+    (setf (editor-widgets editor)
           (append (and (overview-shown editor) (list (sfx-editor-overview editor)))
-                  (list (id-field editor) (overview-button editor) (speed-field editor)
-                        (loop-start-field editor) (loop-end-field editor) (play-button editor)
-                        (view-button editor) (volume-field editor) (octave-field editor))
+                  (and listed (list (sfx-list-heading editor) (sfx-list editor) (new-sound-button editor)))
+                  (list (play-button editor) (id-field editor) (overview-button editor) (speed-field editor)
+                        (loop-start-field editor) (loop-end-field editor) (view-button editor)
+                        (volume-field editor) (octave-field editor))
                   (sfx-key-buttons editor)
-                  headings (wave-buttons editor) (effect-buttons editor)
-                  (and (plusp piano) (list (sfx-piano editor)))))))
+                  (and (>= (floor outer (ui-cell-width *ui*)) 78) (sfx-headings editor))
+                  (wave-buttons editor) (effect-buttons editor)
+                  (and (plusp (widget-height (sfx-piano editor))) (list (sfx-piano editor)))))))
 
 (defun piano-strip-height (room)
   "The piano's height when ROOM pixels are left below the widgets: three
@@ -96,11 +161,13 @@ less than it needs (see BAR-PARTS)."
   (let ((last (car (last (bar-parts editor)))))
     (+ (second last) (third last))))
 
+(defun pitch-top (top height pitch)
+  "The top of a bar of PITCH in a pitch band HEIGHT high from TOP."
+  (- (+ top height) (ceiling (* height (1+ pitch)) +pitches+)))
+
 (defun pitch-y (part pitch)
   "The top of a bar of PITCH in the pitch band PART, (part top height)."
-  (destructuring-bind (name top height) part
-    (declare (ignore name))
-    (- (+ top height) (ceiling (* height (1+ pitch)) +pitches+))))
+  (pitch-top (second part) (third part) pitch))
 
 (defun octave-lines (editor)
   "The line across the pitch band at each C, from C2 up, as (name y): a bar of a C reaches it."
@@ -203,19 +270,18 @@ band, from the top down, but where it would cover a word or a name above it."
 
 ;;; Drawing.
 
-(defun draw-loop-columns (editor sfx top height)
-  (when (loops-p sfx)
-    (let ((left (bars-left editor)) (column (column-width editor)))
-      (ui-fill-rect (+ left (* column (sfx-loop-start sfx))) top
-                    (* column (- (sfx-loop-end sfx) (sfx-loop-start sfx))) height :selection))))
+(defun draw-columns (editor from to top height colour)
+  "Fill the columns of notes FROM up to TO, over the HEIGHT pixels from TOP."
+  (let ((column (column-width editor)))
+    (ui-fill-rect (+ (bars-left editor) (* from column)) top (* column (- to from)) height colour)))
 
-(defun draw-note-bars (editor index note)
-  "Note INDEX's pitch and volume bars and its waveform and effect cells."
+(defun draw-note-bars (editor index note faded)
+  "Note INDEX's parts in the bands. FADED has each waveform's colour as it is under the notes."
   (let* ((column (column-width editor))
          (x (+ (bars-left editor) (* index column)))
          (bar (max 1 (- column 2))))
     (loop for (part top height) in (bar-parts editor)
-          do (draw-note-part part x top bar height note))))
+          do (draw-note-part part x top bar height note (svref faded (min 6 (second note)))))))
 
 (defun effect-label (effect width)
   "What the effect strip shows for EFFECT in columns WIDTH pixels wide: the
@@ -227,12 +293,18 @@ longest of those fits, else their numbers; every column the same way."
           ((fits-p :effect-short-names) (nth effect (msg-list :effect-short-names)))
           (t (princ-to-string effect)))))
 
-(defun draw-note-part (part x top width height note)
+(defun draw-pitch (x top width height pitch colour faded)
+  "PITCH as a cap in COLOUR on a FADED bar, in a pitch band HEIGHT high from TOP."
+  (draw-bar x top width height (/ (1+ pitch) +pitches+) faded)
+  (ui-fill-rect x (pitch-top top height pitch) width
+                (max 2 (floor height +pitches+)) colour))
+
+(defun draw-note-part (part x top width height note faded)
   "One part of a note's column in the bar view, WIDTH being its bar's width."
   (destructuring-bind (pitch wave volume effect) note
     (when pitch
       (case part
-        (:pitch (draw-bar x top width height (/ (1+ pitch) +pitches+) (wave-colour wave)))
+        (:pitch (draw-pitch x top width height pitch (wave-colour wave) faded))
         (:volume (draw-bar x top width height (/ volume 7) :accent))
         (:wave (ui-fill-rect x (+ top 2) width (- height 4) (wave-colour wave)))))
     (when (and (eq part :effect) (plusp effect))
@@ -240,13 +312,41 @@ longest of those fits, else their numbers; every column the same way."
 
 (defun draw-band-labels (editor)
   (loop for (text x y) in (band-labels editor)
-        do (ui-text text x y :color :dim)))
+        do (ui-label text x y :color :dim)))
 
 (defun draw-octave-lines (editor)
   (let ((left (bars-left editor))
         (width (* (column-width editor) +sfx-notes+)))
     (loop for (nil y) in (octave-lines editor)
           do (ui-fill-rect left y width 1 :border))))
+
+(defun draw-black-key-rows (editor)
+  "The rows of the pitch band where a piano's black keys are, a little lighter, as in a piano roll."
+  (destructuring-bind (part top height) (assoc :pitch (bar-parts editor))
+    (declare (ignore part))
+    (let ((row (floor height +pitches+)) (colour (mixed-color :panel :well 2/5)))
+      (when (>= row 4)
+        (loop for pitch below +pitches+
+              for y = (pitch-top top height pitch)
+              when (member (mod pitch 12) '(1 3 6 8 10))
+                do (ui-fill-rect (bars-left editor) y (* (column-width editor) +sfx-notes+) row colour))))))
+
+(defun draw-beat-lines (editor top height)
+  "A line before every fourth note, to count by."
+  (loop for note from 4 below +sfx-notes+ by 4
+        do (ui-fill-rect (+ (bars-left editor) (* note (column-width editor)) -1) top 1 height
+                         (if (zerop (mod note 8)) :border (mixed-color :border :well 1/2)))))
+
+(defun draw-bar-ground (editor sfx)
+  "What is behind the notes: the bands, the loop, the column of the cursor and the lines."
+  (let ((cursor (sfx-cursor editor)))
+    (loop for (part top height) in (bar-parts editor)
+          do (draw-columns editor 0 +sfx-notes+ top height :well)
+             (when (eq part :pitch) (draw-black-key-rows editor))
+             (when (and (loops-p sfx) (member part '(:pitch :volume)))
+               (draw-columns editor (sfx-loop-start sfx) (sfx-loop-end sfx) top height (mixed-color :selection :well 1/2)))
+             (draw-columns editor cursor (1+ cursor) top height (mixed-color :selection :well 7/10))
+             (draw-beat-lines editor top height))))
 
 (defun sounding-p (sfx)
   "True if SFX has a note that is not a rest."
@@ -268,27 +368,27 @@ longest of those fits, else their numbers; every column the same way."
       (loop for text in (empty-hint-lines editor)
             for y from (+ top (floor line 2)) by line
             while (<= (+ y line) (+ top height))
-            do (ui-text text x y :color :dim)))))
+            do (ui-label text x y :color :dim)))))
 
 (defun draw-bars (editor)
   (let ((sfx (edited-sfx editor))
         (data (sfx-note-data (edited-sfx editor)))
         (column (column-width editor))
         (left (bars-left editor))
-        (top (second (sfx-area editor))))
-    (loop for (part part-top part-height) in (bar-parts editor)
-          do (ui-fill-rect left part-top (* column +sfx-notes+) part-height :panel)
-             (when (member part '(:pitch :volume)) (draw-loop-columns editor sfx part-top part-height)))
+        (top (second (sfx-area editor)))
+        (faded (map 'vector (lambda (colour) (mixed-color colour :well 1/4)) *wave-colours*)))
+    (draw-bar-ground editor sfx)
     (draw-band-labels editor)
     (draw-octave-lines editor)
     (dotimes (index +sfx-notes+)
-      (draw-note-bars editor index (svref data index)))
+      (draw-note-bars editor index (svref data index) faded))
     (unless (sounding-p sfx)
       (draw-empty-sfx-hint editor))
     (ui-rect (+ left (* column (sfx-cursor editor))) top column (- (bars-bottom editor) top) :cursor)
     (let ((playing (playing-note editor)))
       (when playing
-        (ui-fill-rect (+ left (* column playing)) (- top 4) column 3 :ok)))))
+        (ui-fill-rect (+ left (* column playing)) top 2 (- (bars-bottom editor) top) :ok)
+        (draw-columns editor playing (1+ playing) top 3 :ok)))))
 
 ;;; The tracker view: one row of text a note, in two columns if they do not fit in one.
 
@@ -315,7 +415,7 @@ longest of those fits, else their numbers; every column the same way."
         (cell (ui-cell-width *ui*))
         (playing (playing-note editor)))
     (destructuring-bind (left top width height) (sfx-area editor)
-      (declare (ignore width height))
+      (ui-fill-rect left top width height :well)
       (multiple-value-bind (rows column-width) (tracker-layout editor)
         (dotimes (index +sfx-notes+)
           (multiple-value-bind (column row) (floor index rows)
@@ -359,18 +459,26 @@ longest of those fits, else their numbers; every column the same way."
 
 ;;; The whole editor.
 
-(defun draw-wave-keys (editor)
-  "A stripe of each waveform's bar colour along the foot of its button: the
-key to the bars' colours (item 141)."
-  (loop for button in (wave-buttons editor)
-        for wave from 0
-        do (ui-fill-rect (1+ (widget-x button)) (- (+ (widget-y button) (widget-height button)) 4)
-                         (- (widget-width button) 2) 3 (wave-colour wave))))
+(defmethod draw-widget ((button wave-button))
+  "The waveform's picture in the colour of its bars over its name, or in a
+low button its name on a stripe of that colour (item 141)."
+  (let* ((line (ui-line-height *ui*))
+         (height (widget-height button)) (width (widget-width button))
+         (x (widget-x button)) (y (widget-y button))
+         (wave (wave-button-wave button))
+         (picture (- height line 6)))
+    (cond ((< picture (* 3/5 line))
+           (call-next-method)
+           (ui-fill-rect (1+ x) (- (+ y height) 4) (- width 2) 3 (wave-colour wave)))
+          (t (draw-button-ground button :chosen (button-chosen-p button) :pressed (button-pressed button))
+             (draw-wave wave (+ x (floor width 8)) (+ y 6) (floor (* 3/4 width)) (- picture 3))
+             (let ((label (fit-label (button-text button) (- width 4))))
+               (ui-label label (+ x (floor (- width (label-pixels label)) 2)) (- (+ y height) line 2)))))))
 
 (defmethod draw-editor ((editor sfx-editor) x y width height)
-  (declare (ignore x width height))
+  (declare (ignore x y width height))
+  (draw-panels editor)
   (mapc #'draw-widget (remove (sfx-editor-overview editor) (editor-widgets editor)))
-  (draw-wave-keys editor)
   (if (eq (sfx-view editor) :bars)
       (draw-bars editor)
       (draw-tracker editor))

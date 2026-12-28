@@ -84,6 +84,22 @@ Tastene øverst på tastaturet bytter mellom dem:
 
 I alle editorene angrer **Ctrl-Z**, og **Ctrl-Y** gjør om igjen.
 
+I et bredt vindu har kodeeditoren **spillet og konsollen ved siden av koden**:
+
+- **▶** over spillet (eller **F9**) kjører spillet der, og en gang til gir en
+  pause. Knappene ved siden av kjører **ett bilde** om gangen (**F10**),
+  starter spillet **på nytt**, og viser det i **hele vinduet**.
+- Tastene går til én av de tre: koden, konsollen eller spillet. **Klikk** på
+  den du vil bruke, eller trykk **F8** for å gå til den neste. Når spillet har
+  tastene, er det en ramme rundt det, og **Esc** gir en pause.
+- Spillet går videre mens du skriver. Endre en funksjon og trykk
+  **Ctrl-Enter**, så ser du forskjellen med en gang. I konsollen under kan
+  du spørre om en variabel eller endre den mens spillet går.
+- **Ctrl-R** og **▶ Kjør** viser spillet i hele vinduet, som i de andre
+  fanene. Går det allerede ved siden av koden, starter det på nytt der.
+
+Er vinduet for smalt, vises bare koden.
+
 I kodeeditoren:
 
 - Navnene på spillets kodefiler står øverst. **Klikk** på et navn for å se
@@ -113,7 +129,8 @@ I kodeeditoren:
   **valgt** noe først, kjører Ctrl-Enter bare det: slik kan du prøve et
   kall inni en funksjon, eller se hva en variabel er, uten å gå til
   konsollen. Det koden **skriver ut** (med `print` eller `format`), vises
-  nederst under koden, og i konsollen som før. **Esc** tar det bort.
+  i konsollen ved siden av koden. Er det ikke plass til den, vises det
+  nederst under koden, og **Esc** tar det bort.
 - Parentesene er **fete** og har farge etter hvor dypt de står: de ytterste
   er gule, de neste oransje, så blå, grønne, rosa og lilla. To parenteser
   med samme farge på samme nivå hører sammen.
@@ -126,10 +143,11 @@ I kodeeditoren:
 
 ## Figurer (F3)
 
-Til venstre tegner du én figur, eller en blokk på opptil 4 ganger 4 figurer
-(«Blokk»). Med «Rutenett» på er det tynne linjer mellom punktene, så du ser
-hvor store de er. Ruter i svart og grått er farge 0: den er gjennomsiktig
-når spillet tegner figuren.
+På den store flaten tegner du én figur, eller en blokk på opptil 4 ganger 4
+figurer («Blokk»). Med «Rutenett» på er det tynne linjer mellom punktene, så du ser
+hvor store de er. Ruter i to gråfarger er farge 0: den er gjennomsiktig
+når spillet tegner figuren. «Ved siden av hverandre» viser figuren tre
+ganger tre, så du ser om bakke og vegger passer sammen.
 
 Arket med alle de 256 figurene ligger ved siden av, 16 på hver rad, slik
 spillet teller dem: figur 17 er den andre på den andre raden. Klikk på en
@@ -139,9 +157,10 @@ står nummeret på punktet og fargen under musa, og nummeret på figuren musa
 peker på i arket; fargene i paletten har nummeret sitt på seg. Det er de
 numrene du skriver i koden, som `(spr 17 x y)` og `(cls 1)`.
 
-Knappene under verktøyene speiler, snur, kopierer, klipper ut, limer inn
-og tømmer, det du har valgt eller hele figuren; hold musa over en knapp
-for å se tasten den har. Når du limer inn, følger det du kopierte med
+Knappene med bilder er først verktøyene, og etter dem de som speiler, snur,
+kopierer, klipper ut, limer inn og tømmer, det du har valgt eller hele
+figuren. Hold musa over en knapp for å se hva den gjør og tasten den har;
+på telefonen holder du fingeren på den. Når du limer inn, følger det du kopierte med
 musa til du trykker der det skal stå (Esc lar være). **Høyre museknapp**
 tar fargen under musa uansett verktøy, og knappen på siden av en
 pekepenn gjør det samme. Holder du **Shift** når du tegner et rektangel
@@ -150,9 +169,13 @@ eller en sirkel, blir den fylt; det blir den også med «Fylt» på.
 ## Kart (F4)
 
 Kartet er 128 ruter bredt og 64 høyt, og hver rute er en figur fra arket
-til høyre. Velg en figur i arket og legg den ut med «Plasser».
-«Viskelær» tar ruter bort, og med «Plasser» gjør **høyre museknapp** det
-samme. Hold musa over et verktøy for å se tasten det har.
+til høyre (i et smalt vindu ligger det nederst). Velg en figur i arket og
+legg den ut med blyanten. Viskelæret tar ruter bort, og med blyanten gjør
+**høyre museknapp** det samme. Hold musa over et verktøy for å se hva det
+gjør og tasten det har.
+
+Over arket ser du **hele kartet** i lite, med en ramme rundt den delen du
+arbeider med. Klikk i det for å gå dit, eller dra i det for å flytte deg.
 
 Du flytter deg rundt i kartet ved å dra med **midtre museknapp**, med
 høyre (når du ikke plasserer eller visker), eller med venstre mens du
@@ -167,7 +190,7 @@ kartet viser én skjerm i spillet. **Delete** tømmer det du har valgt, og
 
 Er noe tegnet over flere figurer, som et tre to figurer høyt, kan du legge
 det ut med ett trykk: dra over figurene i arket, så blir de et stempel.
-Musa viser stempelet blekt der det havner, og drar du med «Plasser»,
+Musa viser stempelet blekt der det havner, og drar du med blyanten,
 legges det ut ved siden av seg selv igjen og igjen. Dra med pipetten over
 kartet for å bruke en bit av det som stempel. **Ctrl-C** kopierer det du
 har valgt, og **Ctrl-V** gjør det til stempelet, så du legger det ut der

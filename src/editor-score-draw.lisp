@@ -70,19 +70,27 @@
           (key-button-group (subseq keys 7 9))
           (key-button-group (subseq keys 9)))))
 
+(defun palette-keys (editor)
+  "The buttons that always show: rest, sharp, flat and delete."
+  (subseq (score-key-buttons editor) 0 (length *palette-key-buttons*)))
+
+(defun palette-height ()
+  "The height of the buttons with notes on them: two rows, or little more than one of a finger's."
+  (max (row-height) (* 2 (+ 6 (ui-line-height *ui*)))))
+
 (defun score-rows (editor)
-  "The widgets shown, from the top: each row its height in button rows and
-its groups, a group a list of (widget cells)."
-  (let ((palette (subseq (score-key-buttons editor) 0 (length *palette-key-buttons*))))
+  "The widgets above the staves in a wide window, from the top: each row its
+height and its groups, a group a list of (widget cells)."
+  (let ((palette (palette-keys editor)))
     (append
-     (list (list 1
+     (list (list (row-height)
                  (with-cells (list (score-play-button editor) (score-field editor) (new-score-button editor))
                    '(10 13 12))
                  (with-cells (list (add-part-button editor) (tempo-field editor) (score-loop-toggle editor))
                    '(14 14 12))
                  (with-cells (list (more-toggle editor)) 9)))
-     (and (notes-more editor) (list (cons 1 (more-row editor))))
-     (list (list 2
+     (and (notes-more editor) (list (cons (row-height) (more-row editor))))
+     (list (list (palette-height)
                  (with-cells (tool-picks editor) 7)
                  (with-cells (append (length-toggles editor) (list (dot-toggle editor))) 6)
                  (with-cells (butlast palette) 6)
@@ -94,14 +102,42 @@ its groups, a group a list of (widget cells)."
         append (loop for group in groups append (mapcar #'first group))))
 
 (defun place-score-rows (editor x y right)
-  "Place the widgets above the staves (see SCORE-ROWS); return the y below them."
-  (loop for (rows . groups) in (score-rows editor)
-        do (setf y (place-groups groups x y right (* rows (row-height)))))
+  "Place the widgets above the staves (see SCORE-ROWS); return the y below
+them. A row a little too long is made narrower rather than broken in two."
+  (loop for (height . groups) in (score-rows editor)
+        for items = (reduce #'append groups)
+        for needed = (+ (* (ui-cell-width *ui*) (+ (length groups) (reduce #'+ items :key #'second)))
+                        (* 2 (length items)))
+        do (setf y (if (< (- right x) needed (* 5/4 (- right x)))
+                       (place-row items x y (- right x) :height height)
+                       (place-groups groups x y right height))))
   y)
 
+(defun place-tall-score-rows (editor x y width)
+  "Place the widgets above the staves in a window higher than it is wide:
+rows that fill WIDTH, so that few are needed and a finger hits what is in them."
+  (let ((palette (palette-keys editor)))
+    (flet ((fill-row (items height)
+             (setf y (place-row items x y width :height height :most nil))))
+      (fill-row (with-cells (list (score-play-button editor) (score-field editor) (new-score-button editor))
+                  '(10 13 12))
+                (row-height))
+      (fill-row (with-cells (list (add-part-button editor) (tempo-field editor) (score-loop-toggle editor)
+                                  (more-toggle editor))
+                  '(14 14 10 8))
+                (row-height))
+      (when (notes-more editor)
+        (setf y (place-groups (more-row editor) x y (+ x width) (row-height))))
+      (fill-row (append (with-cells (tool-picks editor) 7) (with-cells (butlast palette) 5) (with-cells (last palette) 7))
+                (palette-height))
+      (fill-row (with-cells (append (length-toggles editor) (list (dot-toggle editor))) 6)
+                (palette-height)))))
+
 (defun whole-systems (height system)
-  "How many systems SYSTEM pixels high are whole in a staves area HEIGHT pixels high."
-  (max 0 (floor (- height (staff-space)) system)))
+  "How many systems SYSTEM pixels high are whole in a staves area HEIGHT pixels
+high: there is a staff space above the first, and the one SYSTEM has below it
+is not needed under the last."
+  (max 0 (floor height system)))
 
 (defun score-piano-height (room system)
   "The piano's height when ROOM pixels are left below the widgets and a
@@ -126,14 +162,20 @@ pixels from LEFT, its white keys at most five cells wide."
 (defmethod layout-editor ((editor score-editor) x y width height)
   ;; The music is followed in EDITOR-UPDATE, before laying out, so the
   ;; systems drawn this frame hold the bar playing (items 144 and 160).
-  (let* ((cell (ui-cell-width *ui*))
-         (left (+ x cell))
-         (room (- width cell cell))
-         (below (place-score-rows editor left (+ y cell) (+ left room)))
-         (top (+ below cell))
-         (bottom (- (+ y height) cell))
+  (forget-panels editor)
+  (let* ((gap (editor-gap))
+         (left (+ x gap))
+         (room (max 1 (- width gap gap)))
+         (inner (max 1 (- room gap gap)))
+         (panel-top (+ y gap))
+         (below (+ gap (if (< width (* 4/5 height))
+                           (place-tall-score-rows editor (+ left gap) (+ panel-top gap) inner)
+                           (place-score-rows editor (+ left gap) (+ panel-top gap) (+ left gap inner)))))
+         (top (+ below gap))
+         (bottom (- (+ y height) gap))
          (piano (score-piano-height (- bottom top) (system-height (shown-score editor))))
-         (area (list left top room (- bottom top (if (plusp piano) (+ piano cell) 0)))))
+         (area (list left top room (max 1 (- bottom top (if (plusp piano) (+ piano gap) 0))))))
+    (add-panel editor left panel-top room (- below panel-top))
     (place-score-piano editor left bottom room piano)
     (setf (editor-widgets editor) (append (score-widgets editor) (and (plusp piano) (list (score-piano editor))))
           (notes-area editor) area)
@@ -145,7 +187,7 @@ pixels from LEFT, its white keys at most five cells wide."
     (let* ((score (shown-score editor))
            (ranges (system-ranges score width))
            (tall (system-height score))
-           (visible (max 1 (floor (- height (staff-space)) tall)))
+           (visible (max 1 (whole-systems height tall)))
            (first (keep-in-view editor ranges visible))
            (shown (max 0 (ceiling (- height (staff-space)) tall))))   ; the last one perhaps cut off
       (setf (notes-top editor) first
@@ -286,10 +328,9 @@ are laid out with it."
     (loop for part in parts
           for index from 0
           for top = (staff-top system index)
-          do (ui-text (staff-name-text part)
-                      (- left (names-width)) (- (position-y top 4) (floor (ui-line-height *ui*) 2))
-                      :color (if (= index (notes-part editor)) *score-cursor* *ink*)
-                      :style (if (= index (notes-part editor)) :bold :regular))
+          do (ui-label (staff-name-text part)
+                       (+ (- left (names-width)) (editor-gap)) (- (position-y top 4) (floor (ui-line-height *ui*) 2))
+                       :color (if (= index (notes-part editor)) *score-cursor* *ink*))
              (draw-staff-lines left right top)
              (draw-clef (part-clef part) (+ left (round (* 3 space) 2)) top)
              (draw-key-signature (score-key score) (part-clef part) (+ left (* 4 space)) top)
@@ -460,7 +501,7 @@ own head, where a press takes hold of it, nor while a press lasts."
           (when (<= (+ y (* line (length lines))) (+ top height))
             (loop for text in lines
                   for text-y from y by line
-                  do (ui-text text (+ left (names-width)) text-y :color *score-hint*))))))))
+                  do (ui-label text (+ left (names-width)) text-y :color *score-hint*))))))))
 
 (defun draw-score-cursor (editor score)
   "A frame round the sixteenths the next note covers, on the staff at the cursor."
@@ -538,6 +579,7 @@ whether it is tied to the next."
 
 (defmethod draw-editor ((editor score-editor) x y width height)
   (declare (ignorable x y width height))
+  (draw-panels editor)
   (mapc #'draw-widget (editor-widgets editor))
   (let ((score (shown-score editor)))
     (destructuring-bind (left top area-width area-height) (notes-area editor)

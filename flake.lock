@@ -49,11 +49,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798411356,
-        "narHash": "sha256-mZ/wg8LgUTdI8gSHkffzlLX+w7TUtGZkc36+vbs+FSY=",
+        "lastModified": 1798460538,
+        "narHash": "sha256-faLc5Mp/tL1r7QUYreGBHP2XbypwiyuaN6DwhTHSFW8=",
         "owner": "ToreAad",
         "repo": "raclette",
-        "rev": "187a9991a709dc01b52296a2238534b3cdf7e1ce",
+        "rev": "1f7afa7ecf30705e04dd48ca2dfa605e2701486b",
         "type": "github"
       },
       "original": {

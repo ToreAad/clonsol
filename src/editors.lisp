@@ -10,9 +10,27 @@
    (focus :initform nil :accessor editor-focus)
    (pressed :initform nil :accessor editor-pressed)
    (hovered :initform nil :accessor editor-hovered)  ; the widget the pointer was last over
+   (panels :initform '() :accessor editor-panels)    ; the panels drawn under the widgets, as rectangles
    (help :initform nil :accessor editor-help-shown)  ; the key help ? shows is open
    (shown-cart :initform :none :accessor editor-shown-cart)) ; the name of the cart it last showed, nil for none
   (:documentation "An editor in a tab. Subclasses lay out widgets and draw their content."))
+
+;;; Panels: an editor's widgets stand on a few panels, each for one thing,
+;;; on the darker background. The layout places them; they do nothing.
+
+(defun forget-panels (editor)
+  "Begin a new layout of EDITOR, with no panels."
+  (setf (editor-panels editor) '()))
+
+(defun add-panel (editor x y width height)
+  "Let EDITOR have a panel at X, Y."
+  (push (list x y (max 0 width) (max 0 height)) (editor-panels editor)))
+
+(defun draw-panels (editor)
+  (dolist (panel (editor-panels editor))
+    (destructuring-bind (x y width height) panel
+      (ui-fill-rect x y width height :panel)
+      (ui-rect x y width height :border))))
 
 ;;; Content areas (item 161): where an editor shows and edits its own
 ;;; content, such as the sprite canvas, the map or the staves. Each is a
@@ -237,9 +255,9 @@ another than it last showed (EDITOR-CART-OPENED); nil for the console."
 ;;; Layout of the shell: a bar of tabs and the run button, then the tab's content.
 
 (defun bar-row-height ()
-  "The height of a row of the tab bar: a row of widgets, so a line and a
-little room for the mouse and two lines for a pen or a finger (item 190)."
-  (row-height))
+  "The height of a row of the tab bar: nearly two lines for the mouse, and as
+a row of widgets, two lines, for a pen or a finger (item 190)."
+  (max (row-height) (round (* 19/10 (ui-line-height *ui*)))))
 
 (defun tab-bar-height ()
   "The height of the tab bar: one row, or two in a window too narrow for one
@@ -264,7 +282,7 @@ for (item 044): every widget label and status line is whole at this width.")
   "TEXT on the status row at X, Y, on as many lines as WIDTH pixels need (DRAW-STATUS)."
   (loop for line in (status-lines text width)
         for line-y from (+ y 2) by (ui-line-height *ui*)
-        do (ui-text line x line-y :color :dim)))
+        do (ui-label line x line-y :color :dim)))
 
 (defun tab-label-text (tab key)
   "TAB's label in the tab bar, after its KEY, or alone when KEY is nil."
@@ -328,15 +346,16 @@ look now and then found a change made outside them (item 113)."
   (and *cart* (cart-dirty *cart*)))
 
 (defun bar-button-colour (name)
-  "Run is green; undo and redo are dim when there is nothing to undo or
-redo, save when nothing is unsaved; ? is marked while the help shows."
+  "Run is dark, on its own bright ground; undo and redo are dim when there is
+nothing to undo or redo, save when nothing is unsaved; ? is marked while the
+help shows."
   (let* ((editor (and (not (eq *tab* :console)) (tab-editor *tab*)))
          (stack (and editor (editor-undo editor))))
     (case name
-      (:run :ok)
-      (:undo (if (can-undo-p stack) :text :dim))
-      (:redo (if (can-redo-p stack) :text :dim))
-      (:save (if (cart-unsaved-p) :text :dim))
+      (:run :well)
+      (:undo (if (can-undo-p stack) :text :off))
+      (:redo (if (can-redo-p stack) :text :off))
+      (:save (if (cart-unsaved-p) :text :off))
       (:help (if (tab-help-shown-p) :accent :text)))))
 
 (defun open-game-label ()
@@ -419,44 +438,89 @@ name, and the buttons in the longest form that leaves it its room."
       (msg :window-title-cart (cart-name *cart*) (cart-unsaved-p))
       (msg :window-title)))
 
+(defun draw-tab-label (tab label x width row)
+  "TAB in the tab bar's first row of height ROW, in WIDTH pixels from X: its
+name, on the ground of the panels with a line in the accent colour while it
+is the one shown, and small after it its key, if it is in LABEL."
+  (let* ((chosen (eq tab *tab*))
+         (name (tab-label tab))
+         (key (subseq label 0 (search name label)))
+         (key (string-trim " " key))
+         (small (* 7/10 (ui-size *ui*)))
+         (gap (if (string= key "") 0 (floor (ui-cell-width *ui*) 2)))
+         (used (+ (label-pixels name) gap (label-pixels key :size small)))
+         (left (+ x (max 0 (floor (- width used) 2))))
+         (top (floor (- row (ui-line-height *ui*)) 2)))
+    (cond (chosen (ui-round-rect (+ x 2) 3 (- width 4) (- row 6) :color :panel)
+                  (ui-fill-rect left (- row 5) used 2 :accent))
+          ((bar-hot-p x width 0 row) (ui-round-rect (+ x 2) 3 (- width 4) (- row 6) :color :control)))
+    (ui-label key (+ gap (ui-label name left top :color (if chosen :text :dim))) top :color :dim :size small)))
+
+(defun bar-hot-p (x width top height)
+  "True while the mouse is on this part of the tab bar."
+  (and *input* (eq (pointer-kind) :mouse)
+       (<= x (in-window-x *input*) (+ x width -1))
+       (<= top (in-window-y *input*) (+ top height -1))))
+
+(defun draw-bar-button (name label x width top row)
+  "Button NAME of the tab bar in WIDTH pixels from X, in the row of height
+ROW at TOP: its icon, and the words LABEL has after its sign. Run stands on
+the accent colour: it is what one comes back to."
+  (let* ((words (string-trim " ↩↪↓▶" label))
+         (icon (and (getf *icons* name) (icon-pixels)))
+         (gap (if (and icon (string/= words "")) (floor (ui-cell-width *ui*) 2) 0))
+         (used (+ (or icon 0) gap (label-pixels words)))
+         (left (+ x (max 0 (floor (- width used) 2))))
+         (colour (bar-button-colour name)))
+    (cond ((eq name :run) (ui-round-rect (+ x 2) (+ top 4) (- width 6) (- row 8) :color :accent))
+          ((bar-hot-p x width top row) (ui-round-rect (+ x 1) (+ top 4) (- width 2) (- row 8) :color :control)))
+    (when icon
+      (draw-icon name left (+ top (floor (- row icon) 2)) icon colour))
+    (ui-label words (+ left (or icon 0) gap) (+ top (floor (- row (ui-line-height *ui*)) 2)) :color colour)))
+
+(defun draw-bar-name (name x width top row)
+  "The open game's NAME in the tab bar."
+  (when (bar-hot-p x width top row)
+    (ui-round-rect x (+ top 4) width (- row 8) :color :control))
+  (let ((words (string-trim " " name)))
+    (ui-label words (+ x (max 0 (floor (- width (label-pixels words)) 2)))
+              (+ top (floor (- row (ui-line-height *ui*)) 2)) :color (if *cart* :text :dim))))
+
 (defun draw-tab-bar ()
   "The tabs, the open game's name, and the buttons at the right end, as
 BAR-PLAN fits them in the window's width; in a window too narrow for that,
 the tabs in one row and the name and the buttons in a second
-(TWO-ROW-BAR-PLAN). What is drawn is kept as (name x0 x1 y0 y1) for the
-pointer."
-  (let* ((columns (floor (ui-width *ui*) (ui-cell-width *ui*)))
+(TWO-ROW-BAR-PLAN). Each has the room its characters take in cells, and its
+label in the middle of that. What is drawn is kept as (name x0 x1 y0 y1) for
+the pointer."
+  (let* ((cell (ui-cell-width *ui*))
+         (columns (floor (ui-width *ui*) cell))
          (rows (bar-rows columns))
          (row (bar-row-height))
-         (height (* rows row))
          (second-top (* (1- rows) row))
-         (inset (floor (- row (ui-line-height *ui*)) 2))
-         (cell (ui-cell-width *ui*))
          (x 0))
-    (destructuring-bind (tabs buttons name) (if (= rows 1) (bar-plan columns) (two-row-bar-plan columns))
-      (ui-fill-rect 0 0 (ui-width *ui*) height :panel)
-      (setf (seat-tab-rects *seat*) '())
-      (loop for (tab label) in tabs
-            for width = (* cell (length label))
-            do (when (eq tab *tab*) (ui-fill-rect x 0 width row :selection))
-               (ui-text label x inset :color (if (eq tab *tab*) :text :dim))
-               (push (list tab x (+ x width) 0 row) (seat-tab-rects *seat*))
-               (incf x width))
-      (let ((left (- (ui-width *ui*) (* cell (labels-columns buttons)))))
-        (when name
-          (let* ((width (* cell (length name)))
-                 ;; In the middle of the room between the tabs and the
-                 ;; buttons; at the left of a row of its own.
-                 (name-x (if (= rows 1) (max x (floor (- (+ x left) width) 2)) 0)))
-            (ui-text name name-x (+ second-top inset) :color (if *cart* :accent :dim))
-            (push (list :games name-x (+ name-x width) second-top height) (seat-tab-rects *seat*))))
-        (loop for (name label) in buttons
+    (setf (seat-tab-rects *seat*) '())
+    (flet ((keep (name x width top)
+             (push (list name x (+ x width) top (+ top row)) (seat-tab-rects *seat*))))
+      (destructuring-bind (tabs buttons name) (if (= rows 1) (bar-plan columns) (two-row-bar-plan columns))
+        (loop for (tab label) in tabs
               for width = (* cell (length label))
-              do (ui-text label left (+ second-top inset) :color (bar-button-colour name))
-                 (push (list name left (+ left width) second-top height) (seat-tab-rects *seat*))
-                 (incf left width)))
-      (when (= rows 2) (ui-fill-rect 0 (1- row) (ui-width *ui*) 1 :border))
-      (ui-fill-rect 0 (1- height) (ui-width *ui*) 1 :border))))
+              do (draw-tab-label tab label x width row)
+                 (keep tab x width 0)
+                 (incf x width))
+        (let ((left (- (ui-width *ui*) (* cell (labels-columns buttons)))))
+          (when name
+            (let* ((width (* cell (length name)))
+                   ;; In the middle of the room between the tabs and the
+                   ;; buttons; at the left of a row of its own.
+                   (name-x (if (= rows 1) (max x (floor (- (+ x left) width) 2)) 0)))
+              (draw-bar-name name name-x width second-top row)
+              (keep :games name-x width second-top)))
+          (loop for (name label) in buttons
+                for width = (* cell (length label))
+                do (draw-bar-button name label left width second-top row)
+                   (keep name left width second-top)
+                   (incf left width)))))))
 
 (defun bar-hit (rects x y)
   "The name of the tab or button of the tab bar's RECTS at X, Y, or nil."
@@ -465,19 +529,24 @@ pointer."
                       (and (<= x0 x x1) (<= y0 y) (< y y1))))
                   rects)))
 
-(defun half-line ()
-  (let ((height (ui-line-height *ui*)))
-    (round height 2)))
-
 (defun draw-mouse-cursor ()
-  "An arrow in the console's colours where the mouse is; none for a finger,
-which points for itself (item 092)."
+  "An arrow with a dark edge, seen on every colour, where the mouse is; none
+for a finger, which points for itself (item 092)."
   (unless (eq (pointer-kind) :touch)
-    (let ((x (round (in-window-x *input*))) (y (round (in-window-y *input*)))
-          (size (max 8 (half-line))))
-      (dotimes (i size)
-        (ui-line x (+ y i) (+ x (floor i 2)) (+ y i) (if (< i 2) :text :cursor)))
-      (ui-line x y x (+ y size) :text))))
+    (let ((x (1- (round (in-window-x *input*)))) (y (1- (round (in-window-y *input*))))
+          (size (max 16 (ui-line-height *ui*))))
+      (draw-icon :arrow x y size :text)
+      (draw-icon :arrow-edge x y size :well))))
+
+(defun draw-console-tab (top bottom)
+  "The console in a panel, from TOP to BOTTOM."
+  (let* ((gap (editor-gap))
+         (width (max 1 (- (ui-width *ui*) gap gap)))
+         (height (max 1 (- bottom top gap gap))))
+    (ui-fill-rect gap (+ top gap) width height :panel)
+    (ui-rect gap (+ top gap) width height :border)
+    (draw-console *console* :left (* 2 gap) :width (max 1 (- width gap gap))
+                            :top-y (+ top gap gap) :bottom-y (- bottom gap gap))))
 
 (defun draw-tab (top)
   "The current tab from TOP down to the window's bottom: its content, its
@@ -487,7 +556,7 @@ restart panel under itself (item 189)."
   (let* ((bottom (max top (- (ui-height *ui*) (status-height))))
          (height (- bottom top)))
     (if (eq *tab* :console)
-        (draw-console *console* :top-y top :bottom-y bottom)
+        (draw-console-tab top bottom)
         (let ((editor (tab-editor *tab*)))
           (layout-editor editor 0 top (ui-width *ui*) height)
           (draw-editor editor 0 top (ui-width *ui*) height)))
@@ -545,12 +614,11 @@ status line, and for the notice while one shows."
         (width (status-width (ui-width *ui*))))
     (setf (seat-status-top *seat*) top)
     (when (> height 4)
-      (ui-fill-rect 0 top (ui-width *ui*) height :panel)
-      (ui-fill-rect 0 top (ui-width *ui*) 1 :border)
+      (ui-fill-rect 0 top (ui-width *ui*) height :background)
       (if (notice)
           (loop for line in (status-lines (notice) width)
                 for y from (+ top 2) by (ui-line-height *ui*)
-                do (ui-text line left y :color (if (seat-notice-sticky *seat*) :warning :accent)))
+                do (ui-label line left y :color (if (seat-notice-sticky *seat*) :warning :accent)))
           (draw-status-row (tab-status) left top width)))))
 
 (setf *enter-seat-hook* 'layout-shell)
@@ -605,8 +673,8 @@ status line, and for the notice while one shows."
          (lines (help-lines key (- width (* 2 margin) (* 2 cell))))
          (box-width (- width (* 2 margin)))
          (box-height (min (- height (* 2 margin)) (* line (+ 2 (length lines))))))
-    (ui-fill-rect (+ left margin) (+ top margin) box-width box-height :panel)
-    (ui-rect (+ left margin) (+ top margin) box-width box-height :accent)
+    (ui-fill-rect (+ left margin) (+ top margin) box-width box-height :control)
+    (ui-rect (+ left margin) (+ top margin) box-width box-height :border)
     (with-ui-clip ((+ left margin) (+ top margin) box-width box-height)
       (loop for text in lines
             for y from (+ top margin line) by line
@@ -720,7 +788,11 @@ redraws."
 (defun run-key ()
   "Ctrl-R and ▶ Kjør: run the open cart, or say that none is open (item 127)."
   (if *cart*
-      (run-open-cart)
+      ;; A game that runs beside its code starts again there.
+      (let ((there (and *game-beside* (eq *mode* :game))))
+        (run-open-cart)
+        (when (eq *mode* :game)
+          (setf *game-beside* there)))
       (show-notice (msg :no-cart))))
 
 (defun save-key ()

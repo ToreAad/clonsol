@@ -207,15 +207,24 @@ if given, is what pressed it: :mouse, :pen or a finger (:touch)."
 
 ;;; The game API.
 
+(defvar *game-deaf* nil
+  "True while a game beside the code runs without having the keys: then no
+button is held for it, and the mouse is not pressed (src/beside.lisp).")
+
+(defun button-frames (player button)
+  "The frames PLAYER has held BUTTON, as the game hears it."
+  (let ((frames (aref (in-frames *input*) (player-index player) (button-index button))))
+    (if *game-deaf* 0 frames)))
+
 (defun btn (button &optional (player 0))
   "True while BUTTON (:left :right :up :down :a or :b) is held by PLAYER."
   (safe-point)
-  (plusp (aref (in-frames *input*) (player-index player) (button-index button))))
+  (plusp (button-frames player button)))
 
 (defun btnp (button &optional (player 0))
   "True in the frame BUTTON is pressed, then repeatedly while it is held."
   (safe-point)
-  (let ((frames (aref (in-frames *input*) (player-index player) (button-index button))))
+  (let ((frames (button-frames player button)))
     (and (plusp frames) (repeat-tick-p frames (in-fps *input*)))))
 
 (defun window->game (input wx wy)
@@ -236,6 +245,7 @@ if given, is what pressed it: :mouse, :pen or a finger (:touch)."
   "True while mouse button N is held: 1 left, 2 middle, 3 right. A button
 pressed and released between two frames counts as held for one frame."
   (and (<= 1 n 8)
+       (not *game-deaf*)
        (logbitp (1- n) (logior (in-mouse-buttons *input*)
                                (in-frame-mouse-pressed *input*)))))
 
@@ -245,15 +255,15 @@ pressed and released between two frames counts as held for one frame."
 
 (defun mouse-buttonp (&optional (n 1))
   "True in the frame mouse button N is pressed, however short the press."
-  (and (<= 1 n 8) (logbitp (1- n) (in-frame-mouse-pressed *input*))))
+  (and (<= 1 n 8) (not *game-deaf*) (logbitp (1- n) (in-frame-mouse-pressed *input*))))
 
 (defun mouse-wheel ()
   "Wheel steps in the last frame, positive away from the user."
-  (in-frame-wheel *input*))
+  (if *game-deaf* 0 (in-frame-wheel *input*)))
 
 (defun mouse-wheel-x ()
   "Sideways wheel steps in the last frame, positive to the right (item 139)."
-  (in-frame-wheel-x *input*))
+  (if *game-deaf* 0 (in-frame-wheel-x *input*)))
 
 ;;; For the console and editors: keys, chords and typed text.
 

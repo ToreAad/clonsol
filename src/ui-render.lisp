@@ -64,16 +64,23 @@ has them."
   "The font size that fits about 45 lines of code in WINDOW-HEIGHT pixels."
   (clamp-font-size (/ window-height 45 4/3)))
 
-;;; Theme: UI colours are palette colours, named by role.
+;;; Theme: UI colours named by role. Text and marks are palette colours; the
+;;; surfaces are shades around the palette's night blue, close enough to each
+;;; other to stay in the background: (:rgb value).
 
 (defparameter *default-theme*
-  '(:background 1 :panel 0 :border 5 :text 7 :dim 6 :selection 2 :cursor 10
-    :accent 12 :error 8 :warning 9 :ok 11 :comment 6 :string 11 :number 14
+  '(:background (:rgb #x12152c) :panel 1 :well (:rgb #x0c0e1d) :border (:rgb #x343a63) :off (:rgb #x656c9c)
+    :control (:rgb #x2b3159) :control-hot (:rgb #x3b4376) :selection (:rgb #x28537b)
+    :text 7 :dim (:rgb #x9aa0c2) :cursor 10
+    :accent 12 :error 8 :warning 9 :ok 11 :comment (:rgb #x8f95b8) :string 11 :number 14
     ;; Parentheses by depth (item 186): yellow and orange first, which no
     ;; other code is written in, so the outermost levels stand apart from
     ;; names, strings and numbers.
     :keyword 13 :definition 12 :parens (10 9 12 11 14 13))
-  "Theme roles and the palette colours they use.")
+  "Theme roles and their colours. :background is behind everything, :panel
+under a group of widgets, :well where something is drawn or played, :control
+a button, :control-hot while the pointer is on it, and :off what cannot be
+chosen now.")
 
 ;;; The UI context: a renderer, its size, the fonts and their atlases.
 
@@ -91,11 +98,13 @@ has them."
 (defvar *ui* nil "The UI context drawn on.")
 
 (defun ui-color-rgb (designator &optional (ui *ui*))
-  "The 24-bit colour for DESIGNATOR: a theme role keyword or a palette index."
+  "The 24-bit colour for DESIGNATOR: a theme role keyword, a palette index or (:rgb value)."
   (let ((value (if (keywordp designator)
                    (getf (ui-theme ui) designator 7)
                    designator)))
-    (color-rgb (if (integerp value) (logand value 15) 7))))
+    (cond ((integerp value) (color-rgb (logand value 15)))
+          ((and (consp value) (eq (first value) :rgb)) (second value))
+          (t (color-rgb 7)))))
 
 (defun ui-color (designator &optional (ui *ui*))
   "The colour for DESIGNATOR as raclette has it."
@@ -239,6 +248,110 @@ with BACKGROUND, fill the cells first. Returns the x after the text."
                     :font font :size (ui-size ui) :advance (ui-cell-width ui)))
     (+ x width)))
 
+;;; Labels: the words on buttons, tabs and panels, in raclette's proportional
+;;; font. Code, the console and whatever stands in columns keep to the cells.
+;;; A label is no wider than its characters' cells but for a row of the widest
+;;; letters, so room counted in cells holds it.
+
+(defun label-size (size)
+  "The font size a label has where text in cells has SIZE: a whole number,
+at which letters are sharpest and drawn quickest."
+  (max 1 (round (* 0.96 size))))
+
+(defun label-font (char)
+  "The font CHAR of a label is drawn in: the proportional one, or that of the cells for a sign it lacks."
+  (if (or (char<= #\Space char #\~) (rl:font-covers-p rl:*font* char))
+      rl:*font*
+      (getf (ui-fonts *ui*) :regular)))
+
+(defun label-runs (string)
+  "STRING as (font start end) for each part of it that one font draws."
+  (let ((runs '()))
+    (loop for char across string
+          for i from 0
+          for font = (label-font char)
+          do (if (and runs (eq font (first (first runs))))
+                 (setf (third (first runs)) (1+ i))
+                 (push (list font i (1+ i)) runs)))
+    (nreverse runs)))
+
+(defun label-pixels (string &key (size (ui-size *ui*)))
+  "The width of STRING as UI-LABEL draws it, in whole pixels."
+  (ceiling (loop for (font start end) in (label-runs string)
+                 sum (rl:text-width string :font font :size (label-size size) :start start :end end))))
+
+(defun ui-label (string x y &key (color :text) (size (ui-size *ui*)))
+  "Draw STRING as a label in the line of text whose top left is at X, Y;
+return the x after it."
+  (let ((size (label-size size)) (x (round x)) (line (ui-line-height *ui*)))
+    (drawing ()
+      (loop for (font start end) in (label-runs string)
+            for top = (+ (round y) (/ (- line (rl:line-height :font font :size size)) 2))
+            do (setf x (rl:draw-text string x top (ui-color color)
+                                     :font font :size size :start start :end end))))
+    x))
+
+(defun fit-label (string width)
+  "STRING, or as much of its beginning as is no wider than WIDTH pixels, with … after it."
+  (if (<= (label-pixels string) width)
+      string
+      (loop for end from (1- (length string)) downto 1
+            for text = (concatenate 'string (string-right-trim " " (subseq string 0 end)) "…")
+            when (<= (label-pixels text) width) return text
+            finally (return ""))))
+
+;;; Rounded shapes and icons, with smooth edges.
+
+(defun ui-round-rect (x y width height &key (color :control) outline (radius (corner-radius)))
+  "A rectangle with round corners, filled, or with OUTLINE, a thickness, only its edge."
+  (when (and (plusp width) (plusp height))
+    (drawing ()
+      (rl:draw-rectangle (round x) (round y) (round width) (round height) (ui-color color)
+                         :radius (min radius (/ width 2) (/ height 2)) :outline outline))))
+
+(defun corner-radius ()
+  "How round the corners of buttons are."
+  (max 2 (round (ui-line-height *ui*) 4)))
+
+(defun ui-smooth-line (points &key (color :text) (thickness 2))
+  "A line through POINTS, a list of x y x y ..., with smooth edges."
+  (drawing () (rl:draw-lines points (ui-color color) :thickness thickness)))
+
+(defun ui-ellipse (x y radius-x radius-y &key (color :text) outline)
+  "An ellipse around X, Y with smooth edges, filled, or with OUTLINE, a thickness, only its edge."
+  (drawing () (rl:draw-ellipse x y radius-x radius-y (ui-color color) :outline outline)))
+
+(defun mixed-color (color ground part)
+  "A colour PART, from 0 to 1, of the way from GROUND to COLOR."
+  (let ((above (ui-color-rgb color)) (below (ui-color-rgb ground)))
+    (flet ((mix (place)
+             (let ((from (ldb (byte 8 place) below))
+                   (to (ldb (byte 8 place) above)))
+               (ash (+ from (round (* part (- to from)))) place))))
+      (list :rgb (+ (mix 16) (mix 8) (mix 0))))))
+
+(defun draw-shape (shape color)
+  "Draw SHAPE, one part of an icon (icons.lisp), in the icon's own units."
+  (destructuring-bind (kind . places) shape
+    (ecase kind
+      (:line (rl:draw-lines places color :thickness 1.8))
+      (:box (destructuring-bind (x y width height) places
+              (rl:draw-rectangle x y width height color :radius 1.5 :outline 1.8)))
+      (:block (destructuring-bind (x y width height) places
+                (rl:draw-rectangle x y width height color)))
+      (:ring (destructuring-bind (x y radius &optional (start 0) (end 360)) places
+               (rl:draw-circle x y radius color :outline 1.8 :start start :end end)))
+      (:dot (destructuring-bind (x y radius) places
+              (rl:draw-circle x y radius color)))
+      (:triangle (apply #'rl:draw-triangle (append places (list color)))))))
+
+(defun ui-shapes (shapes x y size &optional (color :text))
+  "Draw SHAPES, which are made for a square of 20 by 20, SIZE pixels wide with the top left at X, Y."
+  (drawing ()
+    (rl:with-transform (:x (round x) :y (round y) :scale (/ size 20.0))
+      (dolist (shape shapes)
+        (draw-shape shape (ui-color color))))))
+
 (defun ui-text-runs (runs x y)
   "Draw RUNS, a list of (string color &optional style), one after another
 from pixel X, Y; return the x after the last."
@@ -308,9 +421,10 @@ X, Y, its colours multiplied by TINT."
 ;;; draws the sheet with colour 0 transparent over a checker, and lines
 ;;; between the pixels that show on every colour without standing out.
 
-(defparameter *checker-rgb* '(#x000000 #x3a3a3a)
-  "The checker's two colours: black and a grey that is no palette colour,
-so the checker is never taken for pixels drawn.")
+(defparameter *checker-rgb* '(#x3a3e57 #x464b68)
+  "The checker's two colours: greys that are no palette colour and lighter
+than its dark ones, so neither the checker is taken for pixels drawn nor
+dark pixels for the checker.")
 
 (defparameter *checker-squares* 512 "Squares across and down the checker canvas.")
 

@@ -23,7 +23,7 @@
   ;; note playing changes, not every frame.
   (with-music-editor (editor)
     (arrange editor)
-    (sfx-keys editor :up :space)
+    (sfx-keys editor :left :space)
     (is-true (clonsol::music-playing editor))
     (is (equal (clonsol::msg :stop-button) (clonsol::button-text (clonsol::music-play-button editor))))
     (clonsol::editor-update editor)
@@ -48,7 +48,7 @@
 (test a-playing-editor-notices-the-end-of-the-music
   (with-music-editor (editor)
     (arrange editor)
-    (sfx-keys editor :up :space)
+    (sfx-keys editor :left :space)
     (clonsol:music-stop)
     (audio-samples 512)
     (clonsol::editor-update editor)

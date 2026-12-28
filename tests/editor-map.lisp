@@ -227,7 +227,8 @@
             (is (<= (+ (clonsol::widget-y picker) (clonsol::widget-height picker)) 770))
             (push (clonsol::sprite-cell-size picker) sizes)))))
     (setf sizes (reverse sizes))
-    (is (< (first sizes) (second sizes) (third sizes)) "larger in a wider window: ~A" sizes)
+    (is (< (first sizes) (second sizes)) "larger in a wider window: ~A" sizes)
+    (is (>= (third sizes) 20) "and still large where the whole sheet shows under the whole map: ~A" sizes)
     (is (>= (second sizes) 24) "at 1280 by 800 a tile to choose is ~D pixels" (second sizes))))
 
 (defmacro with-laid-out-map ((editor &key (width 900) (height 600)) &body body)
@@ -371,7 +372,7 @@
       (declare (ignore width height))
       (let ((pixels (clonsol::read-ui-pixels))
             (size (clonsol::tile-pixels editor))
-            (dim (clonsol::color-rgb (getf clonsol::*default-theme* :dim))))
+            (dim (clonsol::ui-color-rgb :dim)))
         (is (= dim (ui-pixel pixels (+ left (* 12 size)) (+ top 5))) "at map tile 16")
         (is (/= dim (ui-pixel pixels (+ left (* 11 size)) (+ top 5))) "not at tile 15")
         (setf (clonsol::toggle-value (clonsol::screens-toggle editor)) nil)
@@ -503,9 +504,10 @@
       (setf (aref clonsol::*sheet* 8) 11 (aref clonsol::*sheet* 16) 12) ; sprites 1 and 2, top left
       (clonsol:mset 2 1 1)
       (counting-calls (copies clonsol::draw-canvas-region
-                              :when (lambda (canvas &rest rest)
-                                      (declare (ignore rest))
-                                      (eq canvas (clonsol::ui-canvas :map 1024 512))))
+                              :when (lambda (canvas x y width &rest rest)
+                                      (declare (ignore x y rest))
+                                      ;; Not the whole map at the side, which is all of the canvas.
+                                      (and (eq canvas (clonsol::ui-canvas :map 1024 512)) (< width 1024))))
         (clonsol::draw-editor editor 0 30 900 570)
         (is (= 1 copies) "one copy for the map view"))
       (is (= (clonsol::color-rgb 11) (map-view-pixel editor 2 1)))
@@ -555,3 +557,35 @@
         (multiple-value-bind (across down) (clonsol::visible-tiles editor)
           (is (= across (ceiling width 48)))
           (is (= down (ceiling height 48))))))))
+
+;;; The panels (the redesign of the editors): the whole map at the side.
+
+(test a-press-on-the-whole-map-takes-the-view-there
+  (with-laid-out-map (editor :width 1280 :height 800)
+    (let ((overview (clonsol::map-overview editor)))
+      (is (plusp (clonsol::widget-height overview)))
+      (clonsol::set-number (clonsol::zoom-field editor) 4)
+      (clonsol::draw-editor editor 0 30 1280 770)
+      (multiple-value-bind (columns rows) (clonsol::whole-tiles editor)
+        (press-middle-of editor overview)
+        (is (equal (list (- 64 (floor columns 2)) (- 32 (floor rows 2))) (view-at editor))
+            "what was pressed is in the middle of the view")
+        (destructuring-bind (x y width height) (clonsol::overview-view-rect overview)
+          (is (< (clonsol::widget-x overview) x (+ x width)
+                 (+ (clonsol::widget-x overview) (clonsol::widget-width overview))))
+          (is (< (clonsol::widget-y overview) y (+ y height)
+                 (+ (clonsol::widget-y overview) (clonsol::widget-height overview))))))
+      (press-release-at editor (clonsol::widget-x overview) (clonsol::widget-y overview))
+      (is (equal '(0 0) (view-at editor)) "no further than the map's edge")
+      (is (null (undo-steps editor)) "and changes nothing"))))
+
+(test the-map-has-the-width-of-a-tall-window
+  (with-laid-out-map (editor :width 500 :height 1000)
+    (destructuring-bind (left top width height) (clonsol::view-rect editor)
+      (declare (ignore left))
+      (is (> width 400))
+      (is (<= (+ top height) (clonsol::widget-y (clonsol::map-picker editor))) "over the sheet")
+      (is (>= top (+ (clonsol::widget-y (clonsol::zoom-field editor)) (clonsol::widget-height (clonsol::zoom-field editor))))
+          "and under the options"))
+    (is (= 5 (clonsol::picker-rows (clonsol::map-picker editor))))
+    (is (zerop (clonsol::widget-height (clonsol::map-overview editor))) "with no room for the whole map")))

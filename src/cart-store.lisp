@@ -148,7 +148,7 @@ outside the editors; called by the frame loop, never while drawing, and
 not while a game runs: the game changes only the runtime's copies, so the
 look waits until it stops (item 153)."
   (let ((cart *cart*))
-    (when (and cart (not (cart-dirty cart)) (not (eq *mode* :game))
+    (when (and cart (not (cart-dirty cart)) (not (game-fills-window-p))
                (> (- (get-internal-real-time) *last-unsaved-check*)
                   (* *unsaved-check-interval* internal-time-units-per-second)))
       (check-unsaved cart))))
@@ -203,7 +203,7 @@ in the console, and never stops what comes next (switching carts, quitting)."
 but not while a game runs, which changes only the runtime's copies: the
 autosave waits until the game stops (item 153)."
   (let ((cart *cart*) (now (get-universal-time)))
-    (when (and cart (not (eq *mode* :game))
+    (when (and cart (not (game-fills-window-p))
                (>= (- now (cart-last-autosave cart)) *autosave-interval*))
       (setf (cart-last-autosave cart) now)
       (safe-autosave cart))))

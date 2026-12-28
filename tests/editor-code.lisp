@@ -488,6 +488,10 @@
 
 ;;; File tabs, words, the scroll bar and searching back (item 142).
 
+(defun tab-y (editor)
+  "A window pixel row in the row of file tabs."
+  (+ 2 (clonsol::widget-y (clonsol::code-file-tabs editor))))
+
 (defun tab-x (editor what)
   "The middle of the tab (a file index, :previous or :next) as the code editor shows it."
   (destructuring-bind (left top width) (clonsol::tab-row editor)
@@ -499,11 +503,11 @@
   (with-surface-ui (:width 800 :height 400)
     (with-two-files (editor)
       (clonsol::layout-editor editor 0 30 800 370)
-      (clonsol::editor-press editor (tab-x editor 1) 32)
+      (clonsol::editor-press editor (tab-x editor 1) (tab-y editor))
       (clonsol::editor-release editor 0 0)
       (is (= 1 (clonsol::current-index editor)))
       (is (equal "(b)" (text-of editor)))
-      (clonsol::editor-press editor (tab-x editor 0) 32)
+      (clonsol::editor-press editor (tab-x editor 0) (tab-y editor))
       (is (= 0 (clonsol::current-index editor)))
       (is (null (tab-x editor :previous)) "no arrows when the tabs fit")
       (finishes (clonsol::draw-editor editor 0 30 800 370)))))
@@ -528,9 +532,9 @@
           (is (member 11 (shown)) "the last file's tab is shown")
           (is (inside-p 11) "and whole")
           (is (not (member 0 (shown))))
-          (clonsol::editor-press editor (tab-x editor :previous) 32)
+          (clonsol::editor-press editor (tab-x editor :previous) (tab-y editor))
           (is (= 10 (clonsol::current-index editor)) "‹ shows the file before")
-          (clonsol::editor-press editor (tab-x editor :next) 32)
+          (clonsol::editor-press editor (tab-x editor :next) (tab-y editor))
           (is (= 11 (clonsol::current-index editor)) "› the file after")
           (press editor '(:ctrl :pagedown))
           (is (= 0 (clonsol::current-index editor)))
@@ -708,7 +712,7 @@
   (clonsol::buffer-file (clonsol::current-buffer editor)))
 
 (defun press-file-tab (editor what)
-  (clonsol::editor-press editor (tab-x editor what) 32)
+  (clonsol::editor-press editor (tab-x editor what) (tab-y editor))
   (clonsol::editor-release editor 0 0))
 
 (defun choose-in-file-menu (editor message)

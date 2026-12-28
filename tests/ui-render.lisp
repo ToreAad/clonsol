@@ -20,7 +20,7 @@ the background, and settings in a temporary directory."
 (defun ui-pixel (pixels x y)
   (logand #xffffff (aref pixels (+ x (* y (clonsol::ui-width clonsol::*ui*))))))
 
-(defun inked-box (&optional (background (clonsol::color-rgb 1)))
+(defun inked-box (&optional (background (clonsol::ui-color-rgb :background)))
   "The bounding box (x0 y0 x1 y1) of pixels that differ from BACKGROUND, or nil."
   (let ((pixels (clonsol::read-ui-pixels))
         (width (clonsol::ui-width clonsol::*ui*))
@@ -116,7 +116,32 @@ the background, and settings in a temporary directory."
     (clonsol::ui-rect 5 6 7 8 :error)
     (is (equal '(5 6 11 13) (inked-box)))
     (let ((pixels (clonsol::read-ui-pixels)))
-      (is (= (clonsol::color-rgb 1) (ui-pixel pixels 6 7)) "not filled"))))
+      (is (= (clonsol::ui-color-rgb :background) (ui-pixel pixels 6 7)) "not filled"))))
+
+;;; Labels, in the proportional font, and the shapes behind widgets.
+
+(test labels-are-measured-and-cut
+  (with-surface-ui ()
+    (is (< (clonsol::label-pixels "illi") (clonsol::label-pixels "mamm")) "each letter has its own width")
+    (is (= 0 (clonsol::label-pixels "")))
+    (let ((end (clonsol::ui-label "Følg ▶ Spill" 20 30)))
+      (is (<= (abs (- end 20 (clonsol::label-pixels "Følg ▶ Spill"))) 1) "it ends where its width says")
+      (destructuring-bind (x0 y0 x1 y1) (inked-box)
+        (is (<= 19 x0) "it starts at its x")
+        (is (<= x1 (1+ end)))
+        (is (<= 30 y0 y1 (+ 30 (clonsol::ui-line-height clonsol::*ui*))) "and stays in its line")))
+    (is (string= "Kopier" (clonsol::fit-label "Kopier" 200)))
+    (let ((cut (clonsol::fit-label "Ved siden av hverandre" 80)))
+      (is (<= (clonsol::label-pixels cut) 80) "cut to the room there is")
+      (is (char= #\… (char cut (1- (length cut)))) "with a sign that it is"))))
+
+(test a-round-rectangle-fills-its-box-but-the-corners
+  (with-surface-ui ()
+    (clonsol::ui-round-rect 10 20 40 30 :color :accent :radius 8)
+    (let ((pixels (clonsol::read-ui-pixels)))
+      (is (= (clonsol::ui-color-rgb :accent) (ui-pixel pixels 30 35)))
+      (is (= (clonsol::ui-color-rgb :background) (ui-pixel pixels 10 20)) "round at the corner"))
+    (is (equal '(10 20 49 49) (inked-box)))))
 
 (test font-size-changes-reflow
   (with-surface-ui (:size 16)

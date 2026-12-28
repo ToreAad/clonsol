@@ -35,7 +35,8 @@
 
 (defpackage #:clonsol.runtime
   (:use #:cl #:clonsol)
-  (:export #:part-events #:tied-on-p #:map-parts #:part-cells #:put-in-bar #:normal-score #:cells-bar #:new-part #:*new-parts* #:empty-bar #:pitch-in-range-p #:make-note #:*letter-semitones* #:spelled-pitch #:separator-line #:*argb-palette* #:*audio-block* #:*audio-send* #:*audio-state* #:*cart* #:*cart-frames*
+  (:export #:*game-deaf*
+           #:part-events #:tied-on-p #:map-parts #:part-cells #:put-in-bar #:normal-score #:cells-bar #:new-part #:*new-parts* #:empty-bar #:pitch-in-range-p #:make-note #:*letter-semitones* #:spelled-pitch #:separator-line #:*argb-palette* #:*audio-block* #:*audio-send* #:*audio-state* #:*cart* #:*cart-frames*
            #:*cart-package* #:*code-patterns* #:*code-sfx* #:*console* #:*dynamics* #:*frame-rate*
            #:*in-critical-section* #:*input* #:*inspector* #:*instruments* #:*last-error*
            #:*loop-state* #:*main-thread* #:*messages* #:*mode* #:*note-names* #:*pattern-bank* #:*score-songs*
@@ -89,7 +90,8 @@
 
 (defpackage #:clonsol.console
   (:use #:cl #:clonsol #:clonsol.runtime)
-  (:export #:*after-save-functions* #:*audio-local* #:*audio-tap* #:*cart-policy*
+  (:export #:*game-beside* #:console-event #:game-fills-window-p #:insert-text #:scroll-console
+           #:*after-save-functions* #:*audio-local* #:*audio-tap* #:*cart-policy*
            #:*console-definitions* #:*enter-seat-hook* #:*finish-parts*
            #:*frame-parts* #:*frame-stats* #:*nested-loop* #:*panel* #:*panel-locals* #:*panel-loop-function*
            #:*platform* #:*redraw-count* #:*seat* #:*slynk-port* #:*ui* #:*unavailable-value*
@@ -126,7 +128,7 @@
            #:struct-redefinition #:symbol-chars-p #:symbol-hint #:take-disk-changes #:ui
            #:ui-canvas #:ui-cell-width #:ui-clear #:ui-columns #:ui-dirty #:ui-fill-rect #:ui-font-path
            #:ui-height #:ui-line #:ui-line-height #:ui-rect #:ui-rows #:ui-size #:ui-text
-           #:ui-faint-line #:ui-text-runs #:ui-width #:*see-through-palette* #:*color-palette* #:canvas-kept #:update-canvas-region #:update-canvas #:update-watches #:user-frame-p #:user-package #:valid-cart-name-p
+           #:ui-faint-line #:ui-label #:label-pixels #:fit-label #:ui-round-rect #:ui-smooth-line #:ui-ellipse #:mixed-color #:corner-radius #:ui-shapes #:ui-text-runs #:ui-width #:*see-through-palette* #:*color-palette* #:canvas-kept #:update-canvas-region #:update-canvas #:update-watches #:user-frame-p #:user-package #:valid-cart-name-p
            #:wait-for-frame #:watch-click #:watch-strip-height #:widget #:with-cart-output
            #:with-console-io #:with-debugger #:with-eval-restarts #:with-seat #:with-ui-clip
            ;; For the list of games (item 168)
@@ -139,7 +141,7 @@
 (defpackage #:clonsol.shell
   (:use #:cl #:clonsol #:clonsol.runtime #:clonsol.console)
   (:export #:*editors* #:*gesture* #:*narrowest-columns* #:*pointer-button* #:editor-buttons #:editor-cart-opened #:editor-sideways-wheel #:bump-number #:button-action
-           #:button-chosen #:button-color #:button-label #:button-pressed #:draw-chosen-frame #:heading #:heading-label #:make-heading #:choose-button #:heading-cells #:amend-last-change #:connect-key-buttons #:draw-editor #:draw-frame #:draw-label
+           #:button-chosen #:button-color #:button-label #:button-pressed #:heading #:heading-label #:make-heading #:choose-button #:heading-cells #:amend-last-change #:connect-key-buttons #:draw-editor #:draw-frame #:draw-label
            #:draw-hover-tooltip #:draw-mouse-cursor #:draw-shell #:draw-tab #:draw-tooltip #:draw-widget #:editor #:editor-cancel #:editor-drag
            #:editor-help #:editor-hover #:editor-status #:editor-status-sizing #:editor-update #:editor-key #:editor-press #:editor-release #:editor-text
            #:editor-undo #:editor-wheel #:editor-widgets #:expire-notice #:field-cancel #:field-text #:field-typable-p #:font-size-step #:handle-shell-input
@@ -167,23 +169,31 @@
            #:selection-width #:selection-x #:selection-y
            #:edited-arrays #:grid-change #:grid-clear #:grid-copy #:grid-fill #:grid-inside-p #:grid-line
            #:grid-on-p #:grid-paste #:grid-put #:grid-ref #:grid-restore #:grid-keeper #:hold-grid-changes #:make-grid
-           #:map-line-points #:make-tool-buttons #:show-tool #:tool-key #:tool-message
+           #:map-line-points #:make-tool-buttons #:place-strip #:place-sheet #:smallest-sheet-width #:show-tool #:tool-key #:tool-message
            #:editor-stroke #:finish-stroke #:grid-editor #:grid-view #:make-stroke #:stroke-drag #:stroke-end #:stroke-held
            #:stroke-last-x #:stroke-last-y #:stroke-mode #:stroke-x0 #:stroke-y0
            ;; Pictures of sound effects and their overview (item 141)
            #:*wave-colours* #:draw-bar #:draw-preview-bars #:make-sfx-overview #:sfx-overview
-           #:sfx-overview-on-choose #:sfx-overview-selected #:wave-colour #:widget-key
+           #:sfx-overview-on-choose #:sfx-overview-selected #:wave-colour #:widget-key #:draw-wave #:draw-notes
+           ;; The list of the sound effects there are
+           #:make-sound-list #:sound-list-selected #:sound-list-on-choose #:sound-list-on-drop #:sound-list-carried
+           #:follow-selected-sound #:first-free-sound #:draw-carried-sound #:sound-title #:sound-at
+           #:place-row #:row-cells #:make-key-button #:button-chosen-p #:button-pressed #:button-chosen
            ;; Widgets bound to their editor, key buttons, rows and the piano (item 164)
            #:bind-widget #:bound-value #:button-text #:field-value #:toggle-on-p
            #:make-key-buttons #:mark-active #:with-cells #:key-button-group #:place-groups
            #:make-piano #:piano-octave #:piano-marked #:piano-on-press #:piano-on-pass #:piano-white-count #:piano-offset
+           ;; Panels, icons and icon buttons
+           #:add-panel #:button-icon #:draw-button-ground #:draw-centred-label #:+sheet-sprites+ #:picker-cell-for #:draw-icon #:draw-panels #:editor-gap #:editor-panels #:forget-panels
+           #:icon-button-size #:palette-picker-columns #:place-icons #:widget-hot-p
            ;; A menu of choices over an editor (item 169)
            #:make-menu #:menu #:menu-items #:menu-on-close #:menu-selected #:menu-title #:open-menu)
   (:documentation "Shared widgets, the undo model and the editor shell with its tabs."))
 
 (defpackage #:clonsol.editors
   (:use #:cl #:clonsol #:clonsol.runtime #:clonsol.console #:clonsol.shell)
-  (:export #:buffer-file #:code-buffers #:current-index #:definition-line #:edit #:insert-string
+  (:export #:run-beside-frame #:shown-beside
+           #:buffer-file #:code-buffers #:current-index #:definition-line #:edit #:insert-string
            #:line-count #:line-length #:move #:set-cursor #:show-definition #:show-source #:sync-with-cart)
   (:documentation "The editors: sprites, map, code, sound effects, music, sheet music."))
 

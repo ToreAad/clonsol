@@ -115,9 +115,10 @@ second array too, returned as the second value."
 (test tool-buttons-and-keys
   (let* ((chosen nil)
          (buttons (clonsol::make-tool-buttons '(:place :erase) '((:p . :place) (:e . :erase))
-                                              (lambda (tool) (setf chosen tool)))))
+                                              (lambda (tool) (setf chosen tool)) '(:pencil :eraser))))
     (is (equal (list (clonsol::msg :tool-place) (clonsol::msg :tool-erase))
                (mapcar #'clonsol::button-label buttons)))
+    (is (equal '(:pencil :eraser) (mapcar #'clonsol::button-icon buttons)))
     (funcall (clonsol::button-action (second buttons)))
     (is (eq :erase chosen))
     (clonsol::show-tool buttons '(:place :erase) :erase)

@@ -747,10 +747,10 @@ threads it is called on: (name . threads)."
       (clonsol::draw-tooltip (clonsol::msg :web-pick-editor) 0 100)
       (let ((pixels (clonsol::read-ui-pixels))
             (line (clonsol::ui-line-height clonsol::*ui*)))
-        ;; The box's frame, in the accent colour, at its left edge on two lines.
-        (is (= (clonsol::ui-color-rgb :accent) (ui-pixel pixels 0 (+ 100 line (floor line 2)))))
-        (is (= (clonsol::ui-color-rgb :accent) (ui-pixel pixels 0 (+ 100 (* 2 line) (floor line 2)))))
-        (is (/= (clonsol::ui-color-rgb :accent) (ui-pixel pixels 0 (+ 100 (* 6 line)))))))))
+        ;; The box, at its left edge on two lines.
+        (is (= (clonsol::ui-color-rgb :control-hot) (ui-pixel pixels 0 (+ 100 line (floor line 2)))))
+        (is (= (clonsol::ui-color-rgb :control-hot) (ui-pixel pixels 0 (+ 100 (* 2 line) (floor line 2)))))
+        (is (/= (clonsol::ui-color-rgb :control-hot) (ui-pixel pixels 0 (+ 100 (* 6 line)))))))))
 
 ;;; The phone while the window waits for the user (item 159).
 

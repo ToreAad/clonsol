@@ -97,18 +97,18 @@ the key HINT small in its top left corner."
       (ui-text hint (+ x 3) (+ y 1) :color :dim))
     (if picture
         (draw-picture picture (+ x (floor width 2) (if hint (floor cell 2) 0)) y height color)
-        (let* ((text (truncate-text label (floor (- width 4) cell)))
-               (margin (floor (- width (* cell (length text))) 2))
+        (let* ((text (fit-label label (- width 4)))
+               (margin (floor (- width (label-pixels text)) 2))
                (above (floor (- height (ui-line-height *ui*)) 2)))
-          (ui-text text (+ x (max 2 margin)) (+ y above) :color color)))))
+          (ui-label text (+ x (max 2 margin)) (+ y above) :color color)))))
 
 (defmethod draw-widget ((pick pick))
   (let ((chosen (toggle-on-p pick)))
-    (draw-chosen-frame pick chosen nil :border)
+    (draw-button-ground pick :chosen chosen)
     (draw-face pick (pick-picture pick) (toggle-label pick) (pick-hint pick) :text)))
 
 (defmethod draw-widget ((button picture-button))
   (let ((active (key-button-active-p button)))
-    (draw-frame button (if (and active (button-pressed button)) :selection :panel) (if active :accent :border))
+    (draw-button-ground button :pressed (and active (button-pressed button)) :active active)
     (draw-face button (picture-button-picture button) (button-text button) (picture-button-hint button)
                (if active :text :dim))))

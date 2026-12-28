@@ -196,7 +196,8 @@ panel, the inspector, a line typed for READ). Each frame is FRAME-STEP's,
 with INPUT, the function that takes this loop's keys and mouse, guarded in
 place of the *FRAME-PARTS* not marked :nested (the console's keys, the
 game); so queued work, Slynk, the phone, the screen and autosave go on."
-  (let ((*nested-loop* t))
+  (let ((*nested-loop* t)
+        (*game-deaf* nil))              ; the loop reads the mouse for the user, not for the game
     (loop with next = (+ (now) (frame-period))
           do (frame-start)
              (guarded (:input) (funcall input))

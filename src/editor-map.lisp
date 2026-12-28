@@ -24,9 +24,13 @@
 (defparameter *screen-tiles* 16 "Tiles across and down one screen of the game (item 139).")
 
 (defparameter *map-key-buttons*
-  '((:map-button-copy (:ctrl :c)) (:map-button-cut (:ctrl :x)) (:map-button-paste (:ctrl :v)))
-  "The buttons beside the tools that do what a key does (item 140): a
-message key for the label, whose name with -TOOLTIP is the tooltip's, and the key.")
+  '((:map-button-copy (:ctrl :c) :icon :copy) (:map-button-cut (:ctrl :x) :icon :cut)
+    (:map-button-paste (:ctrl :v) :icon :paste))
+  "The buttons under the tools that do what a key does (item 140), for MAKE-KEY-BUTTONS.")
+
+(defstruct (map-overview (:include widget))
+  "The whole map, with a frame around what is in view."
+  (editor nil))
 
 ;;; The view of the map (item 161): where the tools draw, and the view
 ;;; moves with drags of the middle button and the wheel.
@@ -34,8 +38,7 @@ message key for the label, whose name with -TOOLTIP is the tooltip's, and the ke
 (defstruct (tile-view (:include grid-view)))
 
 (defclass map-editor (grid-editor)
-  ((tools-heading :initform (make-heading :label (msg :tools-label)) :reader map-tools-heading)
-   (tile :initform 1 :accessor editor-tile)
+  ((tile :initform 1 :accessor editor-tile)
    (tool :initform :place :accessor map-tool)
    (view-x :initform 0 :accessor view-x)            ; the tile at the view's top-left
    (view-y :initform 0 :accessor view-y)
@@ -54,10 +57,10 @@ message key for the label, whose name with -TOOLTIP is the tooltip's, and the ke
    (down :initform (make-scroller :vertical t) :reader down-bar)
    (tool-buttons :initform '() :accessor map-tool-buttons)
    (key-buttons :reader map-key-buttons
-                :initform (loop for (label key) in *map-key-buttons*
-                                collect (make-key-button :label (msg label) :key key
-                                                         :tooltip (msg (intern (format nil "~A-TOOLTIP" label)
-                                                                               :keyword)))))))
+                :initform (make-key-buttons *map-key-buttons*))
+   (overview :reader map-overview :initform (make-map-overview :tooltip (msg :map-overview-tooltip)))
+   (headings :reader map-headings               ; over the whole map, and the sheet
+             :initform (list (make-heading :label (msg :map-overview-label)) (make-heading :label (msg :sheet-label))))))
 
 (defmethod initialize-instance :after ((editor map-editor) &key)
   (let ((editor editor))
@@ -73,7 +76,9 @@ message key for the label, whose name with -TOOLTIP is the tooltip's, and the ke
           (scroller-on-change (across-bar editor)) (lambda (x) (set-view editor x (view-y editor)))
           (scroller-on-change (down-bar editor)) (lambda (y) (set-view editor (view-x editor) y))
           (map-tool-buttons editor)
-          (make-tool-buttons *map-tools* *map-tool-keys* (lambda (tool) (setf (map-tool editor) tool))))
+          (make-tool-buttons *map-tools* *map-tool-keys* (lambda (tool) (setf (map-tool editor) tool))
+                             '(:pencil :eraser :fill :picker :select))
+          (map-overview-editor (map-overview editor)) editor)
     (connect-key-buttons editor (map-key-buttons editor))
     (flet ((key-button (key) (find key (map-key-buttons editor) :key #'key-button-key :test #'equal)))
       (setf (key-button-active (key-button '(:ctrl :c))) (lambda () (map-selection editor))
@@ -216,42 +221,85 @@ a map pixel at a desk's font, and more of them on a dense screen (PIXEL-SCALE)."
 ;;; Layout and drawing.
 
 (defun map-side-width (width)
-  "The side column's width: as wide as the window can spare, a third of it,
-with room for its widgets' labels and for a sheet of sprites up to 32
-pixels wide (item 139)."
+  "The width of the panels at the right: as wide as the window can spare, a
+third of it, with room for a sheet of sprites up to 32 pixels wide (item 139)."
   (let ((cell (ui-cell-width *ui*)))
-    (max (* 28 cell) (min (floor width 3) (+ (* 16 32 (pixel-scale)) (picker-bar-width) cell)))))
+    (max (min (* 28 cell) (floor width 2))
+         (min (floor width 3) (+ (* +sheet-sprites+ 32 (pixel-scale)) (picker-bar-width) (* 2 (editor-gap)))))))
+
+(defun map-options (editor)
+  "What is chosen of how the map is shown, for PLACE-ROW."
+  (with-cells (list (zoom-field editor) (grid-toggle editor) (flags-toggle editor) (screens-toggle editor))
+    '(13 11 9 11)))
+
+(defun place-view (editor x y width height &optional options)
+  "The map's panel at X, Y: with OPTIONS its options, and under them the view with its scroll bars."
+  (let* ((gap (editor-gap)) (bar (picker-bar-width))
+         (left (+ x gap)) (inner (max 1 (- width gap gap)))
+         (top (if options (place-row (map-options editor) left (+ y gap) inner) (+ y gap)))
+         (view-width (max 1 (- inner bar)))
+         (view-height (max 1 (- (+ y height) top gap bar))))
+    (add-panel editor x y width height)
+    (setf (view-rect editor) (list left top view-width view-height))
+    (place (across-bar editor) left (+ top view-height) view-width bar)
+    (place (down-bar editor) (+ left view-width) top bar view-height)))
+
+(defun place-map-side (editor x y width height)
+  "The whole map, in a panel at X, Y, and under it the sheet, which in a low window has all the room."
+  (let* ((gap (editor-gap)) (inner (max 1 (- width gap gap)))
+         (heading (first (map-headings editor)))
+         (upper (+ (row-height) (floor inner 2) gap gap))
+         (shown (>= (- height upper gap) (+ (row-height) (* 8 (picker-cell-for inner)))))
+         (sheet-top (if shown (+ y upper gap) y)))
+    (when shown
+      (add-panel editor x y width upper))
+    (place heading (+ x gap) (+ y gap) inner (if shown (row-height) 0))
+    (place (map-overview editor) (+ x gap) (+ y gap (row-height)) inner (if shown (floor inner 2) 0))
+    (place-map-sheet editor x sheet-top width (max 1 (- (+ y height) sheet-top)))))
+
+(defun place-map-sheet (editor x y width height)
+  (add-panel editor x y width height)
+  (place-sheet (second (map-headings editor)) (map-picker editor) x y width height))
+
+(defun lay-out-map-tall (editor x y width height)
+  "Under each other: the tools and the options, the map, and five rows of the sheet."
+  (let* ((gap (editor-gap))
+         (left (+ x gap)) (outer (max 1 (- width gap gap))) (inner (max 1 (- outer gap gap)))
+         (buttons (append (map-tool-buttons editor) (map-key-buttons editor)))
+         (count (length buttons))
+         (options-top (place-icons buttons (+ left gap) (+ y gap gap) count (max 1 (- (floor (+ inner 2) count) 2))))
+         (tools-bottom (+ gap (place-row (map-options editor) (+ left gap) options-top inner :most nil)))
+         (sheet (+ gap gap (* 5 (picker-cell-for inner))))
+         (sheet-top (max (+ tools-bottom gap) (- (+ y height) gap sheet)))
+         (view-top (+ tools-bottom gap)))
+    (add-panel editor left (+ y gap) outer (- tools-bottom y gap))
+    (place-view editor left view-top outer (max 1 (- sheet-top gap view-top)))
+    (place-map-sheet editor left sheet-top outer sheet)
+    (dolist (widget (list (map-overview editor) (first (map-headings editor))))
+      (place widget left view-top 0 0))))
+
+(defun lay-out-map-wide (editor x y width height)
+  "The tools at the left, the map, and at the right the whole of it and the sheet."
+  (let* ((gap (editor-gap))
+         (top (+ y gap)) (tall (max 1 (- height gap gap)))
+         (left (+ x gap gap (place-strip editor (map-tool-buttons editor) (map-key-buttons editor) (+ x gap) top tall)))
+         (side-width (map-side-width width))
+         (side (max left (- (+ x width) gap side-width))))
+    (place-view editor left top (max 1 (- side gap left)) tall t)
+    (place-map-side editor side top side-width tall)))
 
 (defmethod layout-editor ((editor map-editor) x y width height)
-  (let* ((margin (ui-cell-width *ui*))
-         (side-width (map-side-width width))
-         (side (- (+ x width) side-width))
-         (column (- side-width margin))
-         (half (floor (- column 2) 2))
-         (top (+ y margin))
-         (heading (and (> height (* 24 (row-height))) (map-tools-heading editor)))
-         (below-tools (place-in-columns (append (map-tool-buttons editor) (map-key-buttons editor))
-                                        side (+ top (if heading (ui-line-height *ui*) 0)) 2 half))
-         (below-options (place-in-columns (list (zoom-field editor) (grid-toggle editor) (flags-toggle editor)
-                                                (screens-toggle editor))
-                                          side (+ below-tools margin) 2 half))
-         (bar (picker-bar-width))
-         (view-width (- side x (* 3 margin) bar))
-         (view-height (- height (* 2 margin) bar)))
-    (place (map-picker editor) side (+ below-options margin) column
-           (picker-height-for column (- (+ y height) below-options margin margin)))
-    (scroll-picker (map-picker editor) (sprite-picker-scroll (map-picker editor)))
-    (setf (view-rect editor) (list (+ x margin) top view-width view-height))
-    (place (across-bar editor) (+ x margin) (+ top view-height) view-width bar)
-    (place (down-bar editor) (+ x margin view-width) top bar view-height)
-    (set-view editor (view-x editor) (view-y editor))
-    (sync-view-bars editor)
-    (when heading (place heading side top column (ui-line-height *ui*)))
-    (setf (editor-widgets editor)
-          (append (and heading (list heading))
-                  (list (map-picker editor) (zoom-field editor) (grid-toggle editor) (flags-toggle editor)
-                        (screens-toggle editor) (across-bar editor) (down-bar editor))
-                  (map-tool-buttons editor) (map-key-buttons editor)))))
+  (forget-panels editor)
+  (if (< width (* 4/5 height))
+      (lay-out-map-tall editor x y width height)
+      (lay-out-map-wide editor x y width height))
+  (set-view editor (view-x editor) (view-y editor))
+  (sync-view-bars editor)
+  (setf (editor-widgets editor)
+        (append (map-headings editor)
+                (list (map-picker editor) (zoom-field editor) (grid-toggle editor) (flags-toggle editor)
+                      (screens-toggle editor) (across-bar editor) (down-bar editor) (map-overview editor))
+                (map-tool-buttons editor) (map-key-buttons editor))))
 
 (defun visible-tiles (editor)
   "How many tiles fit across and down the view."
@@ -348,9 +396,9 @@ and only the rectangle around those is uploaded."
 (defun draw-map-grid (editor left top width height)
   (let ((size (tile-pixels editor)))
     (loop for x from left to (+ left width) by size
-          do (ui-line x top x (+ top height) :border))
+          do (ui-faint-line x top x (+ top height)))
     (loop for y from top to (+ top height) by size
-          do (ui-line left y (+ left width) y :border))))
+          do (ui-faint-line left y (+ left width) y))))
 
 (defun screen-lines (start count)
   "The offsets, in tiles from START, of the screen edges among COUNT tiles."
@@ -419,8 +467,44 @@ over the map (item 065)."
             (and hover (destructuring-bind (x y) hover (msg :map-hover x y (map-tile x y))))
             (msg :map-status-end))))
 
+;;; The whole map at the side: a press or a drag on it takes the view there.
+
+(defun overview-view-rect (overview)
+  "The part of OVERVIEW that is in the view: x, y, width and height in window pixels."
+  (let* ((editor (map-overview-editor overview))
+         (across (/ (widget-width overview) +map-width+))
+         (down (/ (widget-height overview) +map-height+)))
+    (multiple-value-bind (columns rows) (visible-tiles editor)
+      (list (+ (widget-x overview) (floor (* across (view-x editor))))
+            (+ (widget-y overview) (floor (* down (view-y editor))))
+            (max 2 (floor (* across columns))) (max 2 (floor (* down rows)))))))
+
+(defun view-from-overview (overview x y)
+  "Move the view so that what is at window pixel X, Y of OVERVIEW is in its middle."
+  (let ((editor (map-overview-editor overview))
+        (column (floor (* +map-width+ (- x (widget-x overview))) (max 1 (widget-width overview))))
+        (row (floor (* +map-height+ (- y (widget-y overview))) (max 1 (widget-height overview)))))
+    (multiple-value-bind (columns rows) (whole-tiles editor)
+      (set-view editor (- column (floor columns 2)) (- row (floor rows 2))))))
+
+(defmethod widget-press ((overview map-overview) x y)
+  (view-from-overview overview x y))
+
+(defmethod widget-drag ((overview map-overview) x y)
+  (view-from-overview overview x y))
+
+(defmethod draw-widget ((overview map-overview))
+  (let ((x (widget-x overview)) (y (widget-y overview))
+        (width (widget-width overview)) (height (widget-height overview)))
+    (when (plusp height)
+      (draw-canvas-region (map-canvas) 0 0 (* 8 +map-width+) (* 8 +map-height+) x y width height)
+      (ui-rect x y width height :border)
+      (destructuring-bind (left top wide high) (overview-view-rect overview)
+        (ui-rect left top wide high :cursor)))))
+
 (defmethod draw-editor ((editor map-editor) x y width height)
   (declare (ignorable x y width height))
+  (draw-panels editor)
   (sync-view-bars editor)
   (destructuring-bind (left top view-width view-height) (view-rect editor)
     (ui-fill-rect left top view-width view-height 0)

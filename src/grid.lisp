@@ -184,13 +184,14 @@ it changed as one change called LABEL."
   "The message key that names TOOL: TOOL-PENCIL and so on."
   (intern (format nil "TOOL-~A" tool) :keyword))
 
-(defun make-tool-buttons (tools keys choose)
-  "A button for each of TOOLS, named by its message, whose tooltip names its
-key in KEYS ((key . tool) ...); a press calls CHOOSE with the tool."
+(defun make-tool-buttons (tools keys choose icons)
+  "A button for each of TOOLS, with its icon of ICONS, whose tooltip names it
+and its key in KEYS ((key . tool) ...); a press calls CHOOSE with the tool."
   (loop for tool in tools
+        for icon in icons
         collect (let ((tool tool)
                       (name (msg (tool-message tool))))
-                  (make-button :label name
+                  (make-button :label name :icon icon
                                :tooltip (msg :tool-tooltip name (string-downcase (car (rassoc tool keys))))
                                :action (lambda () (funcall choose tool))))))
 
@@ -245,3 +246,42 @@ key in KEYS ((key . tool) ...); a press calls CHOOSE with the tool."
   (let ((editor (content-area-editor view)))
     (when (editor-stroke editor)
       (finish-stroke editor))))
+
+;;; What both editors lay out the same way: the strip of tools, and the
+;;; sheet of sprites under its heading.
+
+(defun place-strip (editor tools actions x y height)
+  "Place TOOLS, and under them ACTIONS, what acts at once, in a strip at X, Y as
+high as HEIGHT, in as many columns as they need; return its width."
+  (let* ((gap (editor-gap))
+         (step (+ 2 (icon-button-size)))
+         (rows (max 1 (floor (- height (* 3 gap)) step)))
+         (columns (loop for n from 1 to (length tools)
+                        when (<= (+ (ceiling (length tools) n) (ceiling (length actions) n)) rows) return n
+                        finally (return (length tools))))
+         (width (+ gap gap (* columns step) -2)))
+    (add-panel editor x y width height)
+    (place-icons actions (+ x gap) (+ gap (place-icons tools (+ x gap) (+ y gap) columns)) columns)
+    width))
+
+(defun smallest-sheet-width ()
+  "The width of a panel whose sheet has sprites large enough to choose among."
+  (+ (* +sheet-sprites+ 20 (pixel-scale)) (picker-bar-width) (* 2 (editor-gap))))
+
+(defun place-sheet (heading picker x y width height)
+  "Place PICKER, the sheet, in a panel at X, Y of WIDTH and at most HEIGHT: as wide as
+the panel, or a little narrower where the whole sheet then shows. Its
+HEADING is left out where there is little room. Return the height the panel
+needs."
+  (let* ((gap (editor-gap))
+         (line (if (> height (* 12 (ui-line-height *ui*))) (row-height) 0))
+         (room (max 1 (- height gap gap line)))
+         (widest (max 1 (- width gap gap)))
+         (whole (+ (* +sheet-sprites+ (floor room +sheet-sprites+)) (picker-bar-width)))
+         (across (if (<= (* 3/5 widest) whole widest) whole widest))
+         (used (picker-height-for across room)))
+    (place heading (+ x gap) (+ y gap) widest line)
+    (place picker (+ x gap) (+ y gap line) across (min room used))
+    ;; Fewer rows may now show; keep the view within the sheet.
+    (scroll-picker picker (sprite-picker-scroll picker))
+    (min height (+ used line gap gap))))

@@ -2986,7 +2986,9 @@ There is no Nix on Windows, so `windows/clonsol.ps1` stands in for the
 flake: `setup` fetches SDL's official release DLL, the raclette that
 `flake.lock` names (as a local project of Quicklisp),
 JetBrains Mono and a Quicklisp pinned to one dist into `.windows/`
-(ignored by git), and compiles the dependencies; `test`, `dev`, `run` and
+(ignored by git), and compiles the dependencies; the other commands run it
+first when something of it is missing, or when `flake.lock` names another
+raclette than the one fetched; `test`, `dev`, `run` and
 `build` load `windows/init.lisp` (that Quicklisp, the source tree, and
 `:hunchentoot-no-ssl`, since clonsol serves only plain HTTP) before the
 usual `test.lisp`, `dev.lisp` or `build.lisp`; `package` puts

@@ -61,6 +61,9 @@ windows/clonsol.ps1 test     # unit tests
 windows/clonsol.ps1 package  # dist/clonsol-<version>-windows-x64.zip
 ```
 
+`setup` need not be run by hand: the others run it when it has not been done,
+or when `flake.lock` names a newer raclette than the one fetched.
+
 The zip holds `clonsol.exe` with `SDL3.dll`, font, example carts and guides,
 and runs on its own once unpacked.
 

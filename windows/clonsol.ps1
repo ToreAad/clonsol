@@ -13,7 +13,8 @@
                                 guides and LISENSER.txt (the licences of all it holds) in
                                 dist\clonsol-windows-x64\ and zip it.
 
-  Needs only SBCL on PATH.
+  Needs only SBCL on PATH. The other commands run setup first when it has not
+  been done, or when flake.lock names another raclette than the one fetched.
 #>
 param(
   [Parameter(Position = 0)]
@@ -103,6 +104,13 @@ function Invoke-Setup {
   Invoke-Sbcl @('--non-interactive', '--eval', '(ql:quickload (list "clonsol" "clonsol/tests"))')
 }
 
+# Without this, a build after flake.lock changed would use the old raclette.
+function Confirm-Setup {
+  $needed = @($Raclette, (Join-Path $Local 'quicklisp\setup.lisp'), (Join-Path $Bin 'SDL3.dll'),
+              (Join-Path $Fonts 'JetBrainsMono-Regular.ttf'))
+  if ($needed | Where-Object { -not (Test-Path $_) }) { Invoke-Setup }
+}
+
 function Invoke-Build {
   Push-Location $Root
   try { Invoke-Sbcl @('--non-interactive', '--load', 'build.lisp') } finally { Pop-Location }
@@ -168,6 +176,8 @@ function Invoke-Package {
   Compress-Archive -Path $out -DestinationPath $zip
   Write-Host "Wrote $zip"
 }
+
+if ($Command -ne 'setup') { Confirm-Setup }
 
 switch ($Command) {
   'setup' { Invoke-Setup }

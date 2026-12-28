@@ -3,7 +3,7 @@
 ;;; Notation and editing for the sheet music editor (design.md, "Editors";
 ;;; item 165 moved them out of score.lisp, which the browser's player loads):
 ;;; writing notes and spans into a piece, bars and staves added and taken
-;;; away, key signatures and their names, notes named in Norwegian, the note
+;;; away, key signatures and their names, notes named for the user, the note
 ;;; a letter or a piano key writes, moving a note, and the accidentals
 ;;; written in a bar.
 
@@ -24,11 +24,12 @@
         (t 0)))
 
 (defun key-name (key)
-  "The Norwegian name of the major key with KEY's signature, from 7 flats (-7): Ess-dur."
+  "The name of the major key with KEY's signature, from 7 flats (-7): Ess-dur, or E♭ major."
   (msg :key-major (nth (+ key 7) (split-at (msg :major-keys) #\Space))))
 
-(defun norwegian-note-name (note)
-  "NOTE as a Norwegian musician says it: c, ciss, dess, h, b (for B flat)."
+(defun note-display-name (note)
+  "NOTE as the user's language has it: in Norwegian c4, ciss4, dess4, h4 and b4 (for
+B flat), in English c4, c♯4, d♭4, b4 and b♭4."
   (multiple-value-bind (letter accidental octave) (note-parts note)
     (let ((base (nth letter (split-at (msg :note-letters) #\Space))))
       (format nil "~A~D"
@@ -40,7 +41,7 @@
               octave))))
 
 (defun score-new-name (scores)
-  "The first name stykke-N that none of SCORES has."
+  "The first name stykke-N (piece-N) that none of SCORES has."
   (loop for n from 1
         for name = (msg :score-default-name n)
         unless (find name scores :key #'score-name :test #'string-equal)

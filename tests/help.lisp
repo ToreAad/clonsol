@@ -14,7 +14,7 @@
 (test help-on-a-symbol-is-norwegian
   (let ((text (with-output-to-string (*standard-output*) (clonsol:help 'clonsol:text))))
     (is (search "(text " text) "~A" text)
-    (is (search (clonsol::norwegian-description 'clonsol:text) text)))
+    (is (search (clonsol::symbol-description 'clonsol:text) text)))
   (is (equal (with-output-to-string (*standard-output*) (clonsol:help 'clonsol:spr))
              (with-output-to-string (*standard-output*) (clonsol:help :spr)))
       "a keyword names the same symbol")

@@ -407,8 +407,8 @@ the code editor; true if it is defined there."
   "SYMBOL's documentation on one line (in Norwegian for clonsol's own symbols),
 or its argument list, or a note that there is none."
   (let ((text (or (documentation symbol 'function) (documentation symbol 'variable))))
-    (cond ((norwegian-description symbol)
-           (or (symbol-hint symbol) (norwegian-description symbol)))
+    (cond ((symbol-description symbol)
+           (or (symbol-hint symbol) (symbol-description symbol)))
           (text (substitute #\Space #\Newline text))
           ((symbol-hint symbol))
           (t (let ((name (string-downcase (symbol-name symbol))))

@@ -3,7 +3,7 @@
 ;;; Every text the user reads, in Norwegian (bokmål), keyed by keyword
 ;;; (design.md, "Language policy"). Texts are FORMAT control strings.
 
-(defparameter *messages*
+(defparameter *norwegian-messages*
   '(:welcome-title "clonsol ~A"
     :welcome-line-2 "Koble til med SLY på port ~D."
     :welcome-no-slynk "Slynk er slått av."
@@ -159,7 +159,7 @@ Ctrl-+ og Ctrl-- gjør skriften større og mindre, F11 gir fullskjerm."
     :web-player-missing "Fant ikke nettsidespilleren. Den følger med clonsol når clonsol er installert med Nix (CLONSOL_WEB_PLAYER_DIR peker på den)."
     :web-export-byline "av ~A"
     :web-export-loading "Laster …"
-    :web-export-licenses "Lisenser" :web-export-close "Lukk"
+    :web-export-licenses "Lisenser" :web-export-close "Lukk" :licenses-file "LISENSER"
     :web-export-start "Trykk på en tast eller her for å starte"
     :web-export-unsaved "Spillet har endringer som ikke er lagret. Nettsiden får spillet slik det er lagret; trykk Ctrl-S først om du vil ha med endringene."
     :web-exported "Nettsiden er laget: ~A"
@@ -559,6 +559,7 @@ mellomrom         spiller fra takten markøren står i"
     :missing-file "Spillet mangler filen ~A."
     :unreadable-file "Klarte ikke å lese ~A: ~A"
     :unsafe-data "~A inneholder noe annet enn data (lister, tall, tekster og symboler)."
+    :default-game-name "mitt-spill"
     :no-cart "Ingen spill er åpent. Bruk (load-cart \"navn\") eller (new-cart \"navn\")."
     :bundle-bad-name "Denne .cart-filen vil lage filen «~A», og det godtar ikke clonsol: filnavnene i et spill kan ikke ha mapper i seg eller begynne med punktum."
     :bundle-no-files "~A er ikke en .cart-fil fra clonsol: den mangler linjene «;;; ---- filnavn ----» som skiller filene i spillet fra hverandre."
@@ -606,11 +607,16 @@ mellomrom         spiller fra takten markøren står i"
     :games-opened "Åpnet ~A."
     :games-made "Laget og åpnet ~A."
     :games-failed "Kunne ikke åpne spillet: ~A"
+    :language-saved "clonsol er på norsk fra neste gang du starter den."
+    :language-unknown "~S er ikke et språk clonsol har. Skriv (use-language :no) for norsk eller (use-language :en) for engelsk."
     :startup-failed "clonsol kunne ikke starte: ~A"
     :selftest-title "clonsol selvtest")
-  "Message keys and their Norwegian texts.")
+  "Message keys and their Norwegian texts; messages-en.lisp has the English ones.")
 
-(defparameter *descriptions*
+(defvar *messages* *norwegian-messages*
+  "Message keys and their texts in the language in use (SET-LANGUAGE).")
+
+(defparameter *norwegian-descriptions*
   '(;; Graphics
     :cls "Visker ut hele skjermen med fargen (0, svart, hvis du lar den være)."
     :pset "Tegner ett punkt i x, y."
@@ -685,6 +691,7 @@ mellomrom         spiller fra takten markøren står i"
     :web-start "Viser editorene i nettleseren på en telefon eller et nettbrett på samme nett, så du kan tegne og skrive musikk med penn. Lenken står i konsollen."
     :web-stop "Slutter å vise editorene i nettleseren."
     :unwatch "Slutter å vise verdien av formen, eller av alle formene uten noe argument."
+    :use-language "Velger språket clonsol snakker fra neste gang du starter den: (use-language :no) for norsk, (use-language :en) for engelsk."
     :help "En kort oversikt over taster, editorer og kommandoer. Med et navn, som (help 'spr), forteller den hva det gjør."
     :main "Starter clonsol. Den bruker du ikke selv: clonsol kjører den når programmet starter."
     :version "Hvilken versjon av clonsol dette er."
@@ -703,8 +710,11 @@ mellomrom         spiller fra takten markøren står i"
 CLONSOL-TOOLKIT, keyed by the symbol's name as a keyword, for Ctrl-H and the
 argument hints. The docstrings stay English for developers.")
 
-(defun norwegian-description (symbol)
-  "The Norwegian description of SYMBOL if it is one of clonsol's exported symbols, else nil."
+(defvar *descriptions* *norwegian-descriptions*
+  "The descriptions in the language in use (SET-LANGUAGE).")
+
+(defun symbol-description (symbol)
+  "The description of SYMBOL for the user if it is one of clonsol's exported symbols, else nil."
   (and (symbolp symbol)
        (member (symbol-package symbol)
                (list (find-package '#:clonsol) (find-package '#:clonsol-toolkit)))
@@ -741,7 +751,7 @@ another list (bound in a test, or defined again in a running image)."
     (cdr index)))
 
 (defun msg (key &rest arguments)
-  "The Norwegian text for KEY, formatted with ARGUMENTS."
+  "The text for KEY in the language in use, formatted with ARGUMENTS."
   (let ((entry (gethash key (message-index))))
     (cond ((null entry) (format nil "[~(~A~)]" key))
           ((and (cdr entry) (null arguments)) (copy-seq (car entry)))

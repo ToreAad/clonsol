@@ -13,7 +13,7 @@
   (is (equal '(0 -1 -1 0 0 -1 -1) (loop for letter below 7 collect (clonsol::key-accidental -4 letter))) "A flat major")
   (is (equal '("G-dur" "Ess-dur") (list (clonsol::key-name 1) (clonsol::key-name -3))))
   (is (equal '("h4" "b4" "fiss4" "ess4" "ass3" "dess5" "c4")
-             (mapcar #'clonsol::norwegian-note-name '(b4 bb4 fs4 eb4 ab3 db5 c4)))))
+             (mapcar #'clonsol::note-display-name '(b4 bb4 fs4 eb4 ab3 db5 c4)))))
 
 (test the-nearest-octave-and-the-key
   (is (equal '("fs4") (names (list (clonsol::nearest-note 3 1 (clonsol::note-step 'e4))))))

@@ -1,7 +1,8 @@
 ;;; page.lisp — play a finished cart in a browser page (design.md, "Games in a
 ;;; browser"; backlog item 203). The page (web/index.html) starts MAIN with the
-;;; cart in the file /game.cart. raclette, compiled to WebAssembly with this file,
-;;; gives the window, the input and the sound; src/player.lisp plays the cart.
+;;; cart in the file /game.cart and its language in /language. raclette,
+;;; compiled to WebAssembly with this file, gives the window, the input and the
+;;; sound; src/player.lisp plays the cart.
 
 (defpackage #:clonsol.page
   (:use #:cl #:clonsol.runtime)
@@ -159,7 +160,9 @@ a picture with nothing new in it is not drawn again."
            (unless *begun* (draw-notice (game-title) (msg :web-export-start) #xF4F1E8FF)))))
 
 (defun main ()
-  "Load the cart and show it. The page calls this once."
+  "Load the cart and show it, with clonsol's own texts in the page's language.
+The page calls this once."
+  (set-language (or (language-named (read-text "/language")) *default-language*))
   (dotimes (i 16) (setf (aref *colors* i) (logior (ash (color-rgb i) 8) 255)))
   (player-load (read-text "/game.cart"))
   (copy-screen)

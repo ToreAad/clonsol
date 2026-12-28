@@ -241,7 +241,7 @@ directory, or NAME.cart there; never a cart's own file."
   "TEXT made into a cart name as well as it goes: \"My Game\" gives \"my-game\"."
   (let ((name (string-trim "-" (substitute-if #\- (lambda (c) (not (cart-name-char-p c)))
                                               (string-downcase text)))))
-    (if (valid-cart-name-p name) name "mitt-spill")))
+    (if (valid-cart-name-p name) name (msg :default-game-name))))
 
 (defun import-name (path name)
   "The name of the cart IMPORT-CART makes: NAME, or the file's name if it can be one."

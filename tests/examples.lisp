@@ -11,6 +11,31 @@
                                  "fang-1" "fang-2" "fang-3" "fang-4" "fang-5")
   "Every example cart shipped in carts/.")
 
+(defparameter *english-example-carts* '("hello" "walker" "pong" "platformer" "space-shooter" "music-box"
+                                         "arcade" "sheet-music" "foxfire"
+                                         "catch-1" "catch-2" "catch-3" "catch-4" "catch-5")
+  "The same carts in English, shipped in carts-en/, in the same order.")
+
+(defvar *examples* "carts/" "The directory of the example carts under test.")
+
+(defun example-directory ()
+  (namestring (asdf:system-relative-pathname "clonsol" *examples*)))
+
+(defmacro in-english (&body body)
+  "Run BODY with clonsol in English and the English example carts."
+  `(let ((*examples* "carts-en/"))
+     (in-language (:en) ,@body)))
+
+(defun shipped-carts ()
+  (mapcar (lambda (dir) (car (last (pathname-directory dir))))
+          (uiop:subdirectories (example-directory))))
+
+(test every-example-cart-is-in-both-languages
+  (is (null (set-exclusive-or *example-carts* (shipped-carts) :test #'string=)))
+  (in-english
+    (is (null (set-exclusive-or *english-example-carts* (shipped-carts) :test #'string=))))
+  (is (= (length *example-carts*) (length *english-example-carts*))))
+
 (defparameter *smoke-presses*
   '((:right 0 80) (:z 20 22) (:up 40 90) (:z 60 62) (:left 90 160) (:down 100 150)
     (:z 120 122) (:x 170 172) (:right 160 400) (:z 200 202) (:z 230 232) (:up 240 250)
@@ -39,18 +64,27 @@ stopped it, if any, and how many colours the screen showed."
       (steps 1))
     (values problem (length (screen-colours)))))
 
+(defmacro with-example-carts (&body body)
+  `(with-cart-home
+     (setf (uiop:getenv "CLONSOL_EXAMPLES_DIR")
+           (example-directory))
+     (with-test-loop
+       (with-test-audio
+         (let ((clonsol::*pattern-bank* (make-array 64 :initial-element nil))
+               (clonsol::*score-songs* '()))
+           ,@body)))))
+
+(defun check-examples-run (names)
+  (dolist (name names)
+    (with-example-carts
+      (multiple-value-bind (problem colours) (run-example name 400)
+        (is (null problem) "~A stopped: ~A" name problem)
+        (is (eq :game clonsol::*mode*) "~A is still running" name)
+        (is (> colours 1) "~A draws something (~D colours)" name colours)))))
+
 (test every-example-cart-runs
-  (dolist (name *example-carts*)
-    (with-cart-home
-      (setf (uiop:getenv "CLONSOL_EXAMPLES_DIR")
-            (namestring (asdf:system-relative-pathname "clonsol" "carts/")))
-      (with-test-loop
-        (with-test-audio
-          (let ((clonsol::*pattern-bank* (make-array 64 :initial-element nil)))
-            (multiple-value-bind (problem colours) (run-example name 400)
-              (is (null problem) "~A stopped: ~A" name problem)
-              (is (eq :game clonsol::*mode*) "~A is still running" name)
-              (is (> colours 1) "~A draws something (~D colours)" name colours))))))))
+  (check-examples-run *example-carts*)
+  (in-english (check-examples-run *english-example-carts*)))
 
 (test the-tutorial-ends-in-a-complete-game
   ;; fang-5 is played through: start, catch an apple, catch a bomb, see the
@@ -105,16 +139,6 @@ stopped it, if any, and how many colours the screen showed."
               (clonsol:music (name "TRAPP"))
               (is (member (clonsol::sfx-id trapp) (channel-sfx-ids)) "the song plays"))))))))
 
-(defmacro with-example-carts (&body body)
-  `(with-cart-home
-     (setf (uiop:getenv "CLONSOL_EXAMPLES_DIR")
-           (namestring (asdf:system-relative-pathname "clonsol" "carts/")))
-     (with-test-loop
-       (with-test-audio
-         (let ((clonsol::*pattern-bank* (make-array 64 :initial-element nil))
-               (clonsol::*score-songs* '()))
-           ,@body)))))
-
 (test the-arcade-plays-music-on-three-channels-and-effects-on-the-fourth
   (with-example-carts
     (let ((*smoke-presses* '((:z 2 4))))
@@ -127,17 +151,22 @@ stopped it, if any, and how many colours the screen showed."
                (clonsol::sfx-notes (clonsol::find-sfx 'akkorder)))
         "the chords are fast arpeggios")))
 
+(defun check-scores-are-compiled (cart)
+  "Check that CART's stored sounds and patterns are the ones its scores make."
+  (let ((scores (clonsol::cart-scores cart)))
+    (multiple-value-bind (again sfx music)
+        (clonsol::compile-scores scores (clonsol::cart-sfx cart) (clonsol::cart-music cart) :previous scores)
+      (is (equal scores again) "the editor would give them the same ids")
+      (is (equal (clonsol::cart-sfx cart) sfx) "and the same sound effects")
+      (is (equal (clonsol::cart-music cart) music) "and the same patterns"))))
+
 (test the-sheet-music-examples-are-what-their-notes-make
   (with-example-carts
     (run-example "notestykker" 2)
     (let* ((cart clonsol::*cart*)
            (scores (clonsol::cart-scores cart)))
       (is (equal '("fader-jakob" "ode-til-gleden" "liten-vals") (mapcar #'clonsol::score-name scores)))
-      (multiple-value-bind (again sfx music)
-          (clonsol::compile-scores scores (clonsol::cart-sfx cart) (clonsol::cart-music cart) :previous scores)
-        (is (equal scores again) "the editor would give them the same ids")
-        (is (equal (clonsol::cart-sfx cart) sfx) "and the same sound effects")
-        (is (equal (clonsol::cart-music cart) music) "and the same patterns"))
+      (check-scores-are-compiled cart)
       (let ((jakob (first scores))
             (vals (third scores)))
         (is (= 4 (count-if #'identity (clonsol::pattern-slots
@@ -201,3 +230,42 @@ stopped it, if any, and how many colours the screen showed."
     (let ((sparks (count "GNIST" (reveild "*MERKER*") :key (lambda (mark) (symbol-name (first mark)))
                          :test #'string=)))
       (is (= 61 sparks) "the map holds the sparks the last page counts (~D)" sparks))))
+
+;;; The English carts are the Norwegian ones with other words, so the same
+;;; keys play them.
+
+(test the-english-sheet-music-is-what-its-notes-make
+  (in-english
+    (with-example-carts
+      (run-example "sheet-music" 2)
+      (is (equal '("frere-jacques" "ode-to-joy" "little-waltz")
+                 (mapcar #'clonsol::score-name (clonsol::cart-scores clonsol::*cart*))))
+      (check-scores-are-compiled clonsol::*cart*))))
+
+(defun foxfire (name)
+  (symbol-value (find-symbol name "CART.FOXFIRE")))
+
+(test foxfire-is-played-from-the-title-to-the-end
+  (in-english
+    (with-example-carts
+      (let ((*smoke-presses* '()))
+        (is (null (run-example "foxfire" 2))))
+      (is (string= "TITLE" (symbol-name (foxfire "*MODE*"))))
+      (play-keys (reveild-keys))
+      (is (eq :game clonsol::*mode*) "no error stopped the game")
+      (is (string= "RESULT" (symbol-name (foxfire "*MODE*"))) "the fox reached the last page")
+      (is (= 0 (foxfire "*FALLS*")) "without a fall")
+      (is (and (foxfire "*CAN-FIRE-DASH*") (foxfire "*CAN-AIR-JUMP*") (foxfire "*ENDLESS-FIRE-DASH*"))
+          "with all three flames")
+      (is (< 20 (foxfire "*EMBERS*")) "and embers from every area"))))
+
+(test foxfire-fits-its-text
+  (in-english
+    (with-example-carts
+      (let ((*smoke-presses* '()))
+        (run-example "foxfire" 2))
+      (dolist (talk (foxfire "*TALKS*"))
+        (dolist (page (rest talk))
+          (is (<= (length (rest page)) 3) "~S has more than three lines" (first talk))
+          (dolist (line (rest page))
+            (is (<= (length line) 25) "~S is wider than the box" line)))))))

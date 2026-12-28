@@ -23,7 +23,8 @@
            #:reset-cart #:list-carts #:export-cart #:import-cart #:export-web #:help #:watch #:unwatch
            #:restore-autosave #:list-backups #:restore-cart #:delete-cart #:rename-cart
            ;; The editors in a phone's browser (item 093)
-           #:web-start #:web-stop))
+           #:web-start #:web-stop
+           #:use-language))
 
 
 ;;; Clonsol's own code, in layers (design.md, "Packages"; backlog item 111).
@@ -39,7 +40,7 @@
            #:part-events #:tied-on-p #:map-parts #:part-cells #:put-in-bar #:normal-score #:cells-bar #:new-part #:*new-parts* #:empty-bar #:pitch-in-range-p #:make-note #:*letter-semitones* #:spelled-pitch #:separator-line #:*argb-palette* #:*audio-block* #:*audio-send* #:*audio-state* #:*cart* #:*cart-frames*
            #:*cart-package* #:*code-patterns* #:*code-sfx* #:*console* #:*dynamics* #:*frame-rate*
            #:*in-critical-section* #:*input* #:*inspector* #:*instruments* #:*last-error*
-           #:*loop-state* #:*main-thread* #:*messages* #:*mode* #:*note-names* #:*pattern-bank* #:*score-songs*
+           #:*loop-state* #:*main-thread* #:*messages* #:*default-language* #:*language* #:*mode* #:*note-names* #:*pattern-bank* #:*score-songs*
            #:*screen* #:*sfx-bank* #:*sheet* #:*sprite-flags* #:*stop-requested* #:*tab*
            #:*tempo-range* #:*tile-map* #:*time-signatures* #:*version* #:*watches* #:*web*
            #:+channels+ #:+map-height+ #:+map-width+ #:+pattern-count+ #:+pitches+ #:+players+
@@ -61,7 +62,7 @@
            #:key-event-text #:key-held-p #:loops-p #:make-cart
            #:make-input #:make-key-event #:make-pattern #:make-sfx #:map-hex-rows
            #:mouse-wheel #:mouse-wheel-x #:msg #:music-ended-p
-           #:music-holds-channel-p #:muted #:new-score #:norwegian-description
+           #:music-holds-channel-p #:muted #:new-score #:symbol-description #:language-code #:language-named #:msg-in #:set-language #:start-language
            #:note #:note-cart-change #:note-parts #:note-pitch
            #:note-step #:now #:owned-ids #:parse-bundle #:part-bars #:part-clef
            #:part-instrument #:part-volume #:pattern #:pattern-empty-p #:pattern-flags

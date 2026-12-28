@@ -13,8 +13,9 @@
                 (format nil "<title>{{TITLE}}</title>{{BYLINE}}|{{LOADING}}~%<cart>{{CART}}</cart>~%{{ANNET}} {"))
     (dolist (file clonsol::*web-player-files*)
       (write-text (merge-pathnames file dir) "player"))
-    (write-text (merge-pathnames "single/index.html" dir) "<title>{{TITLE}}</title>inlined player<cart>{{CART}}</cart><pre>{{LICENSES}}</pre>")
+    (write-text (merge-pathnames "single/index.html" dir) "<html lang=\"{{LANGUAGE}}\"><title>{{TITLE}}</title>inlined player<cart>{{CART}}</cart><pre>{{LICENSES}}</pre>")
     (write-text (merge-pathnames "LISENSER.txt" dir) "ECL <LGPL> {{CART}}")
+    (write-text (merge-pathnames "LICENCES.txt" dir) "ECL in English")
     dir))
 
 (defmacro with-web-player ((dir) &body body)
@@ -120,3 +121,14 @@
                  (clonsol:export-web :path "finnes" :single-file t)))
       (is (probe-file (merge-pathnames "finnes/test-web-LISENSER.txt" home)))
       (is (not (probe-file (merge-pathnames "test-web.html" home)))))))
+
+(test export-web-is-in-the-language-in-use
+  (with-web-player (player)
+    (clonsol:new-cart "test-web")
+    (is (search "lang=\"nb\"" (clonsol::file-text (clonsol:export-web :single-file t))))
+    (in-language (:en)
+      (let ((page (clonsol::file-text (clonsol:export-web :single-file t))))
+        (is (search "lang=\"en\"" page))
+        (is (search "<pre>ECL in English</pre>" page)))
+      (is (probe-file (merge-pathnames "test-web-LICENCES.txt" (user-homedir-pathname))))
+      (is (probe-file (merge-pathnames "LICENCES.txt" (clonsol:export-web)))))))

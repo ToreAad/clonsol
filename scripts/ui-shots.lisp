@@ -57,8 +57,12 @@
 
 (asdf:load-system "clonsol")
 
+;; CLONSOL_LANGUAGE=en gives pictures of clonsol in English.
+(clonsol::start-language)
+
 (setf (uiop:getenv "CLONSOL_EXAMPLES_DIR")
-      (namestring (asdf:system-relative-pathname "clonsol" "carts/")))
+      (namestring (asdf:system-relative-pathname
+                   "clonsol" (if (eq clonsol::*language* :en) "carts-en/" "carts/"))))
 
 (defun open-ui (width height &optional size)
   "Draw on an image WIDTH by HEIGHT from now on, with the font a window of

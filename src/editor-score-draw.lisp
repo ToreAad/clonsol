@@ -487,7 +487,7 @@ above and below it; the note is the fourth value."
         (when (< value 16)
           (draw-stem-and-flags cx y value (> position 4) *score-ghost*))
         (multiple-value-bind (rx) (head-radii)
-          (ui-text (norwegian-note-name note) (+ cx rx (staff-space)) (- y (ui-line-height *ui*))
+          (ui-text (note-display-name note) (+ cx rx (staff-space)) (- y (ui-line-height *ui*))
                    :color *score-ghost*))))))
 
 (defun draw-mouse-ghost (editor score)
@@ -599,7 +599,7 @@ few are; else nil."
 whether it is tied to the next."
   (if (rest-p note)
       (format nil "~A (~A)" (msg :score-pause) (length-name length))
-      (format nil "~A (~A)~:[~; ~A~]" (norwegian-note-name note) (length-name length)
+      (format nil "~A (~A)~:[~; ~A~]" (note-display-name note) (length-name length)
               (event-tied-p (event-starting-at bar start)) (msg :score-tied))))
 
 (defmethod draw-editor ((editor score-editor) x y width height)

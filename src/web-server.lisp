@@ -268,10 +268,10 @@ string in the compiled code."
 (defparameter *web-page*
   (text-of-file-beside "web-page.html")
   "The page (src/web-page.html, read when this file is compiled; item 165), a
-FORMAT control: the text shown while connecting, when the connection is
+FORMAT control: the language, the text shown while connecting, when the connection is
 lost, the sound choices and the buttons' names.")
 
 (defun web-page ()
   "The page the phone opens: a canvas, the connection, its pen, finger and keys."
-  (format nil *web-page* (msg :web-connecting) (msg :web-lost) (msg :web-sound-choices)
+  (format nil *web-page* (language-code) (msg :web-connecting) (msg :web-lost) (msg :web-sound-choices)
           (msg :web-button-names)))

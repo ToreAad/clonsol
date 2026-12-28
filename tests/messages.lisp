@@ -12,9 +12,9 @@
 
 (defun symbols-without-description ()
   (loop for package in '(#:clonsol #:clonsol-toolkit)
-        append (remove-if #'clonsol::norwegian-description (exported-symbols package))))
+        append (remove-if #'clonsol::symbol-description (exported-symbols package))))
 
-(test every-exported-symbol-has-a-norwegian-description
+(test every-exported-symbol-has-a-symbol-description
   (is (null (symbols-without-description))
       "Add these to *descriptions* in src/messages.lisp: ~(~{~S~^ ~}~)"
       (symbols-without-description)))
@@ -33,9 +33,9 @@
                "~S is described but not exported" key)))
 
 (test only-clonsols-own-symbols-are-described
-  (is (null (clonsol::norwegian-description 'car)))
-  (is (null (clonsol::norwegian-description 'clonsol::msg)))
-  (is (search "Visker ut" (clonsol::norwegian-description 'clonsol:cls))))
+  (is (null (clonsol::symbol-description 'car)))
+  (is (null (clonsol::symbol-description 'clonsol::msg)))
+  (is (search "Visker ut" (clonsol::symbol-description 'clonsol:cls))))
 
 ;;; MSG looks texts up in a table made from *MESSAGES*.
 

@@ -29,8 +29,11 @@
   (ensure-directories-exist out)
   (dolist (file *web-player-files*)
     (copy-binary (merge-pathnames file player) (merge-pathnames file out)))
-  (dolist (dir (directory (merge-pathnames (make-pathname :directory (list :relative :wild))
-                                           (asdf:system-relative-pathname "clonsol" "carts/"))))
+  ;; Every Norwegian cart, and one of the English, from an English clonsol.
+  (dolist (dir (append (directory (merge-pathnames (make-pathname :directory (list :relative :wild))
+                                                   (asdf:system-relative-pathname "clonsol" "carts/")))
+                       (list (asdf:system-relative-pathname "clonsol" "carts-en/platformer/"))))
+    (set-language (if (find "carts-en" (pathname-directory dir) :test #'equal) :en :no))
     (let* ((name (car (last (pathname-directory dir))))
            (cart (read-cart name dir)))
       (write-page cart template notices (merge-pathnames (format nil "~A.html" name) out))

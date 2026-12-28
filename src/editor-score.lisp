@@ -867,16 +867,19 @@ staff's KEY to (VALUE n) when it is set to N."
 
 ;;; Keys.
 
-(defparameter *letter-keys* '((:c . 0) (:d . 1) (:e . 2) (:f . 3) (:g . 4) (:a . 5) (:h . 6))
-  "The letter keys that write notes, with Norwegian names: h is B.")
+(defun letter-of-key (key)
+  "The letter (0 to 6, from c) that KEY writes, or nil: the notes' names in
+the user's language, so h is B in Norwegian and b is B in English."
+  (let ((name (symbol-name key)))
+    (and (= 1 (length name)) (position (char name 0) (msg :piano-letters) :test #'char-equal))))
 
 (defparameter *length-keys* '((:|1| . 16) (:|2| . 8) (:|4| . 4) (:|8| . 2) (:|6| . 1)))
 
 (defun score-plain-key (editor key)
-  (let ((letter (cdr (assoc key *letter-keys*)))
+  (let ((letter (letter-of-key key))
         (length (cdr (assoc key *length-keys*))))
     (cond (letter (write-letter editor letter) t)
-          ((eq key :b) (write-letter editor 6 -1) t)                ; b is B flat
+          ((eq key :b) (write-letter editor 6 -1) t)                ; with h for B, b is B flat
           (length (press-length editor length) t)
           ((member key '(:|0| :p)) (write-event editor (rest-symbol)) t)
           ((eq key :t) (tie-key editor) t)

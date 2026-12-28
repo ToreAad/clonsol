@@ -9,6 +9,8 @@ Options:
   --version      Print the version and exit
   --selftest     Open a window with a test pattern, play a tone, report the
                  drivers in use and exit (CLONSOL_SELFTEST_SECONDS, default 3)
+  --language L   Use the language L, no or en (default CLONSOL_LANGUAGE, else
+                 what (use-language) saved, else the package's own)
   --slynk-port N Listen for SLY and spectacl on localhost port N (default
                  CLONSOL_SLYNK_PORT, or 4005; 0 picks a free port)
   --no-slynk     Do not start the Slynk server
@@ -84,6 +86,7 @@ is pressed; return the number of frames drawn."
             (getf info :video-driver) (getf info :renderer) (getf info :accelerated))
     (format t "audio driver: ~A at ~D Hz~%" (or (getf info :audio-driver) "none")
             (getf info :audio-rate))
+    (format t "language: ~(~A~)~%" *language*)
     (format t "frames: ~D~%audio samples played: ~D~%UI font: ~A~@[ at ~D px~]~%"
             frames (- queued-before (queued-audio-samples))
             (or (ui-font-path) "not found") (and *ui* (ui-size *ui*)))))
@@ -141,6 +144,11 @@ is pressed; return the number of frames drawn."
                       (setf action named))
                      ((equal argument "--slynk-port")
                       (setf (getf options :slynk-port) (parse-port (pop arguments))))
+                     ((equal argument "--language")
+                      (setf (getf options :language)
+                            (let ((name (pop arguments)))
+                              (or (language-named name)
+                                  (usage-error "Not a language clonsol has (no or en): ~A" name)))))
                      ((equal argument "--no-slynk")
                       (setf (getf options :no-slynk) t))
                      ((equal argument "--web")
@@ -171,6 +179,7 @@ is pressed; return the number of frames drawn."
         (t (default-slynk-port))))
 
 (defun run-action (action options)
+  (start-language (getf options :language))
   (ecase action
     (:help (print-usage *standard-output*) 0)
     (:version (format t "clonsol ~A~%" *version*) 0)

@@ -198,16 +198,18 @@ elsewhere in characters as the book shows it."
 
 ;;; SDRAW-LOOP and SCRAWL.
 
-(defun avbryt-form-p (form)
-  (and (consp form) (symbolp (car form)) (string= (symbol-name (car form)) "AVBRYT")))
+(defun abort-form-p (form)
+  "True of (abort), or (avbryt) as the Norwegian translation of the book has it."
+  (and (consp form) (symbolp (car form))
+       (member (symbol-name (car form)) '("ABORT" "AVBRYT") :test #'string=)))
 
 (defun clonsol-toolkit:sdraw-loop ()
-  "A read-eval-print loop that also draws each result; (avbryt) ends it."
+  "A read-eval-print loop that also draws each result; (abort) or (avbryt) ends it."
   (format t "~&~A~%" (msg :sdraw-loop-intro))
   (loop (format t "S> ")
         (finish-output)
         (let ((form (read)))
-          (when (avbryt-form-p form) (return (values)))
+          (when (abort-form-p form) (return (values)))
           (let ((result (eval form)))
             (clonsol-toolkit:sdraw result)
             (format t "~&~A~%" (msg :sdraw-result result))))))

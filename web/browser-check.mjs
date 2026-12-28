@@ -119,6 +119,15 @@ async function checkPage(url, name) {
 for (const file of readdirSync(dir).filter((f) => f.endsWith(".html"))) await checkPage(`${site}/${file}`, basename(file, ".html"));
 await checkPage(pathToFileURL(join(dir, "single", "plattform.html")).href, "plattform");
 
+// clonsol's own texts are in the language the game was exported in.
+for (const [name, lang, keyword, byline] of [["plattform", "nb", ":NO", "av "], ["platformer", "en", ":EN", "by "]]) {
+  const { tab, lisp } = await openPage(`${site}/${name}.html`);
+  const found = { lang: await tab.evaluate(() => document.documentElement.lang), language: await lisp("clonsol::*language*"),
+                  byline: await tab.locator("#byline").textContent() };
+  report(found.lang === lang && found.language === keyword && found.byline.startsWith(byline), `the language of ${name}`, found);
+  await tab.close();
+}
+
 // The licences can be read in the page, also when the file is all one has; then the keys are the game's again.
 {
   const { tab } = await openPage(pathToFileURL(join(dir, "single", "plattform.html")).href);

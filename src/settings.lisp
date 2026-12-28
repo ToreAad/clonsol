@@ -75,3 +75,14 @@ it (Ctrl-+, item 153)."
     (when (and unwritten (eq unwritten *settings*))
       (write-settings)
       t)))
+
+;;; The language clonsol starts in (design.md, "Language policy").
+
+(defun start-language (&optional chosen)
+  "Use the language CHOSEN on the command line, or else the one named in
+CLONSOL_LANGUAGE, the one USE-LANGUAGE saved, or the one this clonsol was
+made for. A name that is no language is passed over."
+  (set-language (or (language-named chosen)
+                    (language-named (uiop:getenv "CLONSOL_LANGUAGE"))
+                    (language-named (setting :language))
+                    *default-language*)))

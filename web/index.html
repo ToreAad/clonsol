@@ -1,10 +1,10 @@
 <!doctype html>
 <!-- A clonsol game for the browser (design.md, "Games in a browser"; backlog
-     items 100, 101 and 203). (export-web) fills in the title, the author,
+     items 100, 101 and 203). (export-web) fills in the language, the title, the author,
      the player's licences and the cart. raclette draws the game and takes the keys (web/page.lisp); this
      page has the buttons for a phone. In the single-file export the two scripts
      it imports are inside it. -->
-<html lang="nb">
+<html lang="{{LANGUAGE}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
@@ -70,7 +70,7 @@ licenses.addEventListener("close", () => document.getElementById("raclette").foc
 const cart = Uint8Array.from(atob(document.getElementById("clonsol-cart").textContent.trim()), (c) => c.charCodeAt(0));
 try {
   const game = await open(create, document.getElementById("raclette"), "clonsol.page:main",
-                          { files: { "/game.cart": cart }, onerror: say });
+                          { files: { "/game.cart": cart, "/language": document.documentElement.lang }, onerror: say });
   message.hidden ||= message.textContent === "{{LOADING}}";
   buttons(game);
   window.clonsol = game;                // for checks

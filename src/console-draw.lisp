@@ -178,7 +178,7 @@ shown, counted in the same screen lines; and how many rows the input is."
   (when (and symbol (fboundp symbol))
     (format nil "(~(~A~)~{ ~A~})~@[  ~A~]" (symbol-name symbol)
             (plain-names (operator-lambda-list symbol))
-            (or (norwegian-description symbol)
+            (or (symbol-description symbol)
                 (first-line (documentation symbol 'function))))))
 
 (defun operator-before (text package)

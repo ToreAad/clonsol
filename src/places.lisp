@@ -23,12 +23,12 @@ below, finds what is installed next to clonsol.exe."
 
 (defun examples-directory ()
   "Where the example carts are: $CLONSOL_EXAMPLES_DIR, carts/ beside the
-executable, or carts/ in the source tree."
+executable, or carts/ in the source tree (carts-en/ in English)."
   (let ((env (uiop:getenv "CLONSOL_EXAMPLES_DIR")))
     (if (and env (plusp (length env)))
         (uiop:ensure-directory-pathname env)
         (or (beside-executable "carts/")
-            (asdf:system-relative-pathname "clonsol" "carts/")))))
+            (asdf:system-relative-pathname "clonsol" (if (eq *language* :en) "carts-en/" "carts/"))))))
 
 (defun cart-home (name &optional (root (carts-directory)))
   (uiop:subpathname root (format nil "~A/" name)))

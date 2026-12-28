@@ -85,7 +85,8 @@ NOTICES, in it: the page may be passed on without the file beside it."
         (author (getf (cart-metadata cart) :author "")))
     (fill-template
      template
-     `(("TITLE" . ,(html-escape (princ-to-string title)))
+     `(("LANGUAGE" . ,(language-code))
+       ("TITLE" . ,(html-escape (princ-to-string title)))
        ("BYLINE" . ,(if (plusp (length (princ-to-string author)))
                         (html-escape (msg :web-export-byline author))
                         ""))
@@ -123,6 +124,10 @@ taken from the home directory. Never among the carts' own files."
       (cart-error :export-into-cart (namestring path)))
     path))
 
+(defun licences-file ()
+  "The name of the file with the player's licences: LISENSER.txt, or in English LICENCES.txt."
+  (format nil "~A.txt" (msg :licenses-file)))
+
 (defun copy-binary (from to)
   (handler-case (with-open-file (out to :direction :output :element-type '(unsigned-byte 8)
                                         :if-exists :supersede)
@@ -133,21 +138,21 @@ taken from the home directory. Never among the carts' own files."
 (defun export-web (&key path single-file)
   "Write the open cart, as saved, as a web page that plays it in any browser:
 by default a folder <cart>-web in your home directory (index.html, the
-player's files, the cart and LISENSER.txt) for putting on a web site; with
+player's files, the cart and LISENSER.txt, or LICENCES.txt in English) for putting on a web site; with
 :SINGLE-FILE T one <cart>.html that also opens straight from the disk.
 Returns the path."
   (let* ((open (current-cart))
          (cart (saved-cart open))
          (player (web-player-directory))
          (template (file-text (merge-pathnames (if single-file "single/index.html" "index.html") player)))
-         (notices (file-text (merge-pathnames "LISENSER.txt" player)))
+         (notices (file-text (merge-pathnames (licences-file) player)))
          (target (export-web-path path (cart-name cart) single-file)))
     (when (and (cart-directory open) (changed-files open))
       (format t "~&~A~%" (msg :web-export-unsaved)))
     (cond (single-file
            (write-cart-file target (game-page cart template notices))
-           (write-cart-file (make-pathname :name (format nil "~A-LISENSER" (pathname-name target)) :type "txt"
-                                           :defaults target)
+           (write-cart-file (make-pathname :name (format nil "~A-~A" (pathname-name target) (msg :licenses-file))
+                                           :type "txt" :defaults target)
                             notices))
           (t
            (ensure-directories-exist target)
@@ -155,6 +160,6 @@ Returns the path."
            (dolist (file *web-player-files*)
              (copy-binary (merge-pathnames file player) (merge-pathnames file target)))
            (write-cart-file (merge-pathnames (format nil "~A.cart" (cart-name cart)) target) (bundle-text cart))
-           (write-cart-file (merge-pathnames "LISENSER.txt" target) notices)))
+           (write-cart-file (merge-pathnames (licences-file) target) notices)))
     (format t "~&~A~%" (msg :web-exported (namestring target)))
     target))

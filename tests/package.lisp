@@ -69,3 +69,10 @@
                    for c = (aref clonsol::*screen* (+ x (* 128 y)))
                    do (write-char (if (zerop c) #\. (char-downcase (digit-char c 16))) out))
              (terpri out))))
+
+(defmacro with-environment-variable ((name value) &body body)
+  (let ((old (gensym "OLD")))
+    `(let ((,old (uiop:getenv ,name)))
+       (setf (uiop:getenv ,name) ,value)
+       (unwind-protect (progn ,@body)
+         (if ,old (setf (uiop:getenv ,name) ,old) (sb-posix:unsetenv ,name))))))

@@ -80,13 +80,6 @@
                      (setf (gethash name seen) t))))))
     (is (null twice) "defined twice: ~{~A~^, ~}" twice)))
 
-(defmacro with-environment-variable ((name value) &body body)
-  (let ((old (gensym "OLD")))
-    `(let ((,old (uiop:getenv ,name)))
-       (setf (uiop:getenv ,name) ,value)
-       (unwind-protect (progn ,@body)
-         (if ,old (setf (uiop:getenv ,name) ,old) (sb-posix:unsetenv ,name))))))
-
 (test startup-failure-is-reported-with-exit-status-1
   (with-environment-variable ("SDL_VIDEODRIVER" "bogus")
     (multiple-value-bind (code stdout stderr) (run-main '("--selftest"))

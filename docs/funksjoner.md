@@ -343,6 +343,7 @@ Disse skriver du i konsollen (**F1**).
 | `(help 'spr)`                    | hva `spr` (eller en annen funksjon) gjør                  |
 | `(watch '*poeng*)`               | viser verdien under spillet mens det går                  |
 | `(unwatch '*poeng*)`             | slutter å vise den (`(unwatch)` fjerner alle)             |
+| `(use-language :en)`             | clonsol er på engelsk fra neste gang du starter den (`:no` for norsk) |
 
 ## Bokas verktøy
 

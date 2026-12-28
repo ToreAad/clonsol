@@ -6,16 +6,23 @@ local palette = {
   bark = "#8a4b2a", skifer = "#5a5f6e", ["sølv"] = "#b8bcc8", hvit = "#f4f1e8",
   ["rød"] = "#e23c3c", oransje = "#f28a2e", gul = "#f5d63d", ["grønn"] = "#5fcf4f",
   himmel = "#3fa7e8", lavendel = "#8f7ee0", rosa = "#f08cb8", fersken = "#f5c9a0",
+  black = "#000000", night = "#1d2240", plum = "#6b2d5c", forest = "#1f6b3a",
+  slate = "#5a5f6e", silver = "#b8bcc8", white = "#f4f1e8",
+  red = "#e23c3c", orange = "#f28a2e", yellow = "#f5d63d", green = "#5fcf4f",
+  sky = "#3fa7e8", lavender = "#8f7ee0", pink = "#f08cb8", peach = "#f5c9a0",
 }
 
 local pages = {
   ["funksjoner.md"] = "funksjoner.html",
   ["brukerveiledning.md"] = "brukerveiledning.html",
+  ["functions.md"] = "functions.html",
+  ["music.md"] = "music.html",
 }
 
 local function is_key (s)
   return s:match("^Ctrl%-%S+$") or s:match("^F%d$")
     or s == "Esc" or s == "Enter" or s == "Tab" or s == "Opp" or s == "ned"
+    or s == "Up" or s == "Down"
     or s == "g"
 end
 
@@ -69,7 +76,7 @@ end
 
 function Table (tbl)
   local head = pandoc.utils.stringify(tbl.head)
-  if not head:find("Farge") then return nil end
+  if not (head:find("Farge") or head:find("Colour")) then return nil end
   return tbl:walk {
     Str = function (s)
       local rgb = palette[s.text]

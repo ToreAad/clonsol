@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>clonsol user guide</title>
+<style>
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
+</style>
+<style type="text/css">
+:root {
+--bakgrunn: #fbfaf7;
+--tekst: #1f1d1a;
+--dempet: #6b665e;
+--linje: #e3dfd6;
+--kode-bg: #f2efe8;
+--lenke: #2457a6;
+--figur-bg: transparent;
+--figur-pad: 0;
+--s-kw: #204a87;
+--s-tall: #0000cf;
+--s-op: #ce5c00;
+--s-str: #4e9a06;
+--s-kom: #8f5902;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+}
+:root[data-theme="dark"] {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+margin: 0;
+background: var(--bakgrunn);
+color: var(--tekst);
+font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, serif;
+font-size: 1.1rem;
+line-height: 1.6;
+overflow-wrap: break-word;
+}
+main { max-width: 42rem; margin: 0 auto; padding-block: 0 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--lenke); }
+nav.topp {
+position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+background: var(--bakgrunn);
+border-bottom: 1px solid var(--linje);
+padding-block: .6rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .9rem;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bakgrunn); }
+nav.topp a { color: var(--dempet); text-decoration: none; }
+header { margin: 2rem 0 1.5rem; }
+.etikett {
+margin: 0; color: var(--dempet);
+font-family: system-ui, sans-serif; font-size: .85rem;
+letter-spacing: .08em; text-transform: uppercase;
+}
+h1, h2, h3, h4, h5 {
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+line-height: 1.25;
+margin: 2.2rem 0 .8rem;
+}
+h1.tittel { font-size: 1.9rem; margin: .3rem 0; }
+.undertittel { font-size: 1.15rem; color: var(--dempet); margin: .3rem 0; }
+.forfatter { color: var(--dempet); margin: .3rem 0; }
+main h2 { font-size: 1.35rem; padding-top: .6rem; border-top: 1px solid var(--linje); }
+main h3 { font-size: 1.15rem; }
+main h4, main h5 { font-size: 1rem; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin: .25rem 0; }
+blockquote {
+margin: 1rem 0; padding: .2rem 1rem;
+border-left: 3px solid var(--linje); color: var(--dempet);
+}
+
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+code { font-size: .9em; }
+pre {
+background: var(--kode-bg);
+border-radius: 6px;
+padding: .75rem .9rem;
+font-size: .85rem;
+line-height: 1.45;
+overflow-x: auto;
+-webkit-overflow-scrolling: touch;
+margin: 0 0 1rem;
+}
+div.sourceCode { margin: 0 0 1rem; background: transparent; }
+div.sourceCode pre { margin: 0; }
+pre > code.sourceCode > span { display: inline; }
+
+main pre code span.kw, main pre code span.fu, main pre code span.dt,
+main pre code span.cf, main pre code span.at, main pre code span.bu { color: var(--s-kw); }
+main pre code span.dv, main pre code span.fl, main pre code span.bn { color: var(--s-tall); }
+main pre code span.op, main pre code span.sc { color: var(--s-op); }
+main pre code span.st, main pre code span.ch, main pre code span.ss, main pre code span.vs { color: var(--s-str); }
+main pre code span.co, main pre code span.cn, main pre code span.ot { color: var(--s-kom); }
+main pre code span.va { color: var(--tekst); }
+
+img { max-width: 100%; height: auto; }
+main img {
+display: block; margin: 1rem auto;
+background: var(--figur-bg); border-radius: 4px;
+padding: var(--figur-pad);
+}
+
+table {
+display: block; max-width: 100%; overflow-x: auto;
+border-collapse: collapse; margin: 0 0 1rem;
+font-size: .95rem;
+}
+th, td { border: 1px solid var(--linje); padding: .3rem .6rem; vertical-align: top; text-align: left; }
+.center { text-align: center; }
+.small { font-size: .9rem; color: var(--dempet); }
+
+details.innhold {
+border: 1px solid var(--linje); border-radius: 6px;
+padding: .5rem .9rem; margin: 0 0 1.5rem;
+font-family: system-ui, sans-serif; font-size: .95rem;
+}
+details.innhold summary { cursor: pointer; color: var(--dempet); }
+details.innhold ul { list-style: none; padding-left: .8rem; }
+details.innhold > nav > ul { padding-left: 0; }
+details.innhold a { text-decoration: none; }
+
+section.footnotes { font-size: .92rem; color: var(--dempet); border-top: 1px solid var(--linje); margin-top: 2rem; }
+section.footnotes hr { display: none; }
+a.footnote-ref { text-decoration: none; }
+
+nav.blad {
+max-width: 42rem; margin: 0 auto; padding-block: 1rem 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+display: flex; gap: .8rem; justify-content: space-between;
+font-family: system-ui, sans-serif;
+}
+nav.blad a {
+flex: 1 1 0; display: block; text-decoration: none;
+border: 1px solid var(--linje); border-radius: 8px; padding: .7rem .9rem;
+color: var(--tekst); font-size: .95rem;
+}
+nav.blad a span { display: block; color: var(--dempet); font-size: .8rem; }
+nav.blad a.neste { text-align: right; }
+
+ol.kapitler { list-style: none; padding: 0; font-family: system-ui, sans-serif; }
+ol.kapitler li { margin: 0; border-bottom: 1px solid var(--linje); }
+ol.kapitler a { display: block; padding: .8rem .2rem; text-decoration: none; color: var(--tekst); }
+ol.kapitler a small { display: block; color: var(--dempet); font-size: .8rem; }
+
+section.kapittel { margin-top: 3rem; }
+section.kapittel > h1 { font-size: 1.7rem; }
+@media (max-width: 30rem) {
+body { font-size: 1.05rem; }
+h1.tittel { font-size: 1.6rem; }
+pre { font-size: .8rem; margin-left: -.5rem; margin-right: -.5rem; border-radius: 0; }
+}
+
+nav.topp a { margin-right: 1.1rem; }
+nav.topp a[aria-current="page"] { color: var(--tekst); font-weight: 600; }
+kbd {
+display: inline-block;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .82em; font-weight: 600; line-height: 1.2;
+padding: .1em .45em; margin: 0 .05em;
+border: 1px solid var(--linje); border-bottom-width: 2px;
+border-radius: 4px; background: var(--kode-bg);
+white-space: nowrap;
+}
+
+span.farge {
+display: inline-block; width: .95em; height: .95em;
+margin-right: .45em; vertical-align: -.12em;
+border-radius: 3px; border: 1px solid var(--linje);
+}
+
+div.funksjon {
+border: 1px solid var(--linje); border-left: 3px solid var(--lenke);
+border-radius: 6px; padding: .5rem .9rem; margin: 0 0 .8rem;
+}
+div.funksjon div.signatur { margin: 0 0 .25rem; }
+div.funksjon > p:last-child { margin-bottom: 0; }
+div.funksjon div.signatur code { font-size: .95em; font-weight: 600; }
+div.funksjon div.signatur span.ord { white-space: nowrap; }
+div.funksjon + div.sourceCode, div.funksjon + pre { margin-top: -.4rem; }
+th { background: var(--kode-bg); }
+td:first-child code, th code { white-space: nowrap; }
+@media print {
+nav.topp { display: none; }
+details.innhold { display: none; }
+pre, div.funksjon, table { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<nav class="topp">
+<a href="user-guide.html" aria-current="page">User guide</a>
+<a href="functions.html">Functions</a>
+<a href="music.html">Music</a>
+</nav>
+<main id="top">
+<header>
+<p class="etikett">clonsol</p>
+<h1 class="tittel">clonsol user guide</h1>
+</header>
+<details class="innhold" open>
+<summary>Contents</summary>
+<nav>
+<ul>
+<li><a href="#starting" id="toc-starting">Starting</a>
+<ul>
+<li><a href="#the-language" id="toc-the-language">The language</a></li>
+</ul></li>
+<li><a href="#the-console-f1" id="toc-the-console-f1">The console
+(F1)</a></li>
+<li><a href="#your-games" id="toc-your-games">Your games</a></li>
+<li><a href="#the-editors" id="toc-the-editors">The editors</a></li>
+<li><a href="#sprites-f3" id="toc-sprites-f3">Sprites (F3)</a></li>
+<li><a href="#maps-f4" id="toc-maps-f4">Maps (F4)</a></li>
+<li><a href="#scores-f7" id="toc-scores-f7">Scores (F7)</a></li>
+<li><a href="#from-the-sofa-the-editors-on-the-phone" id="toc-from-the-sofa-the-editors-on-the-phone">From the sofa: the
+editors on the phone</a></li>
+<li><a href="#reading-the-book-with-clonsol" id="toc-reading-the-book-with-clonsol">Reading the book with
+clonsol</a></li>
+<li><a href="#when-something-goes-wrong" id="toc-when-something-goes-wrong">When something goes wrong</a></li>
+<li><a href="#saving-and-backups" id="toc-saving-and-backups">Saving and
+backups</a></li>
+<li><a href="#the-game-on-a-web-page" id="toc-the-game-on-a-web-page">The game on a web page</a></li>
+<li><a href="#updates" id="toc-updates">Updates</a></li>
+<li><a href="#getting-help" id="toc-getting-help">Getting help</a></li>
+</ul>
+</nav>
+</details>
+<p>clonsol is a games console inside your computer. You make games in
+Lisp, the language that the book <em>Common Lisp: A Gentle Introduction
+to Symbolic Computation</em> teaches you. The screen is 128 by 128
+pixels with 16 colours, and you draw sprites and make maps, sounds and
+music in clonsol itself.</p>
+<h2 id="starting">Starting</h2>
+<p>Start clonsol from the applications menu (look for
+<strong>clonsol</strong>), or type <code>clonsol</code> in a terminal
+window. If you unpacked clonsol from a file, start the program
+<code>clonsol</code> (<code>clonsol.exe</code> on Windows) in the
+directory you got.</p>
+<p>This guide and “Functions in clonsol” (<a href="functions.html"><code>functions.md</code></a>) are also in the
+<code>docs</code> directory of that file, or, if clonsol was installed
+with Nix, in <code>~/.nix-profile/share/doc/clonsol/</code>.</p>
+<p>The first time clonsol starts, it puts the example games among your
+own games. The console welcomes you and says how to open one of
+them.</p>
+<h3 id="the-language">The language</h3>
+<p>clonsol speaks English or Norwegian. There is one package for each,
+and that is what decides the language. To have the other one, type
+<code>(use-language :no)</code> in the console for Norwegian, or
+<code>(use-language :en)</code> for English, and start clonsol again.
+clonsol remembers your choice. <code>clonsol --language no</code>
+chooses it for one time only. The guides and the example games are still
+in the language of the package you have.</p>
+<p>In Norwegian the note B is called h, and b means B flat. The score
+editor (F7) uses the names of the language it is in. In code a note is
+always written the English way.</p>
+<h2 id="the-console-f1">The console (F1)</h2>
+<p>The console is where you talk to Lisp, just as in the book. Type an
+expression and press Enter:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>(<span class="op">+</span> <span class="dv">2</span> <span class="dv">3</span>)</span></code></pre></div>
+<ul>
+<li><kbd>Up</kbd> and <kbd>Down</kbd> bring back what you typed
+before.</li>
+<li>If you have not closed all the parentheses, Enter gives a new line
+instead of evaluating. The console shows which parentheses belong
+together.</li>
+<li>Below what you type it says which arguments the function you are
+writing wants.</li>
+<li><kbd>Tab</kbd> completes the name you are typing. If several names
+fit, they are shown below what you type.</li>
+<li><code>(help)</code> tells briefly how everything works, and
+<code>(help &#39;spr)</code> tells what <code>spr</code> does.</li>
+</ul>
+<h2 id="your-games">Your games</h2>
+<p>Press <kbd>Ctrl-O</kbd>, or click the name of the game at the top of
+the window, for a list of your games and the example games. Choose one
+with the arrows and <kbd>Enter</kbd>, or click it. Whatever you have not
+saved in the game you leave is kept for you. At the top of the list is
+“+ New game”: choose it, type the name and press <kbd>Enter</kbd>.
+<kbd>Esc</kbd> closes the list.</p>
+<p>You can also type commands in the console:</p>
+<table>
+<thead>
+<tr>
+<th>What you want</th>
+<th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>see all the games</td>
+<td><code>(list-carts)</code></td>
+</tr>
+<tr>
+<td>make a new game</td>
+<td><code>(new-cart &quot;my-game&quot;)</code></td>
+</tr>
+<tr>
+<td>open a game</td>
+<td><code>(load-cart &quot;pong&quot;)</code></td>
+</tr>
+<tr>
+<td>run the game</td>
+<td><kbd>Ctrl-R</kbd>, or <code>(run-cart)</code></td>
+</tr>
+<tr>
+<td>stop the game</td>
+<td><kbd>Esc</kbd></td>
+</tr>
+<tr>
+<td>save</td>
+<td><kbd>Ctrl-S</kbd>, or <code>(save-cart)</code></td>
+</tr>
+</tbody>
+</table>
+<p>The name of a game is written with small letters, digits and hyphens,
+and begins with a letter.</p>
+<p>Esc stops the game and takes you back to the console and the editors.
+Press Esc again, and the game goes on from where it was. If something is
+open in an editor (the help with the keys, a search, a name you are
+typing or something you have selected), Esc closes that first.</p>
+<h2 id="the-editors">The editors</h2>
+<p>In every tab, <strong>F12</strong> or the <strong>?</strong> button
+at the top shows which keys work there (in the editors for sprites,
+maps, sounds, music and scores the <strong>?</strong> key does the
+same). The bottom of the window says what you have selected, and short
+messages such as “Saved pong.” come there too; they go away by
+themselves after a few seconds.</p>
+<p>The keys at the top of the keyboard switch between them:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Editor</th>
+<th>What you do there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Console</td>
+<td>type Lisp and see what it gives</td>
+</tr>
+<tr>
+<td>F2</td>
+<td>Code</td>
+<td>write the game&#39;s program</td>
+</tr>
+<tr>
+<td>F3</td>
+<td>Sprites</td>
+<td>draw the sprites, 8 by 8 pixels</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>Map</td>
+<td>lay the sprites out as a map</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Sounds</td>
+<td>make sound effects, with the mouse or with the keys as a piano</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>Music</td>
+<td>put sounds together into songs</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Score</td>
+<td>write music with notes, as in a score</td>
+</tr>
+</tbody>
+</table>
+<p>In all the editors <kbd>Ctrl-Z</kbd> undoes, and <kbd>Ctrl-Y</kbd>
+does it again.</p>
+<p>In a wide window the code editor has <strong>the game and the console
+beside the code</strong>:</p>
+<ul>
+<li><strong>▶</strong> over the game (or <kbd>F9</kbd>) runs the game
+there, and once more pauses it. The buttons next to it run <strong>one
+frame</strong> at a time (<strong>F10</strong>), start the game
+<strong>again</strong>, and show it in <strong>the whole
+window</strong>.</li>
+<li>The keys go to one of the three: the code, the console or the game.
+<strong>Click</strong> the one you want to use, or press <kbd>F8</kbd>
+to go to the next. When the game has the keys there is a frame around
+it, and <kbd>Esc</kbd> pauses it.</li>
+<li>The game goes on while you type. Change a function and press
+<kbd>Ctrl-Enter</kbd>, and you see the difference at once. In the
+console below you can ask what a variable is, or change it, while the
+game runs.</li>
+<li><kbd>Ctrl-R</kbd> and <strong>▶ Run</strong> show the game in the
+whole window, as in the other tabs. If it is already running beside the
+code, it starts again there.</li>
+</ul>
+<p>If the window is too narrow, only the code is shown.</p>
+<p>In the code editor:</p>
+<ul>
+<li>The names of the game&#39;s code files are at the top.
+<strong>Click</strong> a name to see that file, or use
+<kbd>Ctrl-PgUp</kbd> and <kbd>Ctrl-PgDn</kbd>. If there is no room for
+all the names, <strong>‹</strong> and <strong>›</strong> at each end
+show the files before and after.</li>
+<li><strong>+ New file</strong> after the names (or <kbd>Ctrl-N</kbd>)
+makes a new code file: type the name, for example <code>enemies</code>,
+and press Enter. It becomes <code>enemies.lisp</code>. As the game
+grows, it is easier to find your way with the enemies in one file and
+the drawing in another.</li>
+<li>The file you are looking at has a <strong>▾</strong> by its name.
+Click it to give the file a <strong>new name</strong>,
+<strong>move</strong> it left or right, or <strong>delete</strong> it.
+The files are loaded in the order they stand in, from the left, so a
+file that makes something the others need at once (a
+<code>defstruct</code> or a <code>defmacro</code>) must stand to the
+left of them. If you deleted the wrong file, <kbd>Ctrl-Z</kbd> brings it
+back.</li>
+<li><strong>Ctrl and Left or Right</strong> move by a whole word (a name
+such as <code>new-ball</code> is one word). With <strong>Shift</strong>
+as well, you select the words. <kbd>Ctrl-Backspace</kbd> and
+<kbd>Ctrl-Delete</kbd> delete a word.</li>
+<li>A <strong>double click</strong> on a name selects it, a
+<strong>triple click</strong> selects the whole line.</li>
+<li>The bar on the far right shows where in the file you are, and how
+long it is. Drag it to scroll.</li>
+<li><kbd>Ctrl-F</kbd> searches: every match on the screen gets a frame,
+<kbd>Enter</kbd> goes to the next and <strong>Shift-Enter</strong> to
+the one before.</li>
+<li><kbd>Ctrl-Enter</kbd> runs the form the cursor is in, so the game
+uses the new code at once. The answer is shown after the form, with a ⇒
+in front. If you have <strong>selected</strong> something first,
+Ctrl-Enter runs only that: this way you can try a call inside a
+function, or see what a variable is, without going to the console. What
+the code <strong>prints</strong> (with <code>print</code> or
+<code>format</code>) is shown in the console beside the code. If there
+is no room for it, it is shown below the code, and <kbd>Esc</kbd> takes
+it away.</li>
+<li>The parentheses are <strong>bold</strong> and coloured by how deep
+they are: the outermost are yellow, the next orange, then blue, green,
+pink and purple. Two parentheses of the same colour at the same depth
+belong together.</li>
+<li><kbd>Ctrl-H</kbd> shows the documentation of the name at the
+cursor.</li>
+<li><kbd>Ctrl-Space</kbd> completes a name you have begun to type.</li>
+<li><kbd>Ctrl-D</kbd> goes to where a function is defined.</li>
+<li><kbd>Ctrl-T</kbd> turns on code hints: when you save, lines with
+code that is hard to read get a small mark, and when the cursor is
+there, a suggestion is shown at the bottom.</li>
+</ul>
+<h2 id="sprites-f3">Sprites (F3)</h2>
+<p>On the large area you draw one sprite, or a block of up to 4 by 4
+sprites (“Block”). With “Grid” on there are thin lines between the
+pixels, so you see how large they are. Checks in two greys are colour 0:
+it is transparent when the game draws the sprite. “Side by side” shows
+the sprite three by three, so you can see whether ground and walls fit
+together.</p>
+<p>The sheet with all the 256 sprites is beside it, 16 in each row, the
+way the game counts them: sprite 17 is the second in the second row.
+Click a sprite to draw it. Scroll the sheet with the mouse wheel, by
+dragging with a finger or in the bar on the right. The frame shows which
+sprites you are drawing. At the bottom is the number of the pixel and
+the colour under the mouse, and the number of the sprite the mouse
+points at in the sheet; the colours in the palette have their numbers on
+them. Those are the numbers you write in the code, as in
+<code>(spr 17 x y)</code> and <code>(cls 1)</code>.</p>
+<p>The buttons with pictures are first the tools, and after them the
+ones that mirror, turn, copy, cut, paste and empty the selection or the
+whole sprite. Hold the mouse over a button to see what it does and which
+key it has; on the phone you hold a finger on it. When you paste, what
+you copied follows the mouse until you press where it should go (Esc
+leaves it). The <strong>right mouse button</strong> takes the colour
+under the mouse with any tool, and the button on the side of a pen does
+the same. If you hold <strong>Shift</strong> while you draw a rectangle
+or a circle, it is filled; it is with “Filled” on too.</p>
+<h2 id="maps-f4">Maps (F4)</h2>
+<p>The map is 128 tiles wide and 64 high, and each tile is a sprite from
+the sheet on the right (in a narrow window it is at the bottom). Choose
+a sprite in the sheet and place it with the pencil. The eraser takes
+tiles away, and with the pencil the <strong>right mouse button</strong>
+does the same. Hold the mouse over a tool to see what it does and which
+key it has.</p>
+<p>Above the sheet you see <strong>the whole map</strong>, small, with a
+frame around the part you are working on. Click in it to go there, or
+drag in it to move.</p>
+<p>You move around the map by dragging with the <strong>middle mouse
+button</strong>, with the right one (when you are not placing or
+erasing), or with the left while you hold <strong>Space</strong> down.
+On the phone you drag with two fingers. The bars along the edge show
+where in the map you are, and you can drag them. The mouse wheel moves
+the map up and down, with <strong>Shift</strong> sideways, and with
+<strong>Ctrl</strong> it zooms it.</p>
+<p>With “Screens” on there is a clearer line at every 16th tile: that is
+how much of the map one screen of the game shows.
+<strong>Delete</strong> empties the selection, and <kbd>Ctrl-X</kbd>
+cuts it.</p>
+<p>If something is drawn over several sprites, such as a tree two
+sprites high, you can place it with one press: drag over the sprites in
+the sheet, and they become a stamp. The mouse shows the stamp faintly
+where it will land, and if you drag with the pencil, it is placed side
+by side with itself again and again. Drag with the picker over the map
+to use a piece of it as a stamp. <kbd>Ctrl-C</kbd> copies the selection,
+and <kbd>Ctrl-V</kbd> makes it the stamp, so you place it where you
+press. The bottom of the window says how large the stamp is.</p>
+<h2 id="scores-f7">Scores (F7)</h2>
+<p>Here you write music the way you read it: notes on staves, with clef,
+key, time signature and bars. If the piece has several instruments, they
+are below each other as in a score, with the bars right under each other
+and the bar lines through all the staves. Each staff is one instrument
+and plays on its own channel, so a piece can have up to four.</p>
+<p>The easiest way is to write with the mouse:</p>
+<ol type="1">
+<li>Choose how long the note should be: press the picture of a whole
+note, half note, quarter, eighth or sixteenth above the staves. The
+picture with a dot makes the note dotted.</li>
+<li>Click the staves where the note should be. A pale note shows what
+you will write before you click, and you hear the note at once.</li>
+<li>Too high or too low? Take hold of the note and drag it up or
+down.</li>
+<li>Press <strong>▶ Play</strong> to hear the piece.</li>
+</ol>
+<p>At the bottom is a <strong>piano</strong>. If you press a key on it,
+that note is written where the blue box is, and the box moves on. The
+key of the note you just wrote is blue, so you see where on the piano
+the notes on the staves are. If the window is low, the piano makes way
+for the notes.</p>
+<p>The buttons <strong>Write</strong>, <strong>Erase</strong> and
+<strong>Select</strong> decide what the mouse does on the staves:</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>What the mouse does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Write</td>
+<td>a click writes a note, or takes hold of the note that is there, so
+you can drag it</td>
+</tr>
+<tr>
+<td>Erase</td>
+<td>a click takes the note away (it turns red when you point at it);
+drag to take more</td>
+</tr>
+<tr>
+<td>Select</td>
+<td>a click puts the blue box there; drag along the staves to select
+notes</td>
+</tr>
+</tbody>
+</table>
+<p>After the pictures of notes come <strong>Rest</strong>,
+<strong>♯</strong> and <strong>♭</strong> (the note a semitone up or
+down) and <strong>Delete</strong>, which takes away the note that is
+blue. The digit or sign in the corner of a button is the key that does
+the same.</p>
+<p>In the top row you play the piece, choose <strong>piece</strong> and
+make a new one, add an instrument, and choose the <strong>tempo</strong>
+(quarter notes a minute) and whether the piece should
+<strong>repeat</strong>.</p>
+<p>Each staff is one instrument, and a piece can have up to four.
+<strong>+ Instrument</strong> adds a staff at the bottom and asks at
+once which instrument it should have: flute, clarinet, oboe, trumpet,
+violin, bass or drum. The name to the left of each staff has a
+<strong>▾</strong>: click it to <strong>change the instrument</strong>
+or the <strong>clef</strong> (G clef or F clef) of that staff, or to
+<strong>remove the staff</strong>. Ctrl-Z undoes this too.</p>
+<p><strong>More</strong> shows the rest, which you seldom need:
+<strong>Name</strong> and <strong>Delete piece</strong>,
+<strong>key</strong>, <strong>time</strong> (4/4, 3/4, 2/4, 6/8, 2/2 or
+3/8), <strong>volume</strong> (from ppp to ff) for the staff the blue
+box is on, tie, the note a step or an octave up and down, put in and
+take away a bar, and copy, cut and paste. clonsol remembers whether you
+want them shown.</p>
+<p>Everything can also be done with the keys, and that is fastest once
+you are used to it:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>c d e f g a b</td>
+<td>writes that note, with the key&#39;s ♯ and ♭</td>
+</tr>
+<tr>
+<td>1 2 4 8 6</td>
+<td>whole note, half, quarter, eighth, sixteenth</td>
+</tr>
+<tr>
+<td>.</td>
+<td>dotted (half as long again)</td>
+</tr>
+<tr>
+<td>0</td>
+<td>rest</td>
+</tr>
+<tr>
+<td>t</td>
+<td>tie to the next note</td>
+</tr>
+<tr>
+<td>+ and -</td>
+<td>the note a semitone up or down</td>
+</tr>
+<tr>
+<td>Up and Down</td>
+<td>the note one step up or down (with Ctrl: an octave)</td>
+</tr>
+<tr>
+<td>Left and Right</td>
+<td>to the previous or next note (with Ctrl: bar)</td>
+</tr>
+<tr>
+<td>PgUp and PgDn</td>
+<td>to the staff above or below</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>makes the note at the cursor a rest</td>
+</tr>
+<tr>
+<td>Insert and Ctrl-Delete</td>
+<td>puts in or takes away a bar in all the staves</td>
+</tr>
+<tr>
+<td>Shift and Left/Right</td>
+<td>selects notes (with Ctrl: whole bars)</td>
+</tr>
+<tr>
+<td>Shift and PgUp/PgDn</td>
+<td>takes in the staff above or below</td>
+</tr>
+<tr>
+<td>Ctrl-C, Ctrl-X, Ctrl-V</td>
+<td>copies, cuts and pastes the selection (or the bar)</td>
+</tr>
+<tr>
+<td>Space</td>
+<td>plays the piece from the bar the cursor is in</td>
+</tr>
+</tbody>
+</table>
+<p>The note goes in the octave nearest the note before, so a tune goes
+where you expect. Just after you have written a note, that is the one +,
+-, Up, Down and Delete are for, so you can fix it at once: write f and
+press +, and it becomes F sharp. Delete takes it away again, and the
+next letter is written where it was. If you move the cursor with Left
+and Right, the keys are for the note the cursor is on, and then 1 2 4 8
+6 and . make that note longer or shorter.</p>
+<p>You hear each note as you write it. Space plays from the beginning of
+the bar the cursor is in. If you take hold of a note with the mouse, the
+keys and the pictures of notes are for that one: press another picture,
+and the note gets that length.</p>
+<p>If you have selected some notes with Shift, Up and Down, + and -, and
+Ctrl with Up and Down move all the selected notes at once, and Delete
+deletes them. What you copy, you paste where the cursor is, also in
+another staff or across a bar line.</p>
+<p><strong>?</strong> shows all the keys, and press <strong>?</strong>
+again to make them go away. All the pieces in a game must fit in the 64
+sounds and 64 patterns, and when it begins to get crowded, the status
+line says how many are free. The <strong>Name</strong> button (under
+<strong>More</strong>) gives the piece a new name: type it and press
+Enter. Remember to change the name in the code too, where the game says
+<code>(music &#39;piece-1)</code>.</p>
+<p>When you have filled the last bar, the cursor goes on to a new bar
+after the final bar line, so you can keep writing. That bar is not part
+of the piece until you write something in it: if you leave it, it goes
+away when you move the cursor, and the piece ends on its last note. If
+you want a silent bar at the end, write a rest there.</p>
+<p>If you write a note that is longer than what is left of the bar, it
+goes on in the next bar with a tie. With <strong>t</strong> just after a
+note you write the same note once more, tied to it; if the cursor is on
+a note, <strong>t</strong> ties it to the next note or takes the tie
+away. Tied notes with the same pitch are heard as one long note, and if
+you change the pitch or delete it, the tied notes follow. Eighths and
+sixteenths get beams, beat by beat. There are no chords or triplets
+yet.</p>
+<p>In the game you play the piece with the name in the status line, for
+example <code>(music &#39;piece-1)</code>. clonsol turns the notes into
+sounds and patterns, which you can see in the sound editor (F5) and the
+music editor (F6). It is a good idea to look, but if you change them
+there, the changes are written over the next time you change the
+notes.</p>
+<p>The example games <code>arcade</code> and <code>sheet-music</code>
+show when the sound editor and when the score editor suits best, and
+“Music in clonsol” (<a href="music.html"><code>music.md</code></a>)
+explains how they are put together.</p>
+<h2 id="from-the-sofa-the-editors-on-the-phone">From the sofa: the
+editors on the phone</h2>
+<p>You can draw sprites and maps and write sounds, music and scores from
+a phone or a tablet, with a pen or a finger. clonsol must be running on
+the computer, and the phone must be on the same network.</p>
+<ol type="1">
+<li>Type <code>(web-start)</code> in the console (or start clonsol with
+<code>--web</code>).</li>
+<li>Scan the code that comes in the console with the phone, or type in
+the link.</li>
+<li>Choose an editor at the top. The console, the code and ▶ Run cannot
+be used from the phone, so they are not there. The name of the game at
+the top opens the list of games.</li>
+</ol>
+<p>A short tap is a click. Hold the pen or the finger still for half a
+second to see what a button does. Drag with two fingers to scroll. The ⋯
+button at the right edge shows four more buttons: <strong>A−</strong>
+and <strong>A+</strong> make the text and the buttons smaller and larger
+(the phone remembers what you choose), the next chooses where the sound
+is played (🔊 both places, 📱 only the phone, 💻 only the computer), and
+⌨ shows the keyboard. If the screen is narrow or the text large, the
+tabs are in one row and the game&#39;s name and the buttons in the row
+below. The sound comes a small moment after you press, so the piano is
+good for writing notes, not for playing fast. All you do is done in the
+same game as on the computer, and ↓ Save saves it.</p>
+<p>The link is secret: whoever has it can change your game.
+<code>(web-stop)</code> stops, and the next <code>(web-start)</code>
+makes a new link.</p>
+<p>With Tailscale on the computer and the phone, the phone need not be
+on the same network. Start clonsol with <code>--web --web-url</code> and
+the address <code>tailscale serve</code> gives the computer, and with
+<code>--web-owner</code> and your Tailscale name, and the link works
+wherever the phone has Tailscale. The link has no secret part and is the
+same every time: only you, logged in to Tailscale, get in.</p>
+<h2 id="reading-the-book-with-clonsol">Reading the book with
+clonsol</h2>
+<p>Everything the book asks you to type, you can type in the console
+(F1). Chapters 1 and 2 need no computer.</p>
+<ul>
+<li><strong>One game for each chapter.</strong> Make for example
+<code>(new-cart &quot;chapter-6&quot;)</code> and write your functions in the code
+editor (F2). Ctrl-Enter makes them ready to use in the console, and
+Ctrl-S keeps them. What you type only in the console is gone the next
+time you start clonsol. Such a game needs no <code>draw</code> or
+<code>update</code>.</li>
+<li><strong>Files (chapter 9).</strong> The book uses files such as
+<code>/usr/dst/timber.dat</code>, and you have no such directory. Write
+only the file name, <code>&quot;timber.dat&quot;</code>, and the file goes in the
+directory <code>files</code> inside the directory of the game you have
+open. There it can never get in the way of the game&#39;s own files. Files
+you make yourself are not part of the backups or of
+<code>(export-cart)</code>.</li>
+<li><strong>Names that are taken.</strong> Sometimes the book shows how
+a function from Common Lisp could have been written, such as
+<code>nth</code> in chapter 6. You cannot define that one again, but you
+can give your own another name, such as <code>my-nth</code>.</li>
+<li><strong>Structures (chapter 12).</strong> If you change a
+<code>defstruct</code> while the game runs, for example with a new
+field, the values the game has already made do not fit the new one. The
+panel explains it, and “Start the game all over again” makes new
+values.</li>
+<li><strong>Compilation (chapter 14).</strong> clonsol compiles each
+function as soon as you define it. That is why <code>compile</code> does
+not make it faster, although the book shows that it does.</li>
+<li>The book&#39;s tools (<code>step</code>, <code>sdraw</code>,
+<code>dtrace</code>, <code>dribble</code>, <code>ppmx</code> and the
+others) work in the console. The messages Lisp writes itself, for
+example from <code>describe</code> and <code>time</code>, look a little
+different from those in the book.</li>
+</ul>
+<h2 id="when-something-goes-wrong">When something goes wrong</h2>
+<p>Then a panel comes up with an explanation and some choices. The game
+waits while you look at it:</p>
+<ul>
+<li>Read the explanation. It often says what is wrong and where.</li>
+<li><kbd>g</kbd> on a call in the list shows the code where it happened,
+below the panel, and moves the keyboard there.</li>
+<li><kbd>Enter</kbd> on a call shows the variables in it, and
+<kbd>Enter</kbd> on a variable shows what is in it, part by part
+(Backspace goes back).</li>
+<li>Below the panel is what you were working on: the code or the
+console. <kbd>Tab</kbd> moves the keyboard there, and <kbd>Esc</kbd>
+takes you back to the choices. The keys and the mouse work there as
+usual: the arrow keys, the wheel, clicks and Ctrl-F in the code, and
+<kbd>Ctrl-Enter</kbd> evaluates the function you have fixed. A click
+below the panel moves the keyboard there too, and a click on the panel
+moves it back.</li>
+<li><kbd>F1</kbd> brings up the console below the panel, and
+<kbd>F2</kbd> the code again. The console evaluates where the call you
+have chosen in the call stack is, so you can type the name of a variable
+in the call and see what is in it, or calculate with it:
+<code>(* speed 2)</code>. If you have not chosen a call, it is the
+innermost of your own.</li>
+<li>Choose <strong>Try again</strong> when the code is fixed, and the
+game goes on. It is always choice number 1, so <strong>1</strong> or
+<kbd>Enter</kbd> chooses it. Under “More choices” are choices that Lisp
+itself offers. Some of them ask you to type a value in the console;
+<kbd>Esc</kbd> goes back to the choices.</li>
+<li>The call stack shows the calls of your own functions and the call
+that went wrong. The calls inside clonsol and Lisp are gathered in one
+line at the bottom; <kbd>Enter</kbd> on it shows them.</li>
+<li><strong>r</strong> on a call in the list runs just that call again,
+with the fixed function, and the program goes on from there.
+<code>(restart-frame)</code> in the console does the same.</li>
+</ul>
+<h2 id="saving-and-backups">Saving and backups</h2>
+<p>The games are in the directory
+<code>~/.local/share/clonsol/carts/</code>, one game in each directory.
+The files there are ordinary Lisp text.</p>
+<ul>
+<li><kbd>Ctrl-S</kbd> saves, whichever editor you are in. The bottom of
+the window says “Saved” and the name of the game. Before each save
+clonsol keeps the version before, so you can go back to it.</li>
+<li>Every minute, what you have changed is saved in a separate backup,
+so you lose nothing if the computer should turn itself off. The same
+happens when you open another game and when you close clonsol, so what
+you have not saved is never lost.</li>
+<li>The backups are in <code>~/.local/share/clonsol/backups/</code>.
+clonsol keeps the 20 newest, and of the older ones the newest from each
+hour of the last day and from each day of the last month.</li>
+<li>If the console says there is a newer autosave,
+<code>(restore-autosave)</code> brings it back. It is not saved until
+you press Ctrl-S.</li>
+<li><code>(list-backups &quot;my-game&quot;)</code> shows the backups, the newest
+first, and <code>(restore-cart &quot;my-game&quot;)</code> brings back the newest.
+If you want an older one, write its name too:
+<code>(restore-cart &quot;my-game&quot; &quot;2026-11-28T14-05-00&quot;)</code>. What you
+had before becomes a backup itself.</li>
+<li><code>(delete-cart &quot;my-game&quot;)</code> deletes a game by moving it to
+the backups, so <code>(restore-cart &quot;my-game&quot;)</code> can bring it back.
+<code>(rename-cart &quot;my-game&quot; &quot;new-name&quot;)</code> gives it a new
+name.</li>
+</ul>
+<p>If you want to keep your games somewhere else (a memory stick,
+another computer), copy the whole directory
+<code>~/.local/share/clonsol/</code>. The open game can also be packed
+into one file with <code>(export-cart)</code>, which puts the file
+<code>my-game.cart</code> in your home directory, and it can be unpacked
+again with <code>(import-cart &quot;~/my-game.cart&quot;)</code>. With another
+name, as <code>(export-cart &quot;copy.cart&quot;)</code>, the file goes in your
+home directory too. The name must end in <code>.cart</code>, and the
+file cannot be put among the games&#39; own files.
+<code>(import-cart &quot;copy.cart&quot;)</code> also looks in your home
+directory. If the file is called something that cannot be the name of a
+game, such as <code>1st Game.cart</code>, give the game a name yourself:
+<code>(import-cart &quot;1st Game.cart&quot; &quot;first-game&quot;)</code>.</p>
+<h2 id="the-game-on-a-web-page">The game on a web page</h2>
+<p>When a game is finished, it can be played in any browser, also on a
+phone, without clonsol:</p>
+<ul>
+<li><code>(export-web :single-file t)</code> makes one file,
+<code>my-game.html</code>, in your home directory. It can be sent to
+someone and opened straight from the disk with a double click. Beside it
+is <code>my-game-LICENCES.txt</code>, which tells what the player
+program inside the file is made of. The web page has the same text,
+behind the button “Licences”, so it is enough to send the
+<code>.html</code> file.</li>
+<li><code>(export-web)</code> makes the directory
+<code>my-game-web</code> with <code>index.html</code>,
+<code>raclette.js</code>, <code>raclette-web.js</code>,
+<code>raclette-web.wasm</code>, the game as a <code>.cart</code> file
+and <code>LICENCES.txt</code>. The directory is smaller and meant to be
+put on a web site (for example itch.io); browsers will not open it from
+the disk.</li>
+</ul>
+<p>The web page gets the game as it is saved, so press Ctrl-S first. The
+arrow keys, Z and X (and S, F, E, D, Q and W for player 2) work as in
+clonsol, and a game controller works too. On a phone there are buttons
+on the screen. The sound starts the first time you press something,
+because browsers play no sound before that. If there is an error in the
+game, the explanation is on the screen; there is no restart panel there,
+so fix the error in clonsol and make the web page again.</p>
+<p>(Exporting a web page needs the player, which comes with clonsol
+installed with Nix.)</p>
+<h2 id="updates">Updates</h2>
+<p>When clonsol is updated, your games stay where they are: they are in
+your own directory, not in the program. The next time you start clonsol
+after a new version is installed, it is the new one.</p>
+<h2 id="getting-help">Getting help</h2>
+<ul>
+<li><strong>Functions in clonsol</strong> (<a href="functions.html"><code>functions.md</code></a>, next to this guide)
+tells about all the functions for drawing, reading the keys and playing
+sound, with examples.</li>
+<li><code>(help)</code> in the console.</li>
+<li><kbd>Ctrl-H</kbd> in the code editor shows what the name at the
+cursor does.</li>
+<li><code>(describe &#39;name)</code> and
+<code>(documentation &#39;name &#39;function)</code> tell about a function, and
+<code>(apropos &quot;part-of-name&quot;)</code> finds names.</li>
+<li>The book&#39;s tools work in the console: <code>sdraw</code>,
+<code>dtrace</code>, <code>step</code>, <code>ppmx</code>,
+<code>inspect</code> and the others.</li>
+<li>In the inspector (<code>(inspect value)</code>, or Enter on a
+variable in the panel) <strong>s</strong> gives the part you are on a
+new value, and <strong>x</strong> evaluates something with
+<code>*inspected*</code>, which is the value you are looking at.</li>
+<li>Someone else can connect to clonsol from Emacs and help while the
+game runs. <code>docs/helping.md</code> in clonsol&#39;s source tells
+how.</li>
+</ul>
+</main>
+</body>
+</html>

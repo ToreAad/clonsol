@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Functions in clonsol</title>
+<style>
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
+</style>
+<style type="text/css">
+:root {
+--bakgrunn: #fbfaf7;
+--tekst: #1f1d1a;
+--dempet: #6b665e;
+--linje: #e3dfd6;
+--kode-bg: #f2efe8;
+--lenke: #2457a6;
+--figur-bg: transparent;
+--figur-pad: 0;
+--s-kw: #204a87;
+--s-tall: #0000cf;
+--s-op: #ce5c00;
+--s-str: #4e9a06;
+--s-kom: #8f5902;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+}
+:root[data-theme="dark"] {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+margin: 0;
+background: var(--bakgrunn);
+color: var(--tekst);
+font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, serif;
+font-size: 1.1rem;
+line-height: 1.6;
+overflow-wrap: break-word;
+}
+main { max-width: 42rem; margin: 0 auto; padding-block: 0 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--lenke); }
+nav.topp {
+position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+background: var(--bakgrunn);
+border-bottom: 1px solid var(--linje);
+padding-block: .6rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .9rem;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bakgrunn); }
+nav.topp a { color: var(--dempet); text-decoration: none; }
+header { margin: 2rem 0 1.5rem; }
+.etikett {
+margin: 0; color: var(--dempet);
+font-family: system-ui, sans-serif; font-size: .85rem;
+letter-spacing: .08em; text-transform: uppercase;
+}
+h1, h2, h3, h4, h5 {
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+line-height: 1.25;
+margin: 2.2rem 0 .8rem;
+}
+h1.tittel { font-size: 1.9rem; margin: .3rem 0; }
+.undertittel { font-size: 1.15rem; color: var(--dempet); margin: .3rem 0; }
+.forfatter { color: var(--dempet); margin: .3rem 0; }
+main h2 { font-size: 1.35rem; padding-top: .6rem; border-top: 1px solid var(--linje); }
+main h3 { font-size: 1.15rem; }
+main h4, main h5 { font-size: 1rem; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin: .25rem 0; }
+blockquote {
+margin: 1rem 0; padding: .2rem 1rem;
+border-left: 3px solid var(--linje); color: var(--dempet);
+}
+
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+code { font-size: .9em; }
+pre {
+background: var(--kode-bg);
+border-radius: 6px;
+padding: .75rem .9rem;
+font-size: .85rem;
+line-height: 1.45;
+overflow-x: auto;
+-webkit-overflow-scrolling: touch;
+margin: 0 0 1rem;
+}
+div.sourceCode { margin: 0 0 1rem; background: transparent; }
+div.sourceCode pre { margin: 0; }
+pre > code.sourceCode > span { display: inline; }
+
+main pre code span.kw, main pre code span.fu, main pre code span.dt,
+main pre code span.cf, main pre code span.at, main pre code span.bu { color: var(--s-kw); }
+main pre code span.dv, main pre code span.fl, main pre code span.bn { color: var(--s-tall); }
+main pre code span.op, main pre code span.sc { color: var(--s-op); }
+main pre code span.st, main pre code span.ch, main pre code span.ss, main pre code span.vs { color: var(--s-str); }
+main pre code span.co, main pre code span.cn, main pre code span.ot { color: var(--s-kom); }
+main pre code span.va { color: var(--tekst); }
+
+img { max-width: 100%; height: auto; }
+main img {
+display: block; margin: 1rem auto;
+background: var(--figur-bg); border-radius: 4px;
+padding: var(--figur-pad);
+}
+
+table {
+display: block; max-width: 100%; overflow-x: auto;
+border-collapse: collapse; margin: 0 0 1rem;
+font-size: .95rem;
+}
+th, td { border: 1px solid var(--linje); padding: .3rem .6rem; vertical-align: top; text-align: left; }
+.center { text-align: center; }
+.small { font-size: .9rem; color: var(--dempet); }
+
+details.innhold {
+border: 1px solid var(--linje); border-radius: 6px;
+padding: .5rem .9rem; margin: 0 0 1.5rem;
+font-family: system-ui, sans-serif; font-size: .95rem;
+}
+details.innhold summary { cursor: pointer; color: var(--dempet); }
+details.innhold ul { list-style: none; padding-left: .8rem; }
+details.innhold > nav > ul { padding-left: 0; }
+details.innhold a { text-decoration: none; }
+
+section.footnotes { font-size: .92rem; color: var(--dempet); border-top: 1px solid var(--linje); margin-top: 2rem; }
+section.footnotes hr { display: none; }
+a.footnote-ref { text-decoration: none; }
+
+nav.blad {
+max-width: 42rem; margin: 0 auto; padding-block: 1rem 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+display: flex; gap: .8rem; justify-content: space-between;
+font-family: system-ui, sans-serif;
+}
+nav.blad a {
+flex: 1 1 0; display: block; text-decoration: none;
+border: 1px solid var(--linje); border-radius: 8px; padding: .7rem .9rem;
+color: var(--tekst); font-size: .95rem;
+}
+nav.blad a span { display: block; color: var(--dempet); font-size: .8rem; }
+nav.blad a.neste { text-align: right; }
+
+ol.kapitler { list-style: none; padding: 0; font-family: system-ui, sans-serif; }
+ol.kapitler li { margin: 0; border-bottom: 1px solid var(--linje); }
+ol.kapitler a { display: block; padding: .8rem .2rem; text-decoration: none; color: var(--tekst); }
+ol.kapitler a small { display: block; color: var(--dempet); font-size: .8rem; }
+
+section.kapittel { margin-top: 3rem; }
+section.kapittel > h1 { font-size: 1.7rem; }
+@media (max-width: 30rem) {
+body { font-size: 1.05rem; }
+h1.tittel { font-size: 1.6rem; }
+pre { font-size: .8rem; margin-left: -.5rem; margin-right: -.5rem; border-radius: 0; }
+}
+
+nav.topp a { margin-right: 1.1rem; }
+nav.topp a[aria-current="page"] { color: var(--tekst); font-weight: 600; }
+kbd {
+display: inline-block;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .82em; font-weight: 600; line-height: 1.2;
+padding: .1em .45em; margin: 0 .05em;
+border: 1px solid var(--linje); border-bottom-width: 2px;
+border-radius: 4px; background: var(--kode-bg);
+white-space: nowrap;
+}
+
+span.farge {
+display: inline-block; width: .95em; height: .95em;
+margin-right: .45em; vertical-align: -.12em;
+border-radius: 3px; border: 1px solid var(--linje);
+}
+
+div.funksjon {
+border: 1px solid var(--linje); border-left: 3px solid var(--lenke);
+border-radius: 6px; padding: .5rem .9rem; margin: 0 0 .8rem;
+}
+div.funksjon div.signatur { margin: 0 0 .25rem; }
+div.funksjon > p:last-child { margin-bottom: 0; }
+div.funksjon div.signatur code { font-size: .95em; font-weight: 600; }
+div.funksjon div.signatur span.ord { white-space: nowrap; }
+div.funksjon + div.sourceCode, div.funksjon + pre { margin-top: -.4rem; }
+th { background: var(--kode-bg); }
+td:first-child code, th code { white-space: nowrap; }
+@media print {
+nav.topp { display: none; }
+details.innhold { display: none; }
+pre, div.funksjon, table { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<nav class="topp">
+<a href="user-guide.html">User guide</a>
+<a href="functions.html" aria-current="page">Functions</a>
+<a href="music.html">Music</a>
+</nav>
+<main id="top">
+<header>
+<p class="etikett">clonsol</p>
+<h1 class="tittel">Functions in clonsol</h1>
+</header>
+<details class="innhold" open>
+<summary>Contents</summary>
+<nav>
+<ul>
+<li><a href="#your-game-init-update-and-draw" id="toc-your-game-init-update-and-draw">Your game: init, update and
+draw</a></li>
+<li><a href="#the-screen-and-the-colours" id="toc-the-screen-and-the-colours">The screen and the colours</a></li>
+<li><a href="#drawing" id="toc-drawing">Drawing</a></li>
+<li><a href="#writing-text" id="toc-writing-text">Writing text</a></li>
+<li><a href="#sprites-and-map" id="toc-sprites-and-map">Sprites and
+map</a></li>
+<li><a href="#keys-and-mouse" id="toc-keys-and-mouse">Keys and
+mouse</a></li>
+<li><a href="#sound-and-music" id="toc-sound-and-music">Sound and
+music</a>
+<ul>
+<li><a href="#sounds-and-songs-as-lisp" id="toc-sounds-and-songs-as-lisp">Sounds and songs as Lisp</a></li>
+</ul></li>
+<li><a href="#time" id="toc-time">Time</a></li>
+<li><a href="#your-games" id="toc-your-games">Your games</a></li>
+<li><a href="#the-books-tools" id="toc-the-books-tools">The book&#39;s
+tools</a></li>
+</ul>
+</nav>
+</details>
+<p>These are all the functions clonsol has for making games: drawing,
+writing, reading the keys, playing sound and music, and managing your
+games. The rest (arithmetic, lists, <code>if</code>, <code>defun</code>
+and so on) is ordinary Lisp, and the book teaches you that.</p>
+<p>Each name is shown with its arguments, the way you write them. Words
+in <em>italics</em> are arguments you replace with a number or something
+else. If it says <code>&amp;optional</code> before an argument, you can
+leave it out; if it says <code>&amp;key</code>, you write the name with
+a colon in front, as <code>:flip-x t</code>.</p>
+<p>When the cursor is on a name in the code editor (F2),
+<kbd>Ctrl-H</kbd> shows what it does.</p>
+<h2 id="your-game-init-update-and-draw">Your game: init, update and
+draw</h2>
+<p>A game is three functions you write yourself. clonsol calls them for
+you:</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>When clonsol calls it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(init)</code></td>
+<td>once, when the game starts</td>
+</tr>
+<tr>
+<td><code>(update)</code></td>
+<td>30 times a second: move things, read the keys, calculate</td>
+</tr>
+<tr>
+<td><code>(draw)</code></td>
+<td>right after <code>update</code>: draw the screen</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb1"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>(<span class="kw">defvar</span><span class="fu"> *x* </span><span class="dv">60</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>(<span class="kw">defun</span><span class="fu"> update </span>()</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">when</span> (btn :right) (<span class="kw">incf</span> *x*)))</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>(<span class="kw">defun</span><span class="fu"> draw </span>()</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  (cls <span class="dv">1</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  (circfill *x* <span class="dv">64</span> <span class="dv">4</span> <span class="dv">10</span>))</span></code></pre></div>
+<p>You do not need all three. If you define one of them again while the
+game runs, the game uses the new one at once.</p>
+<h2 id="the-screen-and-the-colours">The screen and the colours</h2>
+<p>The screen is 128 by 128 pixels. <em>x</em> goes from 0 on the left
+to 127 on the right, and <em>y</em> from 0 at the top to 127 at the
+bottom. What you draw outside the screen just disappears.</p>
+<p>The colours have numbers from 0 to 15:</p>
+<table>
+<thead>
+<tr>
+<th>No</th>
+<th>Colour</th>
+<th>No</th>
+<th>Colour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><span class="farge" style="background:#000000"></span>black</td>
+<td>8</td>
+<td><span class="farge" style="background:#e23c3c"></span>red</td>
+</tr>
+<tr>
+<td>1</td>
+<td><span class="farge" style="background:#1d2240"></span>night</td>
+<td>9</td>
+<td><span class="farge" style="background:#f28a2e"></span>orange</td>
+</tr>
+<tr>
+<td>2</td>
+<td><span class="farge" style="background:#6b2d5c"></span>plum</td>
+<td>10</td>
+<td><span class="farge" style="background:#f5d63d"></span>yellow</td>
+</tr>
+<tr>
+<td>3</td>
+<td><span class="farge" style="background:#1f6b3a"></span>forest</td>
+<td>11</td>
+<td><span class="farge" style="background:#5fcf4f"></span>green</td>
+</tr>
+<tr>
+<td>4</td>
+<td><span class="farge" style="background:#8a4b2a"></span>bark</td>
+<td>12</td>
+<td><span class="farge" style="background:#3fa7e8"></span>sky</td>
+</tr>
+<tr>
+<td>5</td>
+<td><span class="farge" style="background:#5a5f6e"></span>slate</td>
+<td>13</td>
+<td><span class="farge" style="background:#8f7ee0"></span>lavender</td>
+</tr>
+<tr>
+<td>6</td>
+<td><span class="farge" style="background:#b8bcc8"></span>silver</td>
+<td>14</td>
+<td><span class="farge" style="background:#f08cb8"></span>pink</td>
+</tr>
+<tr>
+<td>7</td>
+<td><span class="farge" style="background:#f4f1e8"></span>white</td>
+<td>15</td>
+<td><span class="farge" style="background:#f5c9a0"></span>peach</td>
+</tr>
+</tbody>
+</table>
+<p>If you leave the colour out, clonsol uses the draw colour, which is 7
+(white) until you change it with <code>color</code>.</p>
+<h2 id="drawing">Drawing</h2>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(cls</span> <span class="ord">&amp;optional</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>Clears the whole screen with <em>colour</em> (0, black, if you leave
+it out). Nearly every <code>draw</code> begins with
+<code>cls</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(pset</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">&amp;optional</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>Draws one pixel.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(pget</span> <span class="ord">x</span> <span class="ord">y)</span></code></strong>
+</div>
+<p>The colour the pixel <em>x</em>, <em>y</em> has now. Outside the
+screen the answer is 0.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(line</span> <span class="ord">x0</span> <span class="ord">y0</span> <span class="ord">x1</span> <span class="ord">y1</span> <span class="ord">&amp;optional</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>A line from <em>x0</em>, <em>y0</em> to <em>x1</em>, <em>y1</em>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(rect</span> <span class="ord">x0</span> <span class="ord">y0</span> <span class="ord">x1</span> <span class="ord">y1</span> <span class="ord">&amp;optional</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>The edge of a rectangle with corners at <em>x0</em>, <em>y0</em> and
+<em>x1</em>, <em>y1</em>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(rectfill</span> <span class="ord">x0</span> <span class="ord">y0</span> <span class="ord">x1</span> <span class="ord">y1</span> <span class="ord">&amp;optional</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>A filled rectangle. <code>(rectfill 0 120 127 127 3)</code> is a
+strip of grass at the bottom.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(circ</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">r</span> <span class="ord">&amp;optional</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>The edge of a circle with its centre at <em>x</em>, <em>y</em> and
+radius <em>r</em>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(circfill</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">r</span> <span class="ord">&amp;optional</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>A filled circle. <code>(circfill 64 64 10 10)</code> is a yellow sun
+in the middle of the screen.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(color</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>Changes the draw colour, the one used when you give no colour.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(camera</span> <span class="ord">&amp;optional</span> <span class="ord">x</span> <span class="ord">y)</span></code></strong>
+</div>
+<p>Moves everything you draw afterwards <em>x</em> pixels left and
+<em>y</em> pixels up, as if a camera follows along. Use it when the
+level is larger than the screen. <code>(camera)</code> puts the camera
+back, for example before you write the score.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(clip</span> <span class="ord">&amp;optional</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">width</span> <span class="ord">height)</span></code></strong>
+</div>
+<p>Draw only inside the rectangle that begins at <em>x</em>, <em>y</em>.
+<code>(clip)</code> lets you draw everywhere again.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(pal</span> <span class="ord">&amp;optional</span> <span class="ord">from</span> <span class="ord">to)</span></code></strong>
+</div>
+<p>Draw the colour <em>from</em> as the colour <em>to</em>. This way the
+same sprite can have several colours. <code>(pal)</code> puts all the
+colours back.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(palt</span> <span class="ord">&amp;optional</span> <span class="ord">colour</span> <span class="ord">transparent)</span></code></strong>
+</div>
+<p>Decides which colour is transparent in the sprites. At first it is
+colour 0. <code>(palt 0 nil)</code> makes black visible,
+<code>(palt 12 t)</code> makes colour 12 transparent.
+<code>(palt)</code> puts everything back.</p>
+</div>
+<h2 id="writing-text">Writing text</h2>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(text</span> <span class="ord">thing</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">&amp;optional</span> <span class="ord">colour</span> <span class="ord">width)</span></code></strong>
+</div>
+<p>Writes <em>thing</em> with its top left corner at <em>x</em>,
+<em>y</em>. <em>thing</em> can be a string in quotation marks, a number
+or a symbol. With <em>width</em>, long lines are broken between the
+words. The answer is the <em>x</em> just after the text.</p>
+</div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>(text <span class="st">&quot;Score:&quot;</span> <span class="dv">2</span> <span class="dv">2</span> <span class="dv">7</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>(text *score* <span class="dv">30</span> <span class="dv">2</span> <span class="dv">10</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>(text (<span class="kw">format</span> <span class="kw">nil</span> <span class="st">&quot;Lives: ~D&quot;</span> *lives*) <span class="dv">2</span> <span class="dv">10</span>)</span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(text-width</span> <span class="ord">thing)</span></code></strong>
+</div>
+<p>How many pixels wide the text is. Good for putting something in the
+middle of the screen:
+<code>(text &quot;The end!&quot; (- 64 (floor (text-width &quot;The end!&quot;) 2)) 60)</code>.</p>
+</div>
+<h2 id="sprites-and-map">Sprites and map</h2>
+<p>You draw the sprites in the sprite editor (<kbd>F3</kbd>). There are
+256 sprites, numbers 0 to 255, and each is 8 by 8 pixels. You make the
+map in the map editor (<kbd>F4</kbd>): a grid of 128 by 64 tiles, where
+each tile is the number of a sprite. Tile 0 is empty.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(spr</span> <span class="ord">n</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">&amp;key</span> <span class="ord">w</span> <span class="ord">h</span> <span class="ord">flip-x</span> <span class="ord">flip-y)</span></code></strong>
+</div>
+<p>Draws sprite <em>n</em> with its top left corner at <em>x</em>,
+<em>y</em>. With <code>:w 2 :h 2</code> four sprites are drawn as one
+large one (<em>n</em>, the sprite to its right and the two below).
+<code>:flip-x t</code> mirrors it, so it looks left;
+<code>:flip-y t</code> turns it upside down.</p>
+</div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>(spr <span class="dv">1</span> *x* *y* :flip-x *facing-left*)</span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sspr</span> <span class="ord">sx</span> <span class="ord">sy</span> <span class="ord">sb</span> <span class="ord">sh</span> <span class="ord">dx</span> <span class="ord">dy</span> <span class="ord">&amp;key</span> <span class="ord">dw</span> <span class="ord">dh</span> <span class="ord">flip-x</span> <span class="ord">flip-y)</span></code></strong>
+</div>
+<p>Draws a piece of the sprite sheet: the rectangle that begins at pixel
+<em>sx</em>, <em>sy</em> and is <em>sb</em> wide and <em>sh</em> high,
+with its top left corner at <em>dx</em>, <em>dy</em> on the screen. With
+<code>:dw</code> and <code>:dh</code> it is stretched to another
+size.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sget</span> <span class="ord">x</span> <span class="ord">y)</span></code></strong>
+and
+<strong><code><span class="ord">(sset</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">colour)</span></code></strong>
+</div>
+<p>Read and change one pixel in the sprite sheet (128 by 128
+pixels).</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(fget</span> <span class="ord">n</span> <span class="ord">&amp;optional</span> <span class="ord">flag)</span></code></strong>
+</div>
+<p>Each sprite has 8 flags, numbers 0 to 7, which you set in the sprite
+editor. You decide yourself what they mean, for example “solid ground”
+or “coin”. <code>(fget 16 0)</code> is true if sprite 16 has flag 0.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(fset</span> <span class="ord">n</span> <span class="ord">flag</span> <span class="ord">&amp;optional</span> <span class="ord">value)</span></code></strong>
+</div>
+<p>Sets the flag: <code>(fset 16 0 t)</code> turns flag 0 on,
+<code>(fset 16 0 nil)</code> turns it off.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mget</span> <span class="ord">x</span> <span class="ord">y)</span></code></strong>
+</div>
+<p>The sprite in tile <em>x</em>, <em>y</em> of the map. Tiles count in
+tiles, not pixels: to get from a pixel on the screen to a tile, divide
+by 8, <code>(mget (floor x 8) (floor y 8))</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mset</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">n)</span></code></strong>
+</div>
+<p>Puts sprite <em>n</em> in tile <em>x</em>, <em>y</em>.
+<code>(mset 5 3 0)</code> empties the tile, for example when a coin is
+taken.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(tilemap</span> <span class="ord">&amp;key</span> <span class="ord">cx</span> <span class="ord">cy</span> <span class="ord">x</span> <span class="ord">y</span> <span class="ord">w</span> <span class="ord">h</span> <span class="ord">layer)</span></code></strong>
+</div>
+<p>Draws a piece of the map: <em>w</em> by <em>h</em> tiles (16 by 16 if
+you leave them out, exactly one screen) beginning at tile <em>cx</em>,
+<em>cy</em>, with its top left corner at pixel <em>x</em>, <em>y</em> on
+the screen. With <code>:layer</code> only the tiles that have those
+flags are drawn.</p>
+</div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>(camera (<span class="op">-</span> *x* <span class="dv">60</span>) <span class="dv">0</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>(tilemap :w <span class="dv">32</span> :h <span class="dv">16</span>)</span></code></pre></div>
+<h2 id="keys-and-mouse">Keys and mouse</h2>
+<p>The buttons are called <code>:left</code>, <code>:right</code>,
+<code>:up</code>, <code>:down</code>, <code>:a</code> and
+<code>:b</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Player 0</th>
+<th>Player 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:left</code> <code>:right</code></td>
+<td>the arrow keys</td>
+<td>S and F</td>
+</tr>
+<tr>
+<td><code>:up</code> <code>:down</code></td>
+<td>the arrow keys</td>
+<td>E and D</td>
+</tr>
+<tr>
+<td><code>:a</code></td>
+<td>Z</td>
+<td>Q</td>
+</tr>
+<tr>
+<td><code>:b</code></td>
+<td>X</td>
+<td>W</td>
+</tr>
+</tbody>
+</table>
+<p>A game controller works too: the first two are players 0 and 1.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(btn</span> <span class="ord">button</span> <span class="ord">&amp;optional</span> <span class="ord">player)</span></code></strong>
+</div>
+<p>True as long as the button is held down. Use it to walk and run.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(btnp</span> <span class="ord">button</span> <span class="ord">&amp;optional</span> <span class="ord">player)</span></code></strong>
+</div>
+<p>True in the frame the button is pressed. If you hold it down, it
+becomes true again after half a second and then every now and then. Use
+it to jump, shoot and choose in menus.</p>
+</div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>(<span class="kw">when</span> (btn :left) (<span class="kw">decf</span> *x*))</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>(<span class="kw">when</span> (btnp :a) (jump))</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>(<span class="kw">when</span> (btn :right <span class="dv">1</span>) (<span class="kw">incf</span> *x2*))   <span class="co">; player 1</span></span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mouse-x)</span></code></strong> and
+<strong><code><span class="ord">(mouse-y)</span></code></strong>
+</div>
+<p>Where the mouse is on the screen, in pixels.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mouse-button</span> <span class="ord">&amp;optional</span> <span class="ord">button)</span></code></strong>
+</div>
+<p>True while the mouse button is held down: 1 is left (the one you get
+if you leave it out), 2 is the middle and 3 is right.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(mouse-buttonp</span> <span class="ord">&amp;optional</span> <span class="ord">button)</span></code></strong>
+</div>
+<p>True in the frame the mouse button is pressed, also when you only tap
+the touchpad quickly. Use it to click.</p>
+</div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>(<span class="kw">when</span> (mouse-buttonp) (pset (mouse-x) (mouse-y) <span class="dv">8</span>))</span></code></pre></div>
+<h2 id="sound-and-music">Sound and music</h2>
+<p>You make sounds in the sound editor (<kbd>F5</kbd>) and songs in the
+music editor (<kbd>F6</kbd>). Music written with notes (<kbd>F7</kbd>)
+is played with its name, for example <code>(music &#39;piece-1)</code>. You
+can also write sounds and songs as Lisp, see below.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sfx</span> <span class="ord">sound</span> <span class="ord">&amp;key</span> <span class="ord">channel</span> <span class="ord">loop)</span></code></strong>
+</div>
+<p>Plays the sound <em>sound</em>: a number from 0 to 63, or the name
+from <code>defsfx</code>. <code>:loop t</code> plays it over and over.
+<code>:channel</code> chooses one of the four channels (0 to 3);
+otherwise clonsol finds a free one. If the music is playing on all four,
+the sound borrows one of the music&#39;s channels while it lasts: preferably
+one that is silent just then, otherwise the last. The music takes the
+channel back when the sound is finished.</p>
+</div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>(sfx <span class="dv">0</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>(sfx <span class="dt">&#39;jump</span>)</span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sfx-stop</span> <span class="ord">&amp;optional</span> <span class="ord">channel)</span></code></strong>
+</div>
+<p>Stops the sound on <em>channel</em>, or all the sounds.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(music</span> <span class="ord">song</span> <span class="ord">&amp;key</span> <span class="ord">fade</span> <span class="ord">channels)</span></code></strong>
+</div>
+<p>Plays a song: the name from <code>defsong</code>, or the number of
+the pattern it begins with in the music editor. <code>:fade 1000</code>
+brings it in gradually over one second (1000 milliseconds). With
+<code>(music &#39;tune :channels &#39;(0 1 2))</code> the music uses only those
+channels, so the last one is always free for sound effects. Without
+<code>:channels</code> the music has all four.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(music-stop</span> <span class="ord">&amp;key</span> <span class="ord">fade)</span></code></strong>
+</div>
+<p>Stops the music, or lets it fade out over <code>:fade</code>
+milliseconds.</p>
+</div>
+<h3 id="sounds-and-songs-as-lisp">Sounds and songs as Lisp</h3>
+<p>A tune is a list of notes. A note is a letter and a number:
+<code>c4</code>, <code>d4</code>, <code>e4</code>, <code>f4</code>,
+<code>g4</code>, <code>a4</code>, <code>b4</code>, then <code>c5</code>
+an octave higher. <code>cs4</code> or <code>c#4</code> is a semitone up
+(C sharp), and <code>eb4</code> a semitone down (E flat). <code>-</code>
+is a rest.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(defsfx</span> <span class="ord">name</span> <span class="ord">(option</span> <span class="ord">...)</span> <span class="ord">note</span> <span class="ord">...)</span></code></strong>
+</div>
+<p>Makes the sound <em>name</em> from the notes written out. The options
+are:</p>
+</div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it is</th>
+<th>At first</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:speed</code></td>
+<td>how long each note lasts, 1 is fastest</td>
+<td>8</td>
+</tr>
+<tr>
+<td><code>:wave</code></td>
+<td><code>:triangle</code>, <code>:sawtooth</code>,
+<code>:square</code>, <code>:pulse</code>, <code>:narrow-pulse</code>,
+<code>:sine</code> or <code>:noise</code></td>
+<td><code>:square</code></td>
+</tr>
+<tr>
+<td><code>:volume</code></td>
+<td>from 0 (silent) to 7 (loudest)</td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>:effect</code></td>
+<td><code>:none</code>, <code>:slide</code>, <code>:vibrato</code>,
+<code>:drop</code>, <code>:fade-in</code>, <code>:fade-out</code>,
+<code>:fast-arpeggio</code> or <code>:slow-arpeggio</code></td>
+<td><code>:none</code></td>
+</tr>
+<tr>
+<td><code>:loop</code></td>
+<td><code>t</code> to play the sound over and over</td>
+<td><code>nil</code></td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb8"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>(defsfx jump (:speed <span class="dv">2</span> :wave :square :effect :slide) c4 g4)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>(defsfx coin (:speed <span class="dv">4</span> :wave :pulse) e5 a5)</span></code></pre></div>
+<p>A note can have options of its own:
+<code>(c4 :wave :sine :volume 7)</code>.</p>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(defsong</span> <span class="ord">name</span> <span class="ord">(option</span> <span class="ord">...)</span> <span class="ord">pattern</span> <span class="ord">...)</span></code></strong>
+</div>
+<p>Makes the song <em>name</em>. Each pattern is a list with one sound
+for each channel that should play at the same time, and the patterns are
+played one after the other. The song begins again when it is finished,
+unless the option is <code>:loop nil</code>.</p>
+</div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>(defsong tune () (melody bass) (melody2 bass))</span></code></pre></div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sound</span> <span class="ord">name</span> <span class="ord">notes</span> <span class="ord">&amp;key</span> <span class="ord">speed</span> <span class="ord">wave</span> <span class="ord">volume</span> <span class="ord">effect</span> <span class="ord">loop)</span></code></strong>
+</div>
+<p>Like <code>defsfx</code>, but <em>notes</em> is a list that is
+evaluated, so you can make tunes with <code>append</code>,
+<code>reverse</code>, <code>mapcar</code> and your own functions.
+Remember the quote mark in front of the name:
+<code>(sound &#39;stairs (append up down) :speed 6)</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(song</span> <span class="ord">name</span> <span class="ord">patterns</span> <span class="ord">&amp;key</span> <span class="ord">loop)</span></code></strong>
+</div>
+<p>Like <code>defsong</code>, but <em>patterns</em> is a list that is
+evaluated:
+<code>(song &#39;canon &#39;((jacques jacques-high bass)))</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(transpose</span> <span class="ord">notes</span> <span class="ord">semitones)</span></code></strong>
+</div>
+<p>The same tune moved up (or down, with a negative number) so many
+semitones. 12 is an octave: <code>(transpose &#39;(c4 e4 g4) 12)</code> is
+<code>(c5 e5 g5)</code>.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(repeat-notes</span> <span class="ord">notes</span> <span class="ord">times)</span></code></strong>
+</div>
+<p>The tune played so many times in a row.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(sfx-code</span> <span class="ord">sound)</span></code></strong>
+</div>
+<p>The <code>defsfx</code> form that makes a sound you have made in the
+sound editor, so you can copy it into the code.</p>
+</div>
+<h2 id="time">Time</h2>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(frame-count)</span></code></strong>
+</div>
+<p>How many frames have been drawn since the game started. There are 30
+frames a second, so <code>(mod (frame-count) 30)</code> goes from 0 to
+29 every second.</p>
+</div>
+<div class="funksjon">
+<div class="signatur">
+<strong><code><span class="ord">(seconds)</span></code></strong>
+</div>
+<p>How many seconds the game has run, as a decimal number.</p>
+</div>
+<p>Arithmetic, <code>random</code>, <code>floor</code>, <code>mod</code>
+and the rest come from Common Lisp and are in the book.
+<code>(random 128)</code> is a random number from 0 to 127.</p>
+<h2 id="your-games">Your games</h2>
+<p>You type these in the console (<kbd>F1</kbd>).</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>(list-carts)</code></td>
+<td>shows all your games</td>
+</tr>
+<tr>
+<td><code>(new-cart &quot;name&quot;)</code></td>
+<td>makes a new game and opens it</td>
+</tr>
+<tr>
+<td><code>(load-cart &quot;name&quot;)</code></td>
+<td>opens a game</td>
+</tr>
+<tr>
+<td><code>(save-cart)</code></td>
+<td>saves (the same as Ctrl-S)</td>
+</tr>
+<tr>
+<td><code>(run-cart)</code></td>
+<td>runs the game from the beginning (the same as Ctrl-R)</td>
+</tr>
+<tr>
+<td><code>(stop-cart)</code></td>
+<td>stops the game (the same as Esc)</td>
+</tr>
+<tr>
+<td><code>(reload-cart)</code></td>
+<td>reads the code again, but the variables keep their values</td>
+</tr>
+<tr>
+<td><code>(reset-cart)</code></td>
+<td>forgets everything the game remembers, and starts it all over
+again</td>
+</tr>
+<tr>
+<td><code>(export-cart)</code></td>
+<td>packs the game into one file in your home directory</td>
+</tr>
+<tr>
+<td><code>(import-cart &quot;~/name.cart&quot;)</code></td>
+<td>unpacks a game from such a file</td>
+</tr>
+<tr>
+<td><code>(export-web :single-file t)</code></td>
+<td>makes one .html file that plays the game in a browser</td>
+</tr>
+<tr>
+<td><code>(export-web)</code></td>
+<td>makes a directory with the game as a web page, for a web site</td>
+</tr>
+<tr>
+<td><code>(rename-cart &quot;name&quot; &quot;new&quot;)</code></td>
+<td>gives a game a new name</td>
+</tr>
+<tr>
+<td><code>(delete-cart &quot;name&quot;)</code></td>
+<td>deletes a game (it goes among the backups)</td>
+</tr>
+<tr>
+<td><code>(restore-autosave)</code></td>
+<td>brings back the autosave of the open game</td>
+</tr>
+<tr>
+<td><code>(list-backups &quot;name&quot;)</code></td>
+<td>shows the backups of a game, the newest first</td>
+</tr>
+<tr>
+<td><code>(restore-cart &quot;name&quot;)</code></td>
+<td>brings back a game from the newest backup</td>
+</tr>
+<tr>
+<td><code>(help)</code></td>
+<td>a short overview of keys and commands</td>
+</tr>
+<tr>
+<td><code>(help &#39;spr)</code></td>
+<td>what <code>spr</code> (or another function) does</td>
+</tr>
+<tr>
+<td><code>(watch &#39;*score*)</code></td>
+<td>shows the value below the game while it runs</td>
+</tr>
+<tr>
+<td><code>(unwatch &#39;*score*)</code></td>
+<td>stops showing it (<code>(unwatch)</code> takes them all away)</td>
+</tr>
+<tr>
+<td><code>(use-language :no)</code></td>
+<td>clonsol is in Norwegian from the next time you start it
+(<code>:en</code> for English)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-books-tools">The book&#39;s tools</h2>
+<p>The tools from the book work in the console: <code>sdraw</code> draws
+a list as boxes and arrows, <code>dtrace</code> shows each call to a
+function, <code>step</code> goes through the code one step at a time,
+and <code>ppmx</code> shows what a macro turns into.
+<code>describe</code>, <code>inspect</code>, <code>documentation</code>,
+<code>apropos</code>, <code>time</code> and <code>room</code> work
+too.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Music in clonsol</title>
+<style type="text/css">
+:root {
+--bakgrunn: #fbfaf7;
+--tekst: #1f1d1a;
+--dempet: #6b665e;
+--linje: #e3dfd6;
+--kode-bg: #f2efe8;
+--lenke: #2457a6;
+--figur-bg: transparent;
+--figur-pad: 0;
+--s-kw: #204a87;
+--s-tall: #0000cf;
+--s-op: #ce5c00;
+--s-str: #4e9a06;
+--s-kom: #8f5902;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+}
+:root[data-theme="dark"] {
+--bakgrunn: #17181a;
+--tekst: #e6e3dd;
+--dempet: #9c978e;
+--linje: #2f3134;
+--kode-bg: #222427;
+--lenke: #8ab4f8;
+--figur-bg: #f4f2ee;
+--figur-pad: .4rem;
+--s-kw: #8cb4ff;
+--s-tall: #b5a8ff;
+--s-op: #f0a35e;
+--s-str: #9ccc65;
+--s-kom: #c9a36b;
+color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+margin: 0;
+background: var(--bakgrunn);
+color: var(--tekst);
+font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, serif;
+font-size: 1.1rem;
+line-height: 1.6;
+overflow-wrap: break-word;
+}
+main { max-width: 42rem; margin: 0 auto; padding-block: 0 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--lenke); }
+nav.topp {
+position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+background: var(--bakgrunn);
+border-bottom: 1px solid var(--linje);
+padding-block: .6rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .9rem;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bakgrunn); }
+nav.topp a { color: var(--dempet); text-decoration: none; }
+header { margin: 2rem 0 1.5rem; }
+.etikett {
+margin: 0; color: var(--dempet);
+font-family: system-ui, sans-serif; font-size: .85rem;
+letter-spacing: .08em; text-transform: uppercase;
+}
+h1, h2, h3, h4, h5 {
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+line-height: 1.25;
+margin: 2.2rem 0 .8rem;
+}
+h1.tittel { font-size: 1.9rem; margin: .3rem 0; }
+.undertittel { font-size: 1.15rem; color: var(--dempet); margin: .3rem 0; }
+.forfatter { color: var(--dempet); margin: .3rem 0; }
+main h2 { font-size: 1.35rem; padding-top: .6rem; border-top: 1px solid var(--linje); }
+main h3 { font-size: 1.15rem; }
+main h4, main h5 { font-size: 1rem; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li { margin: .25rem 0; }
+blockquote {
+margin: 1rem 0; padding: .2rem 1rem;
+border-left: 3px solid var(--linje); color: var(--dempet);
+}
+
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+code { font-size: .9em; }
+pre {
+background: var(--kode-bg);
+border-radius: 6px;
+padding: .75rem .9rem;
+font-size: .85rem;
+line-height: 1.45;
+overflow-x: auto;
+-webkit-overflow-scrolling: touch;
+margin: 0 0 1rem;
+}
+div.sourceCode { margin: 0 0 1rem; background: transparent; }
+div.sourceCode pre { margin: 0; }
+pre > code.sourceCode > span { display: inline; }
+
+main pre code span.kw, main pre code span.fu, main pre code span.dt,
+main pre code span.cf, main pre code span.at, main pre code span.bu { color: var(--s-kw); }
+main pre code span.dv, main pre code span.fl, main pre code span.bn { color: var(--s-tall); }
+main pre code span.op, main pre code span.sc { color: var(--s-op); }
+main pre code span.st, main pre code span.ch, main pre code span.ss, main pre code span.vs { color: var(--s-str); }
+main pre code span.co, main pre code span.cn, main pre code span.ot { color: var(--s-kom); }
+main pre code span.va { color: var(--tekst); }
+
+img { max-width: 100%; height: auto; }
+main img {
+display: block; margin: 1rem auto;
+background: var(--figur-bg); border-radius: 4px;
+padding: var(--figur-pad);
+}
+
+table {
+display: block; max-width: 100%; overflow-x: auto;
+border-collapse: collapse; margin: 0 0 1rem;
+font-size: .95rem;
+}
+th, td { border: 1px solid var(--linje); padding: .3rem .6rem; vertical-align: top; text-align: left; }
+.center { text-align: center; }
+.small { font-size: .9rem; color: var(--dempet); }
+
+details.innhold {
+border: 1px solid var(--linje); border-radius: 6px;
+padding: .5rem .9rem; margin: 0 0 1.5rem;
+font-family: system-ui, sans-serif; font-size: .95rem;
+}
+details.innhold summary { cursor: pointer; color: var(--dempet); }
+details.innhold ul { list-style: none; padding-left: .8rem; }
+details.innhold > nav > ul { padding-left: 0; }
+details.innhold a { text-decoration: none; }
+
+section.footnotes { font-size: .92rem; color: var(--dempet); border-top: 1px solid var(--linje); margin-top: 2rem; }
+section.footnotes hr { display: none; }
+a.footnote-ref { text-decoration: none; }
+
+nav.blad {
+max-width: 42rem; margin: 0 auto; padding-block: 1rem 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+display: flex; gap: .8rem; justify-content: space-between;
+font-family: system-ui, sans-serif;
+}
+nav.blad a {
+flex: 1 1 0; display: block; text-decoration: none;
+border: 1px solid var(--linje); border-radius: 8px; padding: .7rem .9rem;
+color: var(--tekst); font-size: .95rem;
+}
+nav.blad a span { display: block; color: var(--dempet); font-size: .8rem; }
+nav.blad a.neste { text-align: right; }
+
+ol.kapitler { list-style: none; padding: 0; font-family: system-ui, sans-serif; }
+ol.kapitler li { margin: 0; border-bottom: 1px solid var(--linje); }
+ol.kapitler a { display: block; padding: .8rem .2rem; text-decoration: none; color: var(--tekst); }
+ol.kapitler a small { display: block; color: var(--dempet); font-size: .8rem; }
+
+section.kapittel { margin-top: 3rem; }
+section.kapittel > h1 { font-size: 1.7rem; }
+@media (max-width: 30rem) {
+body { font-size: 1.05rem; }
+h1.tittel { font-size: 1.6rem; }
+pre { font-size: .8rem; margin-left: -.5rem; margin-right: -.5rem; border-radius: 0; }
+}
+
+nav.topp a { margin-right: 1.1rem; }
+nav.topp a[aria-current="page"] { color: var(--tekst); font-weight: 600; }
+kbd {
+display: inline-block;
+font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+font-size: .82em; font-weight: 600; line-height: 1.2;
+padding: .1em .45em; margin: 0 .05em;
+border: 1px solid var(--linje); border-bottom-width: 2px;
+border-radius: 4px; background: var(--kode-bg);
+white-space: nowrap;
+}
+
+span.farge {
+display: inline-block; width: .95em; height: .95em;
+margin-right: .45em; vertical-align: -.12em;
+border-radius: 3px; border: 1px solid var(--linje);
+}
+
+div.funksjon {
+border: 1px solid var(--linje); border-left: 3px solid var(--lenke);
+border-radius: 6px; padding: .5rem .9rem; margin: 0 0 .8rem;
+}
+div.funksjon div.signatur { margin: 0 0 .25rem; }
+div.funksjon > p:last-child { margin-bottom: 0; }
+div.funksjon div.signatur code { font-size: .95em; font-weight: 600; }
+div.funksjon div.signatur span.ord { white-space: nowrap; }
+div.funksjon + div.sourceCode, div.funksjon + pre { margin-top: -.4rem; }
+th { background: var(--kode-bg); }
+td:first-child code, th code { white-space: nowrap; }
+@media print {
+nav.topp { display: none; }
+details.innhold { display: none; }
+pre, div.funksjon, table { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<nav class="topp">
+<a href="user-guide.html">User guide</a>
+<a href="functions.html">Functions</a>
+<a href="music.html" aria-current="page">Music</a>
+</nav>
+<main id="top">
+<header>
+<p class="etikett">clonsol</p>
+<h1 class="tittel">Music in clonsol</h1>
+</header>
+<details class="innhold" open>
+<summary>Contents</summary>
+<nav>
+<ul>
+<li><a href="#a-little-about-sound-in-clonsol" id="toc-a-little-about-sound-in-clonsol">A little about sound in
+clonsol</a></li>
+<li><a href="#finding-your-way-in-the-sound-editor" id="toc-finding-your-way-in-the-sound-editor">Finding your way in the
+sound editor</a></li>
+<li><a href="#arcade-sound-built-note-by-note" id="toc-arcade-sound-built-note-by-note">arcade: sound built note by
+note</a></li>
+<li><a href="#sheet-music-music-written-with-notes" id="toc-sheet-music-music-written-with-notes">sheet-music: music written
+with notes</a>
+<ul>
+<li><a href="#how-the-notes-become-sound" id="toc-how-the-notes-become-sound">How the notes become sound</a></li>
+</ul></li>
+<li><a href="#try-it-yourself" id="toc-try-it-yourself">Try it
+yourself</a></li>
+</ul>
+</nav>
+</details>
+<p>clonsol has two ways of making music. Both end up in the same sounds
+and patterns, and the game plays them with <code>music</code>. The
+difference is how you write them:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sounds and patterns (F5 and F6)</th>
+<th>Scores (F7)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You write</td>
+<td>one note at a time, with wave, volume and effect</td>
+<td>notes with lengths, in bars, with a key and a time signature</td>
+</tr>
+<tr>
+<td>Several instruments</td>
+<td>four channels, each with its sound in each pattern</td>
+<td>staves below each other, as in a score</td>
+</tr>
+<tr>
+<td>Suits best</td>
+<td>sound effects, drums, notes that slide or drop, fast chords</td>
+<td>tunes, music in parts, anything you could have played from sheet
+music</td>
+</tr>
+<tr>
+<td>Example game</td>
+<td><code>arcade</code></td>
+<td><code>sheet-music</code></td>
+</tr>
+</tbody>
+</table>
+<p>Open the example games with <code>(load-cart &quot;arcade&quot;)</code> or
+<code>(load-cart &quot;sheet-music&quot;)</code> in the console, and run them with
+Ctrl-R. The top of the code (F2) says how each of them is put
+together.</p>
+<h2 id="a-little-about-sound-in-clonsol">A little about sound in
+clonsol</h2>
+<ul>
+<li>A <strong>sound</strong> (F5) is up to 32 notes. Each note has a
+pitch, a <strong>wave</strong> (triangle, sawtooth, square, pulse,
+narrow pulse, sine or noise), a <strong>volume</strong> from 0 to 7 and
+an <strong>effect</strong>. The sound has a <strong>speed</strong>: how
+many ticks each note lasts, and there are 120 ticks a second.</li>
+<li>A <strong>pattern</strong> (F6) has four <strong>channels</strong>,
+and each channel plays one sound (or nothing). The patterns are played
+one after the other. A pattern with “|: start” and one with “:| end”
+make a loop; after “stop” the music ends.</li>
+<li>There are 64 sounds and 64 patterns in each game.</li>
+<li>A note that is the same as the one before is heard as one long note.
+Four equal notes in a row are therefore one long note, not four short
+ones.</li>
+</ul>
+<h2 id="finding-your-way-in-the-sound-editor">Finding your way in the
+sound editor</h2>
+<ul>
+<li>To the left of the bars it says what each field is:
+<strong>Note</strong> (how high the note is), <strong>Volume</strong>,
+<strong>Wave</strong> and <strong>Effect</strong>. The faint lines
+across the note field are each C, with the name beside them: C3, C4, C5
+and so on.</li>
+<li>The colour of a bar is the wave. The buttons for the waves have the
+same colour at the bottom, so you see which colour is which.</li>
+<li>Hold the mouse over a note, and its number, name (such as “e4”),
+wave, volume and effect are shown at the bottom of the window.</li>
+<li>On the left is a <strong>list of the sounds</strong> the game has,
+with number, name and a small picture of the notes. Press one to open
+it. <strong>New sound</strong> over the list opens the first free
+one.</li>
+<li><strong>All ▾</strong> shows all the 64 sounds, also the empty ones,
+which are grey. In a narrow window, where there is no room for the list,
+you find the sounds there.</li>
+<li>When you change sound, the cursor is on the first note.
+<strong>Home</strong> moves it there, and <strong>End</strong> to just
+after the last note, where the sound goes on.</li>
+<li>The sound editor and the music editor open on the first sound and
+the first pattern the game has, not necessarily number 0.</li>
+<li>The music editor (F6) has the same list. Press a sound to hear it,
+and <strong>drag it to a channel</strong> to put it there. Each channel
+also has its own <strong>All ▾</strong>: press a sound there, and it
+goes in the channel.</li>
+<li>At the top of the music editor the song is a row of cards, one for
+each pattern. <strong>Left and Right</strong> go to the pattern before
+and after, <strong>Up and Down</strong> to the channel above and
+below.</li>
+<li>Sounds made in the code with <code>defsfx</code> get the highest
+free numbers, from 63 downwards. If sound 0 is empty, the sounds may be
+at the other end: look under <strong>All ▾</strong>.</li>
+</ul>
+<h2 id="arcade-sound-built-note-by-note">arcade: sound built note by
+note</h2>
+<p>Arcade has sound effects (jump, coin, laser, explosion, power-up) and
+a small song that goes round and round. None of it would look good as a
+score, but all of it is easy to make in the sound editor:</p>
+<table>
+<thead>
+<tr>
+<th>Sound</th>
+<th>Name</th>
+<th>How it is made</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>jump</td>
+<td>square; c4 e4 g4 c5 e5 with the effect <strong>slide</strong>, so
+each note slides up from the one before</td>
+</tr>
+<tr>
+<td>1</td>
+<td>coin</td>
+<td>pulse; b5 and then e6, which dies away with <strong>out</strong> at
+the end</td>
+</tr>
+<tr>
+<td>2</td>
+<td>explosion</td>
+<td><strong>noise</strong> with <strong>drop</strong>, lower and softer
+for each note</td>
+</tr>
+<tr>
+<td>3</td>
+<td>laser</td>
+<td>sawtooth with <strong>drop</strong>: the note falls to nothing</td>
+</tr>
+<tr>
+<td>4</td>
+<td>power-up</td>
+<td>triangle; a broken chord that goes quickly upwards</td>
+</tr>
+<tr>
+<td>8</td>
+<td>drums</td>
+<td>noise: a low note with drop is a bass drum, a high note with out is
+a snare drum, a very high and soft note is a hi-hat</td>
+</tr>
+<tr>
+<td>9</td>
+<td>drum-roll</td>
+<td>the same drums, with a roll at the end</td>
+</tr>
+<tr>
+<td>10</td>
+<td>bass</td>
+<td>triangle; the root, the octave above, and a <strong>slide</strong>
+down to the fifth</td>
+</tr>
+<tr>
+<td>11</td>
+<td>chords</td>
+<td>pulse; four notes at a time with <strong>fast arp</strong></td>
+</tr>
+<tr>
+<td>12</td>
+<td>melody-a</td>
+<td>square; the tune the first time, with <strong>vibrato</strong> on
+the long notes</td>
+</tr>
+<tr>
+<td>13</td>
+<td>melody-b</td>
+<td>square; the tune the second time</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Chords from one channel.</strong> A channel can only play one
+note at a time. Sound 11 fools the ear: the effect “fast arp” jumps
+between the four notes in the group (a c e a) so fast that they are
+heard as the chord A minor. That is how the old games machines made
+chords.</p>
+<p><strong>Drums from noise.</strong> Noise has no note, but the pitch
+decides how bright it is. A low noise that drops sounds like a bass
+drum; a bright, short noise like a snare drum.</p>
+<p><strong>The patterns:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Channel 0</th>
+<th>Channel 1</th>
+<th>Channel 2</th>
+<th>Channel 3</th>
+<th>Flags</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>drums</td>
+<td>bass</td>
+<td>chords</td>
+<td>–</td>
+<td>|: start</td>
+</tr>
+<tr>
+<td>1</td>
+<td>drums</td>
+<td>bass</td>
+<td>melody-a</td>
+<td>–</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>drums</td>
+<td>bass</td>
+<td>melody-b</td>
+<td>–</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>drum-roll</td>
+<td>bass</td>
+<td>chords</td>
+<td>–</td>
+<td>:| end</td>
+</tr>
+</tbody>
+</table>
+<p>The bass and the drums are the same sounds in all the patterns: one
+sound can be used as many times as you like. Channel 3 is empty on
+purpose. The game starts the music with
+<code>(music 0 :channels &#39;(0 1 2))</code>, so the music uses only three
+channels, and plays the sound effects with
+<code>(sfx &#39;jump :channel 3)</code>. Then a jump does not steal the
+tune.</p>
+<p>You do not have to do it that way. With only <code>(music 0)</code>
+and <code>(sfx &#39;jump)</code> the sound effect finds a channel the music
+is not playing on just then by itself, and if the music uses all four,
+it borrows the last one until the sound is finished. Saying the channels
+yourself is for when you want to decide which part has to give way.</p>
+<h2 id="sheet-music-music-written-with-notes">sheet-music: music written
+with notes</h2>
+<p>Sheet-music has three pieces. In the score editor (F7) you choose a
+piece with “Piece” at the top left.</p>
+<p><strong>frere-jacques</strong> is “Frère Jacques” as a canon for
+flute, clarinet, violin and bass, in F major (one ♭) and 4/4. Each part
+begins two bars after the one above: the violin an octave higher, the
+bass an octave lower in the F clef. In the score you see the same bars
+come again further down, two bars further to the right for each
+staff.</p>
+<p><strong>ode-to-joy</strong> is Beethoven&#39;s “Ode to Joy” in D major
+(two ♯) and 4/4, for trumpet, bass and drum. The tune has a dotted
+quarter and an eighth at the end of the lines, and in the third line it
+goes down to an a below the staff, with ledger lines. The piece repeats,
+and you see that from the repeat sign at the end.</p>
+<p><strong>little-waltz</strong> is a little waltz in 3/4 and E flat
+major (three ♭), for violin and bass. The bass plays root, third and
+fifth in each bar. In bar 4 there is an a with ♮: it goes outside the
+key, and the sign holds until the bar line.</p>
+<p>The game plays them with their names:
+<code>(music &#39;frere-jacques)</code>, <code>(music &#39;ode-to-joy)</code>
+and <code>(music &#39;little-waltz)</code>.</p>
+<h3 id="how-the-notes-become-sound">How the notes become sound</h3>
+<p>Each time you change the notes, clonsol turns them into sounds and
+patterns:</p>
+<ul>
+<li>A <strong>pattern</strong> is as many whole bars as fit in 32
+sixteenths: two bars in 4/4 and 3/4, four in 2/4.</li>
+<li>Each <strong>staff</strong> becomes one sound in each pattern, on
+its own channel: the first staff on channel 0, the second on channel 1,
+and so on.</li>
+<li>A <strong>sixteenth</strong> is one note in the sound. A quarter is
+four equal notes, a half note eight. If the same note comes twice in a
+row, the first one dies away at the end, so you hear two notes.</li>
+<li>The <strong>tempo</strong> becomes the speed of the sound. At tempo
+100 a sixteenth lasts 18 ticks, at 120 it is 15.</li>
+<li>The <strong>instrument</strong> chooses the wave: flute is sine,
+clarinet square, oboe pulse, trumpet narrow pulse, violin sawtooth with
+vibrato, bass triangle and drum a short burst of noise.</li>
+<li>Bars that are exactly alike share a sound. That is why the canon
+uses 16 sounds, not 28.</li>
+<li>The sounds and patterns get the highest free numbers (in sheet-music
+sounds 28 to 63 and patterns 45 to 63), so the low numbers are free for
+what you make yourself in F5 and F6. The sounds are called for example
+“frere-jacques-1”.</li>
+</ul>
+<p>Do look at them in the sound editor and the music editor: there you
+see how the notes became sound. But if you change them there, it is
+written over the next time you change the notes. It is the notes you
+should change.</p>
+<h2 id="try-it-yourself">Try it yourself</h2>
+<ul>
+<li>Open sound 0 in <code>arcade</code> and give the notes another
+effect. Press Z in the game.</li>
+<li>Make a new sound in the sound editor, and play it with
+<code>(sfx 5)</code> in the console.</li>
+<li>Press <strong>All ▾</strong> in the sound editor in
+<code>sheet-music</code>, and see which sounds the notes became.</li>
+<li>Change the instrument of a staff in <code>sheet-music</code> and
+play the piece again.</li>
+<li>Write a tune you already know in a new piece, and play it with
+<code>(music &#39;piece-4)</code>.</li>
+<li>Write the bass of “Frère Jacques” in the music editor instead: which
+is easier?</li>
+</ul>
+</main>
+</body>
+</html>

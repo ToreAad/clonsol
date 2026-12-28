@@ -16,6 +16,15 @@ i mappen `~/.nix-profile/share/doc/clonsol/` på datamaskinen.
 Første gang clonsol starter, legger det eksempelspillene blant dine egne
 spill. Konsollen ønsker deg velkommen og sier hvordan du åpner et av dem.
 
+### Språket
+
+clonsol snakker norsk eller engelsk. Det finnes én pakke for hvert språk, og
+det er den som bestemmer. Vil du ha det andre, skriver du
+`(use-language :en)` for engelsk eller `(use-language :no)` for norsk i
+konsollen og starter clonsol på nytt. clonsol husker valget.
+`clonsol --language en` velger det for én gang. Veiledningene og
+eksempelspillene er fortsatt på språket til pakken du har.
+
 ## Konsollen (F1)
 
 Konsollen er der du snakker med Lisp, akkurat som i boka. Skriv et uttrykk

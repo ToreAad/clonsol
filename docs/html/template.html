@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="nb">
+<html lang="$lang$">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,10 +16,7 @@ $endfor$
 </head>
 <body>
 <nav class="topp">
-<a href="brukerveiledning.html">Brukerveiledning</a>
-<a href="funksjoner.html">Funksjoner</a>
-<a href="musikk.html">Musikk</a>
-<a href="kom-i-gang-med-clonsol.html">Kom i gang</a>
+$nav$
 </nav>
 <main id="top">
 <header>
@@ -28,7 +25,7 @@ $endfor$
 </header>
 $if(toc)$
 <details class="innhold" open>
-<summary>Innhold</summary>
+<summary>$contents$</summary>
 <nav>
 $table-of-contents$
 </nav>

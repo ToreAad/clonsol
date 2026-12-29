@@ -1,6 +1,6 @@
 (asdf:defsystem "clonsol"
   :description "A fantasy console written in and programmed in Common Lisp"
-  :version "0.1.3"
+  :version "0.1.4"
   :serial t
   :depends-on ("raclette" "slynk" "dissect" "hunchentoot" "hunchensocket" "zpng" "flexi-streams"
                (:require "sb-posix") (:require "sb-concurrency") (:require "sb-bsd-sockets"))

@@ -19,7 +19,7 @@ let
 in
 stdenv.mkDerivation {
   pname = if language == "no" then "clonsol" else "clonsol-${language}";
-  version = "0.1.3";
+  version = "0.1.4";
 
   src = lib.fileset.toSource {
     root = ../.;

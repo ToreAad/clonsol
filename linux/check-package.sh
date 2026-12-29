@@ -10,8 +10,8 @@ set -eu
 
 dir=$1
 case $2 in
-  no) licences=LISENSER.txt guides='brukerveiledning funksjoner musikk' cart=plattform ;;
-  en) licences=LICENCES.txt guides='user-guide functions music' cart=platformer ;;
+  no) licences=LISENSER.txt guides='brukerveiledning.md funksjoner.md musikk.md kom-i-gang-med-clonsol.html' cart=plattform ;;
+  en) licences=LICENCES.txt guides='user-guide.md functions.md music.md getting-started-with-clonsol.html' cart=platformer ;;
   *) echo "no language $2" >&2; exit 2 ;;
 esac
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy CLONSOL_SELFTEST_SECONDS=1
@@ -29,7 +29,7 @@ echo "$report" | grep -q "^UI font: .*/fonts/JetBrainsMono-Regular\.ttf" || { ec
 # It is in its own language, and so are its guides and example carts.
 echo "$report" | grep -qx "language: $2" || { echo "not in $2" >&2; exit 1; }
 for guide in $guides; do
-  [ -s "$dir/docs/$guide.md" ] || { echo "no $guide.md" >&2; exit 1; }
+  [ -s "$dir/docs/$guide" ] || { echo "no $guide" >&2; exit 1; }
 done
 [ -s "$dir/carts/$cart/main.lisp" ] || { echo "no example cart $cart" >&2; exit 1; }
 

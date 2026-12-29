@@ -147,11 +147,13 @@
             test -f ${clonsol}/share/doc/clonsol/brukerveiledning.md
             test -f ${clonsol}/share/doc/clonsol/funksjoner.md
             test -f ${clonsol}/share/doc/clonsol/musikk.md
+            test -f ${clonsol}/share/doc/clonsol/kom-i-gang-med-clonsol.html
             test -f ${clonsol}/share/clonsol/carts/plattform/main.lisp
             ${clonsol-en}/bin/clonsol --version | grep -qx 'clonsol ${clonsol.version}'
             test -f ${clonsol-en}/share/doc/clonsol/user-guide.md
             test -f ${clonsol-en}/share/doc/clonsol/functions.md
             test -f ${clonsol-en}/share/doc/clonsol/music.md
+            test -f ${clonsol-en}/share/doc/clonsol/getting-started-with-clonsol.html
             test -f ${clonsol-en}/share/clonsol/carts/platformer/main.lisp
             touch $out
           '';

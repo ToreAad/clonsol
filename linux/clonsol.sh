@@ -46,8 +46,9 @@ raclette=$local_dir/quicklisp/local-projects/raclette-$raclette_rev
 
 # What the package has in each language: the guides, the example carts and the
 # name of the file with the licences.
-guides_no=(docs/brukerveiledning.md docs/funksjoner.md docs/musikk.md)
-guides_en=(docs/en/user-guide.md docs/en/functions.md docs/en/music.md)
+guides_no=(docs/brukerveiledning.md docs/funksjoner.md docs/musikk.md docs/kom-i-gang-med-clonsol.html)
+guides_en=(docs/en/user-guide.md docs/en/functions.md docs/en/music.md
+           docs/en/getting-started-with-clonsol.html)
 declare -A carts=([no]=carts [en]=carts-en) licences=([no]=LISENSER.txt [en]=LICENCES.txt)
 
 export PATH=$local_dir/sbcl/bin:$PATH

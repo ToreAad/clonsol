@@ -11,8 +11,9 @@ Start clonsol from the applications menu (look for **clonsol**), or type
 `clonsol` in a terminal window. If you unpacked clonsol from a file, start the
 program `clonsol` (`clonsol.exe` on Windows) in the directory you got.
 
-This guide and “Functions in clonsol” (`functions.md`) are also in the `docs`
-directory of that file, or, if clonsol was installed with Nix, in
+This guide, “Functions in clonsol” (`functions.md`) and “Getting started with
+clonsol” (`getting-started-with-clonsol.html`), which builds a whole game from
+scratch and opens in a browser, are also in the `docs` directory of that file, or, if clonsol was installed with Nix, in
 `~/.nix-profile/share/doc/clonsol/`.
 
 The first time clonsol starts, it puts the example games among your own

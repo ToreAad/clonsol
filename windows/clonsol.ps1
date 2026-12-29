@@ -118,9 +118,11 @@ function Confirm-Setup {
 # What the package has in each language: the guides, the example carts and the
 # name of the file with the licences.
 $Languages = [ordered]@{
-  no = @{ Guides = @('docs\brukerveiledning.md', 'docs\funksjoner.md', 'docs\musikk.md')
+  no = @{ Guides = @('docs\brukerveiledning.md', 'docs\funksjoner.md', 'docs\musikk.md',
+                    'docs\kom-i-gang-med-clonsol.html')
           Carts = 'carts'; Licences = 'LISENSER.txt' }
-  en = @{ Guides = @('docs\en\user-guide.md', 'docs\en\functions.md', 'docs\en\music.md')
+  en = @{ Guides = @('docs\en\user-guide.md', 'docs\en\functions.md', 'docs\en\music.md',
+                    'docs\en\getting-started-with-clonsol.html')
           Carts = 'carts-en'; Licences = 'LICENCES.txt' }
 }
 

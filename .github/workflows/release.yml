@@ -143,8 +143,8 @@ jobs:
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $own = @{
-            no = @{ Licences = 'LISENSER.txt'; Files = 'docs\brukerveiledning.md', 'docs\funksjoner.md', 'docs\musikk.md', 'carts\plattform\main.lisp' }
-            en = @{ Licences = 'LICENCES.txt'; Files = 'docs\user-guide.md', 'docs\functions.md', 'docs\music.md', 'carts\platformer\main.lisp' }
+            no = @{ Licences = 'LISENSER.txt'; Files = 'docs\brukerveiledning.md', 'docs\funksjoner.md', 'docs\musikk.md', 'docs\kom-i-gang-med-clonsol.html', 'carts\plattform\main.lisp' }
+            en = @{ Licences = 'LICENCES.txt'; Files = 'docs\user-guide.md', 'docs\functions.md', 'docs\music.md', 'docs\getting-started-with-clonsol.html', 'carts\platformer\main.lisp' }
           }
           foreach ($language in 'no', 'en') {
             $zip = Get-Item "dist/clonsol-*-windows-x64-$language.zip"

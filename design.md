@@ -3017,7 +3017,8 @@ says welcome; `(help)` prints a summary of keys and commands, and
 `docs/musikk.md` explains the two ways of making music with the examples
 `arkade` and `notestykker` (item 049). `docs/en/` has the three in English
 (`user-guide.md`, `functions.md`, `music.md`). Each package installs those of
-its language in `share/doc/clonsol`.
+its language in `share/doc/clonsol`, with the getting-started manual; the
+release packages have the same four files in `docs/`.
 
 ## Windows
 

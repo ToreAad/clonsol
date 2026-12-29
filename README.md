@@ -53,7 +53,8 @@ the Norwegian user guide and
 `docs/funksjoner.md` the Norwegian reference of the functions carts use;
 `docs/en/` has the guides in English, with the getting-started manual as
 `docs/en/getting-started-with-clonsol.html`.
-They are installed in `share/doc/clonsol`. `carts/LESMEG.org` lists the
+Each package has those of its language, in `share/doc/clonsol` (Nix) or `docs/`
+(the release packages). `carts/LESMEG.org` lists the
 example carts and the tutorial course, and `carts-en/README.org` the English
 ones.
 

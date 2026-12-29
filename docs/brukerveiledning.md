@@ -10,8 +10,10 @@ tegner figurer, lager kart, lyder og musikk i clonsol selv.
 Start clonsol fra programmenyen (se etter **clonsol**), eller skriv
 `clonsol` i et terminalvindu.
 
-Denne veiledningen og «Funksjoner i clonsol» (`funksjoner.md`) ligger også
-i mappen `~/.nix-profile/share/doc/clonsol/` på datamaskinen.
+Denne veiledningen, «Funksjoner i clonsol» (`funksjoner.md`) og «Kom i gang med
+clonsol» (`kom-i-gang-med-clonsol.html`), som bygger et helt spill fra bunnen av
+og åpnes i nettleseren, ligger også i mappen `docs` i pakken du lastet ned,
+eller i `~/.nix-profile/share/doc/clonsol/` hvis clonsol er installert med Nix.
 
 Første gang clonsol starter, legger det eksempelspillene blant dine egne
 spill. Konsollen ønsker deg velkommen og sier hvordan du åpner et av dem.

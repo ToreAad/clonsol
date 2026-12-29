@@ -2971,7 +2971,10 @@ watchdog interrupts or Slynk.
   `carts/`, `docs/en/` and `carts-en/`. The English carts have English
   names (`plattform` is `platformer`) but the same sprites, maps, sounds and
   behaviour, so a change to one is made to the other. The getting-started
-  manual (`docs/kom-i-gang-med-clonsol.html`) is only in Norwegian.
+  manual (`docs/kom-i-gang-med-clonsol.html`,
+  `docs/en/getting-started-with-clonsol.html`) is built outside this
+  repository, with screenshots of clonsol in each language; its game is
+  Krystallhula in one and Crystal Cave in the other.
 - **The compiler's warnings** are said in the user's language too (item 133, see
   "Console and streams"): a line of clonsol's, and only where no sentence
   covers the warning, SBCL's English text after it, as the restart panel

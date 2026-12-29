@@ -28,4 +28,5 @@ build() {
 
 build nb .. Innhold brukerveiledning=Brukerveiledning funksjoner=Funksjoner musikk=Musikk \
   "kom-i-gang-med-clonsol=Kom i gang"
-build en ../en Contents "user-guide=User guide" functions=Functions music=Music
+build en ../en Contents "user-guide=User guide" functions=Functions music=Music \
+  "getting-started-with-clonsol=Getting started"

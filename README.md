@@ -51,7 +51,8 @@ also from another machine through an SSH tunnel;
 that builds a whole game alongside the book, `docs/brukerveiledning.md` is
 the Norwegian user guide and
 `docs/funksjoner.md` the Norwegian reference of the functions carts use;
-`docs/en/` has the guides in English, except the getting-started manual.
+`docs/en/` has the guides in English, with the getting-started manual as
+`docs/en/getting-started-with-clonsol.html`.
 They are installed in `share/doc/clonsol`. `carts/LESMEG.org` lists the
 example carts and the tutorial course, and `carts-en/README.org` the English
 ones.

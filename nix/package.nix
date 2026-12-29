@@ -8,8 +8,9 @@
 let
   carts = { no = ../carts; en = ../carts-en; }.${language};
   guides = {
-    no = [ ../docs/brukerveiledning.md ../docs/funksjoner.md ../docs/musikk.md ];
-    en = [ ../docs/en/user-guide.md ../docs/en/functions.md ../docs/en/music.md ];
+    no = [ ../docs/brukerveiledning.md ../docs/funksjoner.md ../docs/musikk.md ../docs/kom-i-gang-med-clonsol.html ];
+    en = [ ../docs/en/user-guide.md ../docs/en/functions.md ../docs/en/music.md
+           ../docs/en/getting-started-with-clonsol.html ];
   }.${language};
   extraLisp = callPackage ./lisp-packages.nix { inherit sbcl; };
   glFallback = callPackage ./gl-fallback.nix { };
@@ -19,7 +20,7 @@ let
 in
 stdenv.mkDerivation {
   pname = if language == "no" then "clonsol" else "clonsol-${language}";
-  version = "0.1.4";
+  version = "0.1.5";
 
   src = lib.fileset.toSource {
     root = ../.;
@@ -54,7 +55,7 @@ stdenv.mkDerivation {
     # Start from the desktop's application menu.
     install -Dm644 ${./clonsol.desktop} $out/share/applications/clonsol.desktop
     install -Dm644 ${./clonsol.svg} $out/share/icons/hicolor/scalable/apps/clonsol.svg
-    # The user guide, function reference and music guide, for reading offline.
+    # The user guide, function reference, music guide and getting-started manual, for reading offline.
     mkdir -p $out/share/doc/clonsol
     ${lib.concatMapStringsSep "\n    " (guide: "install -m644 ${guide} $out/share/doc/clonsol/${baseNameOf guide}") guides}
     makeWrapper $out/libexec/clonsol $out/bin/clonsol \
